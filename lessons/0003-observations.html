@@ -132,7 +132,14 @@ quint verify exercises/03/dead.qnt --backend=tlc --observation=provisioned   # b
 observation provisioned = phase == Created
 </code></pre>
 <p><strong>Idea.</strong> <code>reserve</code> is the only action that enters <code>Busy</code>, and it sets <code>attempts</code> to 1 in the same step. No action leaves <code>Busy</code> except <code>create</code>, so in every state with <code>phase == Busy</code> the value of <code>attempts</code> is 1. The guards <code>phase == Busy</code> and <code>attempts == 0</code> are never true together, and <code>create</code> is never enabled. <code>attempts &gt;= 1</code> also works.</p>
-<p><strong>Before the fix.</strong> <code>quint run</code> prints <code>[warning] No violation found, but no trace reached provisioned</code> and <code>provisioned was observed in 0 trace(s) out of 10000 explored (0.00%)</code>. Every trace has 2 states: <code>init</code> and <code>reserve</code>. <code>quint verify --observation=provisioned</code> reports <code>[not observed] No reachable state satisfies provisioned</code> after 2 distinct states, so <code>Created</code> is unreachable. <code>noDuplicateResource</code> holds because <code>created</code> stays 0.</p>
+<p><strong>Before the fix.</strong> The command <code>quint run</code> prints:</p>
+<pre><code>[warning] No violation found, but no trace reached provisioned
+provisioned was observed in 0 trace(s) out of 10000 explored (0.00%)
+</code></pre>
+<p>Every trace has 2 states: <code>init</code> and <code>reserve</code>. The command <code>quint verify --observation=provisioned</code> reports this after 2 distinct states, so <code>Created</code> is unreachable:</p>
+<pre><code>[not observed] No reachable state satisfies provisioned
+</code></pre>
+<p><code>noDuplicateResource</code> holds because <code>created</code> stays 0.</p>
 <p><strong>After the fix.</strong> <code>provisioned</code> is observed in 100% of the traces. <code>quint verify</code> reports <code>[observed] Observed provisioned</code> with the trace <code>init</code>, <code>reserve</code>, <code>create</code>.</p>
 <p><strong>What the check tests.</strong> <code>provisioned</code> must be true exactly when <code>phase == Created</code>, <code>Created</code> must be reachable, and <code>created &lt;= 1</code> must still hold.</p>
 </details></section>

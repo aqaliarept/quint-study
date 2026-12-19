@@ -13,32 +13,92 @@
 <p><em>After this lesson you can keep events in order with a list, and state properties about positions in it.</em></p>
 <p>This lesson introduces only language. A set has no order and holds each value once. A <strong>list</strong> keeps its elements in order and may hold the same value several times. Lesson 11 uses a list for the writes a storage has accepted, in the order they arrived.</p>
 <h2>Five operations</h2>
-<pre><code class="language-quint">var log: List[int]
-
-log&#39; = List()                      // the empty list
-log&#39; = log.append(7)               // a new list with 7 added at the end
-log.length()                       // the number of elements
-log[0]                             // the first element: positions start at 0
-log.indices()                      // the set of positions, Set(0, ..., length - 1)
-</code></pre>
-<p><code>List(1, 2, 1)</code> writes a list directly, and <code>==</code> compares two lists element by element, in order. Like <code>union</code> for sets, <code>append</code> returns a new list and does not change <code>log</code> itself.</p>
-<p><strong>Reading a position.</strong> <code>log[i]</code> requires a position that exists. <code>log[log.length() - 1]</code> reads the last element, so it needs a guard that rules out the empty list. Put that guard first inside the same <code>all</code>, as in <code>all { n &gt; 0, log[n - 1] != p, ... }</code>. <code>all</code> stops at the first condition that is false. Do not write the guard as <code>n == 0 or log[n - 1] != p</code> inside an action. TLC treats each side of an <code>or</code> in an action as a separate case, so it reads <code>log[-1]</code> on the empty list and stops with an error. <code>quint run</code> does not show this problem.</p>
+<p>The examples use a state with one list, <code>type State = { log: List[int] }</code>.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Expression</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>List()</code></td>
+<td>the empty list</td>
+</tr>
+<tr>
+<td><code>s.log.append(7)</code></td>
+<td>a new list with 7 added at the end</td>
+</tr>
+<tr>
+<td><code>s.log.length()</code></td>
+<td>the number of elements</td>
+</tr>
+<tr>
+<td><code>s.log[0]</code></td>
+<td>the first element; positions start at 0</td>
+</tr>
+<tr>
+<td><code>s.log.indices()</code></td>
+<td>the set of positions, from 0 to length - 1</td>
+</tr>
+</tbody></table></div>
+<p>The expression <code>List(1, 2, 1)</code> writes a list directly. Two lists are equal, <code>==</code>, when they have the same elements in the same order.</p>
+<p>Like <code>union</code> for sets, the operation <code>append</code> returns a new list and does not change <code>s.log</code> itself. The new list takes effect through <code>s&#39;</code>.</p>
 <h2>A name inside an action</h2>
-<pre><code class="language-quint">action reply(p) = {
+<p>A <code>val</code> inside an action names a value for the rest of that action:</p>
+<pre><code class="language-quint">action appendLength = {
   val n = s.log.length()
-  all { n &gt; 0, s.log[n - 1] != p, /* ... */ }
+  all {
+    n &lt; 4,
+    s&#39; = { log: s.log.append(n) },
+  }
 }
 </code></pre>
-<p>A <code>val</code> inside an action names a value for the rest of that action. Here <code>n</code> is the length of the log before the step. The braces after <code>=</code> hold the <code>val</code> line and the expression that uses it.</p>
+<p>Here <code>n</code> is the length of the log before the step. The braces after <code>=</code> hold the <code>val</code> line and the expression that uses it.</p>
+<h2>Reading a position safely</h2>
+<p>The expression <code>s.log[i]</code> requires a position that exists. The last element is at position <code>n - 1</code>, so reading it needs a guard that rules out the empty list. Put that guard first inside the same <code>all</code>:</p>
+<pre><code class="language-quint">action repeatLast = {
+  val n = s.log.length()
+  all {
+    n &gt; 0, n &lt; 4,
+    s&#39; = { log: s.log.append(s.log[n - 1]) },
+  }
+}
+</code></pre>
+<p>The <code>all</code> stops at the first condition that is false, so <code>s.log[n - 1]</code> is read only when <code>n &gt; 0</code>.</p>
+<p>Do not write such a guard with <code>or</code> inside an action:</p>
+<pre><code class="language-quint">n == 0 or s.log[n - 1] != 7
+</code></pre>
+<p>TLC treats each side of an <code>or</code> in an action as a separate case. It reads <code>s.log[-1]</code> on the empty list and stops with an error. The command <code>quint run</code> does not show this problem.</p>
 <h2>Properties about positions</h2>
-<p><code>indices()</code> is a set, so the quantifiers from lesson 8 work on it. This invariant says that the log never decreases:</p>
+<p>The positions <code>s.log.indices()</code> form a set, so the quantifiers from lesson 8 work on it. This invariant says that the log never decreases:</p>
 <pre><code class="language-quint">invariant neverDecreases =
   s.log.indices().forall(i =&gt; s.log.indices().forall(j =&gt;
     i &lt; j implies s.log[i] &lt;= s.log[j]))
 </code></pre>
-<p>For all positions <code>i</code> before <code>j</code>, the element at <code>i</code> is not greater than the element at <code>j</code>. <code>implies</code> keeps the inner condition from mattering for pairs with <code>i &gt;= j</code>.</p>
+<p>For all positions <code>i</code> before <code>j</code>, the element at <code>i</code> is not greater than the element at <code>j</code>. For pairs with <code>i &gt;= j</code> the <code>implies</code> is true, so those pairs do not matter.</p>
 <h2>Exercise</h2>
-<p><strong>The file.</strong> In <code>exercises/10/chat.qnt</code> two people, 1 and 2, chat. <code>log</code> holds the sender of each message, oldest first. <code>start(p)</code> sends the first message into an empty log.</p>
+<p><strong>The file.</strong> In <code>exercises/10/chat.qnt</code> two people, 1 and 2, chat.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Name</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>log</code></td>
+<td>the sender of each message, oldest first</td>
+</tr>
+<tr>
+<td><code>start(p)</code></td>
+<td>sends the first message into an empty log</td>
+</tr>
+<tr>
+<td><code>reply(p)</code></td>
+<td>the action you write</td>
+</tr>
+</tbody></table></div>
 <section class="exercise"><h3>Exercise 10.1: Take turns</h3><p>Complete <code>reply(p)</code>: the log is not empty, it holds fewer than 4 messages, and the last message comes from the other person. Then write the invariant <code>turnsAlternate</code>: no two neighbouring messages come from the same person.</p>
 <pre><code class="language-bash">quint verify exercises/10/chat.qnt --backend=tlc --invariant=turnsAlternate   # expect [ok]
 quint verify exercises/10/chat.qnt --backend=tlc --observation=longChat       # expect [observed]
@@ -57,8 +117,15 @@ quint verify exercises/10/chat.qnt --backend=tlc --observation=longChat       # 
 invariant turnsAlternate =
   s.log.indices().forall(i =&gt; i + 1 &lt; s.log.length() implies s.log[i] != s.log[i + 1])
 </code></pre>
-<p><strong>Idea.</strong> <code>n &gt; 0</code> comes before <code>s.log[n - 1]</code>, so the position always exists. <code>n &lt; 4</code> bounds the log and keeps the state space finite. The invariant needs only one quantifier, because each position is compared with the next one. <code>i + 1 &lt; s.log.length()</code> excludes the last position, which has no neighbour. TLC finds 9 distinct states and reports <code>[ok]</code>: the empty log, and the logs <code>1, 2, 1, ...</code> and <code>2, 1, 2, ...</code> with 1 to 4 messages.</p>
-<p><strong>What the check tests.</strong> <code>reply</code> appends the sender, it is disabled when the last message is from the same person, and it is disabled on the empty log. A probe step puts several fixed lists into <code>log</code>, to check that <code>turnsAlternate</code> is true exactly for the lists without two equal neighbours. <code>quint run</code> must reach <code>longChat</code>. TLC checks <code>turnsAlternate</code>.</p>
+<p><strong>Idea.</strong></p>
+<ul>
+<li>The guard <code>n &gt; 0</code> comes before <code>s.log[n - 1]</code>, so the position always exists.</li>
+<li>The guard <code>n &lt; 4</code> bounds the log and keeps the state space finite.</li>
+<li>The invariant needs only one quantifier, because each position is compared with the next one.</li>
+<li>The condition <code>i + 1 &lt; s.log.length()</code> excludes the last position, which has no neighbour.</li>
+</ul>
+<p>TLC finds 9 distinct states and reports <code>[ok]</code>: the empty log, and the alternating logs that start with 1 or with 2, with 1 to 4 messages.</p>
+<p><strong>What the check tests.</strong> The action <code>reply</code> appends the sender, it is disabled when the last message is from the same person, and it is disabled on the empty log. A probe step puts several fixed lists into <code>log</code>, to check that <code>turnsAlternate</code> is true exactly for the lists without two equal neighbours. The command <code>quint run</code> must reach <code>longChat</code>. TLC checks <code>turnsAlternate</code>.</p>
 </details></section>
 
 

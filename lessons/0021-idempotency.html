@@ -24,8 +24,14 @@
 <h2>Exercises</h2>
 <p><strong>The file.</strong> In <code>exercises/21/idempotent.qnt</code>, a key is a record of the operation name, the epoch and the attempt number. <code>inFlight</code> holds the keys that were sent, and <code>resources</code> holds one entry per key the provider has handled. Two constructs from earlier lessons appear:</p>
 <ul>
-<li><code>val key = keyFor(&quot;create-cluster-123&quot;, s.epoch, s.attempt)</code> is a module-level <code>val</code> (lesson 14): the key of the current attempt. <code>confirm</code> uses it.</li>
-<li>In <code>step</code>, <code>all { s.inFlight != Set(), { nondet k = s.inFlight.oneOf() apiCreate(k) } }</code> picks one key that is in flight, with the guarded choice from lesson 5.</li>
+<li><p>A module-level <code>val</code> (lesson 14) names the key of the current attempt. The action <code>confirm</code> uses it:</p>
+<pre><code class="language-quint">val key = keyFor(&quot;create-cluster-123&quot;, s.epoch, s.attempt)
+</code></pre>
+</li>
+<li><p>In <code>step</code>, a guarded choice from lesson 5 picks one key that is in flight:</p>
+<pre><code class="language-quint">all { s.inFlight != Set(), { nondet k = s.inFlight.oneOf() apiCreate(k) } }
+</code></pre>
+</li>
 </ul>
 <section class="exercise"><h3>Exercise 21.1: Choose the key fields</h3><p>Fix <code>keyFor</code> in <code>exercises/21/idempotent.qnt</code>, then run <code>./check 21.1</code>.</p>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
@@ -54,7 +60,7 @@ quint verify exercises/21/idempotent.qnt --backend=tlc --observation=recovered  
          inFlight: s.inFlight.union(Set(keyFor(&quot;create-cluster-123&quot;, s.epoch, s.attempt + 1))) },
 }
 </code></pre>
-<p><strong>Idea.</strong> A retry starts only from <code>Unknown</code>, when the outcome of the previous request is not known. It increments <code>attempt</code> and sends the key of the new attempt. With <code>keyFor</code> from 21.1 this is the same key as before, so the provider creates at most one resource no matter how many copies arrive. TLC reports [ok] for <code>noDuplicateResource</code>. <code>attempt &lt; 3</code> bounds the number of retries and keeps the state space finite.</p>
+<p><strong>Idea.</strong> A retry starts only from <code>Unknown</code>, when the outcome of the previous request is not known. It increments <code>attempt</code> and sends the key of the new attempt. With <code>keyFor</code> from 21.1 this is the same key as before, so the provider creates at most one resource no matter how many copies arrive. TLC reports [ok] for <code>noDuplicateResource</code>. The guard <code>attempt &lt; 3</code> bounds the number of retries and keeps the state space finite.</p>
 <p><strong>Why <code>union</code>.</strong> The earlier request may still be on the network. <code>union</code> keeps it in <code>inFlight</code> next to the retry, so the model still lets the provider receive it.</p>
 <p><strong>With <code>epoch</code> in the key.</strong> TLC reports [violation]. In the counterexample a request is sent, a <code>failover</code> raises the epoch, the row times out, and <code>retry</code> sends a key with the new epoch. <code>inFlight</code> now holds two keys that differ only in <code>epoch</code>, and two <code>apiCreate</code> steps create two resources.</p>
 </details></section>
@@ -62,7 +68,7 @@ quint verify exercises/21/idempotent.qnt --backend=tlc --observation=recovered  
 
 
 <h2>Optional: a network that keeps messages</h2>
-<p>The note in lesson 6 described the <strong>message soup</strong> that many published specs use: one set <code>msgs</code> holds every message ever sent, and receiving a message does not remove it. Such a network can deliver the same message again at any later step. <code>idempotent.qnt</code> above already keeps a key in <code>inFlight</code> after <code>apiCreate</code> for this reason. In <code>exercises/21/msgs.qnt</code> the whole network is one set:</p>
+<p>The note in lesson 6 described the <strong>message soup</strong> that many published specs use: one set <code>msgs</code> holds every message ever sent, and receiving a message does not remove it. Such a network can deliver the same message again at any later step. The model <code>idempotent.qnt</code> above already keeps a key in <code>inFlight</code> after <code>apiCreate</code> for this reason. In <code>exercises/21/msgs.qnt</code> the whole network is one set:</p>
 <pre><code class="language-quint">type Msg = CreateRequest(str) | CreateOk(str)
 // in State: msgs: Set[Msg]
 

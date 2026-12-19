@@ -50,7 +50,28 @@
 </tbody></table></div>
 <h2>The model</h2>
 <p>The storage records accepted writes in order, so the model uses a list (lesson 10).</p>
-<p><strong>The file.</strong> In <code>exercises/11/fencing.qnt</code> the lease part (<code>leaseOwner</code>, <code>epoch</code>, <code>localEpoch</code>, <code>elect</code>, <code>expire</code>) is the model of lesson 9. The storage keeps <code>highest</code>, the highest epoch it has accepted, and <code>log</code>, the epochs of the accepted writes. <code>write(p)</code> starts with <code>val e = s.localEpoch.get(p)</code>, the epoch that pod <code>p</code> sends with its request. <code>s.log.length() &lt; 4</code> allows at most 4 writes, so the model has finitely many states.</p>
+<p><strong>The file.</strong> In <code>exercises/11/fencing.qnt</code> the lease part is the model of lesson 9: <code>leaseOwner</code>, <code>epoch</code>, <code>localEpoch</code>, <code>elect</code> and <code>expire</code>.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Name</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>highest</code></td>
+<td>the storage: the highest epoch it has accepted</td>
+</tr>
+<tr>
+<td><code>log</code></td>
+<td>the storage: the epochs of the accepted writes</td>
+</tr>
+<tr>
+<td><code>write(p)</code></td>
+<td>a write by pod <code>p</code>; its <code>val e</code> is the epoch that <code>p</code> sends with its request</td>
+</tr>
+</tbody></table></div>
+<p>The guard <code>s.log.length() &lt; 4</code> allows at most 4 writes, so the model has finitely many states.</p>
 <p>The invariant <code>noStaleWrite</code> is <code>neverDecreases</code> from lesson 10, applied to <code>s.log</code>: the epochs in the log never decrease.</p>
 <section class="exercise"><h3>Exercise 11.1: Fence the storage</h3><p>Run <code>exercises/11/fencing.qnt</code> and observe a stale write being accepted. Then fix <code>write</code> using only information the storage has.</p>
 <pre><code class="language-bash">quint verify exercises/11/fencing.qnt --backend=tlc --invariant=noStaleWrite   # before: [violation], after: [ok]
@@ -70,7 +91,7 @@
 <p><strong>Before the fix.</strong> TLC reports a trace like this one: <code>elect(2)</code> gives pod 2 epoch 1, <code>expire</code>, <code>elect(1)</code> gives pod 1 epoch 2, pod 1 writes with epoch 2, then pod 2 writes with epoch 1. The log is <code>[2, 1]</code>, and <code>noStaleWrite</code> fails.</p>
 <p><strong>Idea.</strong> The storage remembers the highest epoch it has accepted and rejects any request with a lower one. The comparison and the update of <code>highest</code> happen in the same action, so no other write can come between them. After the fix TLC reports <code>[ok]</code> with 561 distinct states.</p>
 <p><strong>Why <code>&gt;=</code>.</strong> With <code>e &gt; s.highest</code>, the current leader could write only once per epoch. The checker tests that a leader can write twice.</p>
-<p><strong>Why not <code>e == s.epoch</code>.</strong> <code>s.epoch</code> and <code>s.leaseOwner</code> belong to the lease service. The storage would need a call to the lease service for that check, and that call has the same gap between check and write that exercise 11.2 shows.</p>
+<p><strong>Why not <code>e == s.epoch</code>.</strong> The fields <code>s.epoch</code> and <code>s.leaseOwner</code> belong to the lease service. The storage would need a call to the lease service for that check, and that call has the same gap between check and write that exercise 11.2 shows.</p>
 <p><strong>Limit.</strong> The storage knows only epochs that have reached it. If pod 2 is elected but has not written yet, a write from pod 1 with epoch 1 is still accepted. The quiz below covers this case.</p>
 </details></section>
 
@@ -81,7 +102,35 @@
 <pre><code>if (lease.isValid(epoch)) { api.execute(request) }
 </code></pre>
 <p><strong>Problem.</strong> Between the check and the call, the proxy can pause and leadership can change. This is a <strong>time of check to time of use</strong> (TOCTOU) race. Checking again just before sending makes the window smaller but never removes it.</p>
-<section class="exercise"><h3>Exercise 11.2: Split the check from the call</h3><p><code>exercises/11/toctou.qnt</code> models only the proxy and the API. <code>active</code> is the current epoch, and <code>newLeader</code> increases it up to 3. <code>log</code> holds the epochs of the requests that reached the API, in order. <code>proxy(e)</code> checks the epoch and calls the API in one step. In the split version, <code>checked</code> holds the requests that passed the check and have not been sent yet.</p>
+<section class="exercise"><h3>Exercise 11.2: Split the check from the call</h3><p>The model in <code>exercises/11/toctou.qnt</code> has only the proxy and the API.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Name</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>active</code></td>
+<td>the current epoch</td>
+</tr>
+<tr>
+<td><code>newLeader</code></td>
+<td>increases <code>active</code>, up to 3</td>
+</tr>
+<tr>
+<td><code>log</code></td>
+<td>the epochs of the requests that reached the API, in order</td>
+</tr>
+<tr>
+<td><code>proxy(e)</code></td>
+<td>checks the epoch and calls the API in one step</td>
+</tr>
+<tr>
+<td><code>checked</code></td>
+<td>in the split version: the requests that passed the check and have not been sent yet</td>
+</tr>
+</tbody></table></div>
 <p>Split <code>proxy</code> into two actions. The invariant that held before will fail.</p>
 <pre><code class="language-bash">quint verify exercises/11/toctou.qnt --backend=tlc --invariant=noStaleEffect   # before: [ok], after: [violation]
 ./check 11.2

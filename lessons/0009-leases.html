@@ -20,7 +20,7 @@
 </ul>
 <p>A pod with <code>0 &lt; localEpoch &lt; epoch</code> is a <strong>zombie</strong>: a former leader that can still act after losing its lease.</p>
 <p>The model uses maps and quantifiers from lesson 8: <code>localEpoch</code> is a map from pod to epoch, and the observation and the invariant quantify over <code>Pods</code>.</p>
-<p>In <code>exercises/09/lease.qnt</code> the state has three fields: <code>leaseOwner</code> (0 means nobody), <code>epoch</code> and <code>localEpoch</code>. <code>MaxEpoch = 3</code> limits the number of elections, so the model has finitely many states.</p>
+<p>In <code>exercises/09/lease.qnt</code> the state has three fields: <code>leaseOwner</code> (0 means nobody), <code>epoch</code> and <code>localEpoch</code>. The constant <code>MaxEpoch</code>, which is 3, limits the number of elections, so the model has finitely many states.</p>
 <section class="exercise"><h3>Exercise 9.1: Elect and expire without notifying the old leader</h3><p>Complete <code>exercises/09/lease.qnt</code>. The key decision is what <code>expire</code> does <strong>not</strong> change. Then:</p>
 <pre><code class="language-bash">quint verify exercises/09/lease.qnt --backend=tlc --invariant=epochsUnique   # expect [ok]
 ./check 9.1
@@ -59,7 +59,36 @@ invariant epochsUnique = Pods.forall(p =&gt; Pods.forall(q =&gt;
 <p><strong>Why it fails.</strong> The Kubernetes API stores pod objects. It does not report whether the container process is still running. When a pod is force-deleted, its object is removed <a href="https://kubernetes.io/docs/tasks/run-application/force-delete-stateful-set-pod/">without waiting for the kubelet to confirm</a> that the process has stopped. A fully consistent read does not change this.</p>
 <p><strong>Cost.</strong> If the process hangs while its object still exists, takeover waits forever. If the API is unreachable, the only safe reaction is not to take over (<strong>fail closed</strong>).</p>
 <p><strong>What works.</strong> Proof that the old machine cannot act, such as a confirmed power-off. This is known as STONITH, &quot;shoot the other node in the head&quot;.</p>
-<section class="exercise"><h3>Exercise 9.2: Pod check versus power-off</h3><p><code>exercises/09/podcheck.qnt</code> keeps the lease (<code>owner</code>, <code>last</code>) next to two views of the pods: <code>objects</code> is what the Kubernetes API stores, and <code>acting</code> is the set of processes that really act as leader. <code>confirmedOff</code> holds the machines whose power-off the hypervisor confirmed. The helper <code>def becomeLeader(p)</code> returns the new state of a takeover, and actions use it as <code>s&#39; = becomeLeader(p)</code> (lesson 8). <code>s.acting.size() &lt;= 1</code> says that at most one process acts as leader.</p>
+<section class="exercise"><h3>Exercise 9.2: Pod check versus power-off</h3><p>The model in <code>exercises/09/podcheck.qnt</code> keeps the lease next to two views of the pods.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Name</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>owner</code>, <code>last</code></td>
+<td>the lease: the current owner, and the last owner</td>
+</tr>
+<tr>
+<td><code>objects</code></td>
+<td>what the Kubernetes API stores</td>
+</tr>
+<tr>
+<td><code>acting</code></td>
+<td>the processes that really act as leader</td>
+</tr>
+<tr>
+<td><code>confirmedOff</code></td>
+<td>the machines whose power-off the hypervisor confirmed</td>
+</tr>
+<tr>
+<td><code>becomeLeader(p)</code></td>
+<td>a <code>def</code> (lesson 8) that returns the new state of a takeover; actions use it as <code>s&#39; = becomeLeader(p)</code></td>
+</tr>
+</tbody></table></div>
+<p>The invariant <code>oneActingLeader</code> is <code>s.acting.size() &lt;= 1</code>: at most one process acts as leader.</p>
 <p>Complete both takeover guards. Predict which one is safe, then:</p>
 <pre><code class="language-bash">quint verify exercises/09/podcheck.qnt --backend=tlc --invariant=oneActingLeader                      # pod check
 quint verify exercises/09/podcheck.qnt --backend=tlc --invariant=oneActingLeader --step=powerOffStep  # power-off
@@ -116,7 +145,7 @@ action takeoverAfterPowerOff(p) = all {
 </tr>
 </tbody></table></div>
 <p><code>forceDelete</code> removes pod 1 from <code>objects</code> and leaves <code>acting</code> unchanged, because the API object is deleted without the kubelet confirming that the process has stopped. The guard reads <code>objects</code>, sees the 404 and lets pod 2 take over while pod 1 is still acting. <code>oneActingLeader</code> fails in step 4.</p>
-<p><strong>Why power-off is safe.</strong> <code>powerOff(p)</code> is the only action that adds <code>p</code> to <code>confirmedOff</code>, and it removes <code>p</code> from <code>acting</code> in the same step. So <code>s.confirmedOff.contains(s.last)</code> implies that the last owner no longer acts, and the new leader is the only one in <code>acting</code>. TLC reports <code>[ok]</code> for <code>--step=powerOffStep</code> with 80 distinct states.</p>
+<p><strong>Why power-off is safe.</strong> The action <code>powerOff(p)</code> is the only action that adds <code>p</code> to <code>confirmedOff</code>, and it removes <code>p</code> from <code>acting</code> in the same step. So <code>s.confirmedOff.contains(s.last)</code> implies that the last owner no longer acts, and the new leader is the only one in <code>acting</code>. TLC reports <code>[ok]</code> for <code>--step=powerOffStep</code> with 80 distinct states.</p>
 <p><strong>Cost.</strong> Without a confirmation, <code>takeoverAfterPowerOff</code> is never enabled, and no pod becomes leader again. This is the fail-closed behaviour described above.</p>
 </details></section>
 

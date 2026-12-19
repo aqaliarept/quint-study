@@ -17,7 +17,7 @@
  │        ✕ ◄── ok ────────── │
  │  ...connection lost
 </code></pre>
-<p>The pod cannot distinguish this from a connection that broke <em>before</em> the commit. <code>RETURNING counter</code> may already have returned 101, but that number is not valid until the commit is confirmed.</p>
+<p>The pod cannot distinguish this from a connection that broke <em>before</em> the commit. The clause <code>RETURNING counter</code> may already have returned 101, but that number is not valid until the commit is confirmed.</p>
 <p><strong>Rule.</strong> The pod sends a request only after it knows that its commit succeeded. If the reply to the commit is lost, the pod reconnects and reads the row. To identify your own reservation, store in it a <code>request_id</code> that you chose <em>before</em> the request.</p>
 <div class="scroll"><table>
 <thead>

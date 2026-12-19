@@ -12,34 +12,54 @@
 <h1>Maps and quantifiers</h1>
 <p><em>After this lesson you can keep one value per process in a map, and state properties about all of them.</em></p>
 <p>This lesson introduces only language. Its model is a vote among three voters, so you can concentrate on the constructs. Lesson 9 uses them to give each pod its own view of the leadership.</p>
+<h2>Lambdas</h2>
+<p>A <strong>lambda</strong> is an operator without a name. It takes a parameter and returns a value:</p>
+<pre><code class="language-quint">x =&gt; x + 1          // takes x and returns x + 1
+_ =&gt; 0              // returns 0 for any argument
+</code></pre>
+<p>The name <code>_</code> stands for a parameter that the lambda does not use. A lambda is not called on its own here. It is passed to an operation, which applies it to elements of a set or keys of a map.</p>
 <h2>Maps</h2>
-<p>A <strong>map</strong> assigns a value to each key. <code>int -&gt; int</code> is the type of a map from integers to integers. In the vote, <code>ballot</code> records the option each voter chose, with 0 for a voter who has not voted yet:</p>
+<p>A <strong>map</strong> assigns a value to each key. The type <code>int -&gt; int</code> is a map from integers to integers. In the vote, the map <code>ballot</code> records the option each voter chose, with 0 for a voter who has not voted yet:</p>
 <pre><code class="language-quint">pure val Voters = Set(1, 2, 3)
 var ballot: int -&gt; int
 
-ballot&#39; = Voters.mapBy(_ =&gt; 0)        // build: every voter gets 0
-ballot.get(2)                         // read the value of key 2
-ballot&#39; = ballot.set(2, 1)            // a new map in which key 2 has the value 1
+action init = ballot&#39; = Voters.mapBy(_ =&gt; 0)      // every voter gets 0
+action voteTwoForOne = all {
+  ballot.get(2) == 0,                             // voter 2 has not voted yet
+  ballot&#39; = ballot.set(2, 1),                     // voter 2 chooses option 1
+}
 </code></pre>
-<p><code>mapBy</code> builds a map whose keys are the elements of the set. <code>get</code> reads one value, and the key must be in the map. <code>set</code> returns a new map in which one key has a new value, and all other keys keep their values. Like <code>exclude</code> and <code>union</code> for sets, it does not change <code>ballot</code> itself: the new map takes effect only through <code>ballot&#39;</code>.</p>
-<p>TLC prints a map whose keys are 1, 2 and 3 as a sequence: <code>&lt;&lt;0, 1, 0&gt;&gt;</code> is the map in which only voter 2 has the value 1.</p>
-<h2>Lambdas</h2>
-<p><code>_ =&gt; 0</code> is a <strong>lambda</strong>: an anonymous operator. <code>v =&gt; ballot.get(v) != 0</code> takes <code>v</code> and returns whether voter <code>v</code> has voted. <code>_</code> stands for a parameter that the lambda does not use. <code>mapBy</code> applies its lambda to every key.</p>
+<p>The three map operations, one per line:</p>
+<ul>
+<li>The call <code>Voters.mapBy(_ =&gt; 0)</code> builds a map. Its keys are the elements of <code>Voters</code>. The operation applies the lambda to every key, and the result is that key&#39;s value, here 0.</li>
+<li>The call <code>ballot.get(2)</code> reads the value of key 2. The key must be in the map.</li>
+<li>The call <code>ballot.set(2, 1)</code> returns a new map in which key 2 has the value 1. All other keys keep their values.</li>
+</ul>
+<p>Like <code>union</code> and <code>exclude</code> for sets, the operation <code>set</code> does not change <code>ballot</code> itself. The new map takes effect through <code>ballot&#39;</code>.</p>
+<p>TLC prints a map whose keys are 1, 2 and 3 as a sequence. For example, <code>&lt;&lt;0, 1, 0&gt;&gt;</code> is the map in which only voter 2 has the value 1.</p>
 <h2>Quantifiers</h2>
-<p><code>exists</code> and <code>forall</code> apply a lambda to every element of a set and combine the results:</p>
+<p>The operations <code>exists</code> and <code>forall</code> apply a lambda to every element of a set and combine the results:</p>
 <pre><code class="language-quint">Voters.exists(v =&gt; ballot.get(v) == 1)     // at least one voter chose option 1
 Voters.forall(v =&gt; ballot.get(v) != 0)     // every voter has voted
 </code></pre>
-<p><code>forall</code> on an empty set is true, and <code>exists</code> on an empty set is false. Quantifiers nest: <code>Options.exists(o =&gt; Voters.forall(v =&gt; ballot.get(v) == o))</code> says that some option got every vote. The inner lambda can use <code>o</code> from the outer one.</p>
+<p>On an empty set, <code>forall</code> is true and <code>exists</code> is false.</p>
+<p>Quantifiers nest. This expression says that some option got every vote:</p>
+<pre><code class="language-quint">Options.exists(o =&gt; Voters.forall(v =&gt; ballot.get(v) == o))
+</code></pre>
+<p>The inner lambda can use <code>o</code> from the outer one.</p>
 <h2>Definitions</h2>
-<p><code>def</code> names an expression that may read the state and may take parameters:</p>
+<p>A <code>def</code> names an expression that may read the state and may take parameters:</p>
 <pre><code class="language-quint">def hasVoted(v) = s.ballot.get(v) != 0
 </code></pre>
-<p>Guards, updates and invariants can use <code>hasVoted(v)</code> like any other expression. A <code>pure val</code> may not read the state; a <code>def</code> may. A <code>def</code> can also return a whole new state, for example <code>def opened = { ...s, open: true }</code>, and an action then uses it as <code>s&#39; = opened</code>.</p>
+<p>Guards, updates and invariants can use <code>hasVoted(v)</code> like any other expression. A <code>pure val</code> may not read the state; a <code>def</code> may.</p>
+<p>A <code>def</code> can also return a whole new state. An action then assigns it:</p>
+<pre><code class="language-quint">def opened = { ...s, open: true }
+action reopen = s&#39; = opened
+</code></pre>
 <h2>The step that changes nothing</h2>
-<p><code>s&#39; = s</code> is an action that changes nothing. As a branch of <code>step</code> it lets the system stay in any state, so a <code>quint run</code> trace does not stop when no other action is enabled. In the vote, nothing else is enabled after the vote closes. The checks in this course give the same results without it: TLC, as used here, does not report a state without an enabled action as an error.</p>
+<p>The action <code>s&#39; = s</code> changes nothing. As a branch of <code>step</code> it lets the system stay in any state, so a <code>quint run</code> trace does not stop when no other action is enabled. In the vote, nothing else is enabled after the vote closes. The checks in this course give the same results without it: TLC, as used here, does not report a state without an enabled action as an error.</p>
 <h2>Exercises</h2>
-<p><strong>The file.</strong> In <code>exercises/08/votes.qnt</code> the state has two fields: <code>ballot</code>, the map from voter to option, and <code>open</code>, which is true while the vote accepts ballots. <code>step</code> picks a voter and an option with two <code>nondet</code> lines and also contains <code>close</code> and <code>s&#39; = s</code>.</p>
+<p><strong>The file.</strong> In <code>exercises/08/votes.qnt</code> the state has two fields: <code>ballot</code>, the map from voter to option, and <code>open</code>, which is true while the vote accepts ballots. The action <code>step</code> picks a voter and an option with two <code>nondet</code> lines and also contains <code>close</code> and <code>s&#39; = s</code>.</p>
 <section class="exercise"><h3>Exercise 8.1: Cast a vote</h3><p>Complete the definition <code>hasVoted(v)</code> and the action <code>castVote(v, o)</code>: while the vote is open, a voter who has not voted yet records option <code>o</code>.</p>
 <pre><code class="language-bash">quint verify exercises/08/votes.qnt --backend=tlc --invariant=validBallots   # expect [ok]
 ./check 8.1
@@ -53,8 +73,8 @@ action castVote(v, o) = all {
   s&#39; = { ...s, ballot: s.ballot.set(v, o) },
 }
 </code></pre>
-<p><strong>Idea.</strong> <code>get</code> reads the voter&#39;s current value, and 0 means &quot;not voted&quot;. <code>set</code> returns the map with one changed entry, and <code>...s</code> keeps <code>open</code>. The guard <code>not(hasVoted(v))</code> makes each voter vote at most once. TLC finds 54 distinct states and reports <code>[ok]</code> for <code>validBallots</code>. That number includes states where the vote closed early, because <code>close</code> does not check anything yet. 8.2 fixes that.</p>
-<p><strong>What the check tests.</strong> A scenario test: after <code>castVote(1, 2)</code>, voter 1 has option 2 and voter 2 has not voted, and a second vote by voter 1 fails. <code>quint run</code> must reach a state where every voter has voted. TLC checks <code>validBallots</code>.</p>
+<p><strong>Idea.</strong> The call <code>get</code> reads the voter&#39;s current value, and 0 means &quot;not voted&quot;. The call <code>set</code> returns the map with one changed entry, and the spread <code>...s</code> keeps <code>open</code>. The guard <code>not(hasVoted(v))</code> makes each voter vote at most once. TLC finds 54 distinct states and reports <code>[ok]</code> for <code>validBallots</code>. That number includes states where the vote closed early, because <code>close</code> does not check anything yet. 8.2 fixes that.</p>
+<p><strong>What the check tests.</strong> A scenario test: after <code>castVote(1, 2)</code>, voter 1 has option 2 and voter 2 has not voted, and a second vote by voter 1 fails. The command <code>quint run</code> must reach a state where every voter has voted. TLC checks <code>validBallots</code>.</p>
 </details></section>
 
 
@@ -75,9 +95,12 @@ quint verify exercises/08/votes.qnt --backend=tlc --observation=unanimous       
 
 observation unanimous = Options.exists(o =&gt; Voters.forall(v =&gt; s.ballot.get(v) == o))
 </code></pre>
-<p><strong>Before the fix.</strong> TLC reports <code>[violation]</code> after one step: <code>close</code> runs in the initial state, and the vote is closed with <code>ballot</code> equal to <code>&lt;&lt;0, 0, 0&gt;&gt;</code>.</p>
-<p><strong>Idea.</strong> <code>forall</code> over <code>Voters</code> with <code>hasVoted</code> states &quot;every voter has voted&quot;. <code>unanimous</code> needs two quantifiers in this order: there is one option <code>o</code>, and every voter chose that <code>o</code>. With the order swapped, <code>Voters.forall(v =&gt; Options.exists(o =&gt; s.ballot.get(v) == o))</code> only says that every voter chose some option, which is also true for a split vote. After the fix TLC finds 35 distinct states and reports <code>[ok]</code>. For <code>unanimous</code> it prints a trace in which all three voters choose the same option.</p>
-<p><strong>What the check tests.</strong> <code>close</code> fails while a voter has not voted, and works after all three have voted. A random probe step puts any possible map into <code>ballot</code>, to check that <code>unanimous</code> is true exactly when all voters chose option 1 or all chose option 2. <code>quint run</code> must reach <code>unanimous</code>. TLC checks <code>closedMeansAllVoted</code>.</p>
+<p><strong>Before the fix.</strong> TLC reports <code>[violation]</code> after one step: the action <code>close</code> runs in the initial state, and the vote is closed with <code>ballot</code> equal to <code>&lt;&lt;0, 0, 0&gt;&gt;</code>.</p>
+<p><strong>Idea.</strong> The quantifier <code>forall</code> over <code>Voters</code> with <code>hasVoted</code> states &quot;every voter has voted&quot;. The observation <code>unanimous</code> needs two quantifiers in this order: there is one option <code>o</code>, and every voter chose that <code>o</code>. With the order swapped, the expression only says that every voter chose some option, which is also true for a split vote:</p>
+<pre><code class="language-quint">Voters.forall(v =&gt; Options.exists(o =&gt; s.ballot.get(v) == o))
+</code></pre>
+<p>After the fix TLC finds 35 distinct states and reports <code>[ok]</code>. For <code>unanimous</code> it prints a trace in which all three voters choose the same option.</p>
+<p><strong>What the check tests.</strong> The action <code>close</code> fails while a voter has not voted, and works after all three have voted. A random probe step puts any possible map into <code>ballot</code>, to check that <code>unanimous</code> is true exactly when all voters chose option 1 or all chose option 2. The command <code>quint run</code> must reach <code>unanimous</code>. TLC checks <code>closedMeansAllVoted</code>.</p>
 </details></section>
 
 

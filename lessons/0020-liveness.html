@@ -18,7 +18,7 @@ temporal live = eventually(phase == Created)
 </code></pre>
 <p><strong>How to check them.</strong> In this course, only <code>quint verify</code> with the TLC backend checks temporal properties. Pass <code>--temporal=name</code>. Add <code>--no-invariant</code> to skip the invariants in the file.</p>
 <h2>Fairness assumptions</h2>
-<p><strong>Problem.</strong> A model is allowed to take no useful step forever, so most liveness properties fail without further assumptions. <code>exercises/20/liveness.qnt</code> contains one such property, <code>noAssumptions</code>: eventually the phase is <code>Created</code> or <code>Unknown</code>. Run it:</p>
+<p><strong>Problem.</strong> A model is allowed to take no useful step forever, so most liveness properties fail without further assumptions. The file <code>exercises/20/liveness.qnt</code> contains one such property, <code>noAssumptions</code>: eventually the phase is <code>Created</code> or <code>Unknown</code>. Run it:</p>
 <pre><code class="language-bash">quint verify exercises/20/liveness.qnt --backend=tlc --temporal=noAssumptions --no-invariant   # expect [violation]
 </code></pre>
 <pre><code class="language-text">Error: Temporal property q_temporalProps was violated.
@@ -42,9 +42,16 @@ State 3: Stuttering
 temporal hopeful = progress.weakFair(phase) implies eventually(phase == Created)
 temporal createdIsFinal = always(phase == Created implies always(phase == Created))
 </code></pre>
-<p><strong>Idea.</strong> <code>progress.weakFair(phase)</code> assumes that our own steps, <code>reserve</code> and <code>timeout</code>, eventually happen while they stay enabled. Nothing is assumed about <code>confirm</code>, because the provider&#39;s reply can be lost.</p>
+<p><strong>Idea.</strong> The assumption <code>progress.weakFair(phase)</code> assumes that our own steps, <code>reserve</code> and <code>timeout</code>, eventually happen while they stay enabled. Nothing is assumed about <code>confirm</code>, because the provider&#39;s reply can be lost.</p>
 <p><strong>Why <code>settles</code> holds.</strong> In <code>Idle</code>, <code>reserve</code> stays enabled until it happens, so the phase becomes <code>Busy</code>. In <code>Busy</code>, <code>timeout</code> stays enabled until either <code>timeout</code> fires (<code>Unknown</code>) or <code>confirm</code> fires (<code>Created</code>). Both end states satisfy the property.</p>
-<p><strong>Why <code>hopeful</code> fails.</strong> TLC reports <code>Idle</code>, <code>Busy</code>, <code>Unknown</code>, then <code>Stuttering</code>: the system stays in <code>Unknown</code> forever. In <code>Unknown</code>, neither <code>reserve</code> nor <code>timeout</code> is enabled, so the fairness assumption requires nothing there. <code>confirm</code> is enabled, but it has no fairness assumption, so it may never happen. If you change <code>progress</code> to <code>any { reserve, confirm }</code>, TLC reports [ok] for <code>hopeful</code>. That version assumes a reply that the provider does not guarantee.</p>
+<p><strong>Why <code>hopeful</code> fails.</strong> TLC reports these states:</p>
+<ol>
+<li><code>Idle</code></li>
+<li><code>Busy</code></li>
+<li><code>Unknown</code></li>
+<li><code>Stuttering</code>: the system stays in <code>Unknown</code> forever</li>
+</ol>
+<p>In <code>Unknown</code>, neither <code>reserve</code> nor <code>timeout</code> is enabled, so the fairness assumption requires nothing there. <code>confirm</code> is enabled, but it has no fairness assumption, so it may never happen. If you change <code>progress</code> to <code>any { reserve, confirm }</code>, TLC reports [ok] for <code>hopeful</code>. That version assumes a reply that the provider does not guarantee.</p>
 <p><strong><code>createdIsFinal</code>.</strong> In every state where the phase is <code>Created</code>, it stays <code>Created</code> in all later states. Only <code>stay</code> is enabled in <code>Created</code>, so TLC reports [ok]. This is a safety property written as a temporal formula: a single step out of <code>Created</code> is a counterexample.</p>
 </details></section>
 

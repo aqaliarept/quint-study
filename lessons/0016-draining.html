@@ -78,9 +78,30 @@ observation stuck = and {
 }
 </code></pre>
 <p><strong>Idea.</strong> <code>admit</code> lets only the active epoch through, one request at a time, and only while the gateway is <code>Open</code>. <code>activate</code> checks the gateway&#39;s own books, <code>pending</code>. It does not look at <code>atApi</code>, because the gateway cannot see what the provider is still processing. A request leaves <code>pending</code> only through <code>confirm</code>, which needs its reply. So when <code>activate</code> runs, every admitted request has already taken effect, and every later effect belongs to the new epoch. TLC checks all 219 reachable states and reports <code>[ok]</code> for <code>noStaleEffect</code>.</p>
-<p><strong>What TLC finds for <code>impatientStep</code>.</strong> For example: <code>admit(1)</code>, <code>freeze</code>, <code>activateAfterTimeout</code> (epoch 2, <code>pending</code> cleared, request 1 still in <code>atApi</code>), <code>admit(2)</code>, <code>effect(2)</code>, <code>effect(1)</code>. The log is <code>[2, 1]</code>: the old request took effect after the new one. Other runs print a longer trace that first moves to epoch 2 with a normal <code>activate</code> and ends with the log <code>[3, 2]</code>. The mechanism is the same.</p>
-<p><strong><code>stuck</code>.</strong> The conditions on <code>atApi</code> and <code>replies</code> separate this state from normal draining. While either is non-empty, a reply can still arrive and <code>confirm</code> can empty <code>pending</code>. The test &quot;stuck is precise&quot; in <code>./check 16.1</code> checks this: after <code>admit(1)</code>, <code>freeze</code>, <code>effect(1)</code> the reply is under way and <code>stuck</code> must be false. TLC reaches <code>stuck</code> in 4 steps, for example <code>admit(1)</code>, <code>freeze</code>, <code>effect(1)</code>, <code>loseReply(1)</code>. Other runs can print another 4-step order. From there no action except <code>s&#39; = s</code> is enabled: <code>admit</code> needs <code>Open</code>, <code>activate</code> needs an empty <code>pending</code>, and nothing else can change <code>pending</code>.</p>
-</details></section>
+<p><strong>What TLC finds for <code>impatientStep</code>.</strong> For example:</p>
+<ol>
+<li><code>admit(1)</code></li>
+<li><code>freeze</code></li>
+<li><code>activateAfterTimeout</code>: epoch 2, <code>pending</code> cleared, request 1 still in <code>atApi</code></li>
+<li><code>admit(2)</code></li>
+<li><code>effect(2)</code></li>
+<li><code>effect(1)</code></li>
+</ol>
+<p>The log is <code>[2, 1]</code>: the old request took effect after the new one. Other runs print a longer trace that first moves to epoch 2 with a normal <code>activate</code> and ends with the log <code>[3, 2]</code>. The mechanism is the same.</p>
+<p><strong><code>stuck</code>.</strong> The conditions on <code>atApi</code> and <code>replies</code> separate this state from normal draining. While either is non-empty, a reply can still arrive and <code>confirm</code> can empty <code>pending</code>. The test &quot;stuck is precise&quot; in <code>./check 16.1</code> checks this: after <code>admit(1)</code>, <code>freeze</code>, <code>effect(1)</code> the reply is under way and <code>stuck</code> must be false. TLC reaches <code>stuck</code> in 4 steps, for example:</p>
+<ol>
+<li><code>admit(1)</code></li>
+<li><code>freeze</code></li>
+<li><code>effect(1)</code></li>
+<li><code>loseReply(1)</code></li>
+</ol>
+<p>Other runs can print another 4-step order. From there no action except <code>s&#39; = s</code> is enabled:</p>
+<ul>
+<li>The action <code>admit</code> needs <code>Open</code>.</li>
+<li>The action <code>activate</code> needs an empty <code>pending</code>.</li>
+<li>No other action can change <code>pending</code>.</details></li>
+</ul>
+</section>
 
 
 

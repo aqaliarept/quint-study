@@ -84,8 +84,24 @@ action complete(p) = all {
   s&#39; = { ...s, row: Done, ok: s.ok.exclude(Set(p)) },
 }
 </code></pre>
-<p><strong>Idea.</strong> <code>reserve</code> has the same guards as <code>lockAndGo</code>. The difference is the update: it writes <code>row: Busy</code> and leaves <code>lockedBy</code> at 0. <code>sessionLost</code> only resets <code>lockedBy</code>, so it cannot undo <code>Busy</code>. While the row is <code>Busy</code>, the guard <code>s.row == Idle</code> blocks every further <code>reserve</code>. <code>complete</code> moves the row to <code>Done</code>, and no action returns it to <code>Idle</code>. So <code>reserve</code> succeeds at most once, and at most one request is ever sent. TLC checks all 8 reachable states and reports <code>[ok]</code>.</p>
-<p><strong>What TLC finds for <code>lockStep</code>.</strong> <code>lockAndGo(1)</code>, <code>send(1)</code>, <code>apiCreate(1)</code> (<code>created = 1</code>), <code>sessionLost</code>, <code>lockAndGo(1)</code>, <code>send(1)</code>, <code>apiCreate(1)</code> (<code>created = 2</code>). The row is still <code>Idle</code> after the session dies, because the transaction never committed anything. The lock was the only record of the request, and <code>sessionLost</code> removed it. TLC uses pod 1 for both attempts. With pod 2 in the second attempt, the trace has the same length.</p>
+<p><strong>Idea.</strong> The action <code>reserve</code> has the same guards as <code>lockAndGo</code>. The difference is the update: it writes <code>row: Busy</code> and leaves <code>lockedBy</code> at 0.</p>
+<ul>
+<li>The action <code>sessionLost</code> only resets <code>lockedBy</code>, so it cannot undo <code>Busy</code>.</li>
+<li>While the row is <code>Busy</code>, the guard <code>s.row == Idle</code> blocks every further <code>reserve</code>.</li>
+<li>The action <code>complete</code> moves the row to <code>Done</code>, and no action returns it to <code>Idle</code>.</li>
+</ul>
+<p>So <code>reserve</code> succeeds at most once, and at most one request is ever sent. TLC checks all 8 reachable states and reports <code>[ok]</code>.</p>
+<p><strong>What TLC finds for <code>lockStep</code>.</strong></p>
+<ol>
+<li><code>lockAndGo(1)</code></li>
+<li><code>send(1)</code></li>
+<li><code>apiCreate(1)</code>: <code>created = 1</code></li>
+<li><code>sessionLost</code></li>
+<li><code>lockAndGo(1)</code></li>
+<li><code>send(1)</code></li>
+<li><code>apiCreate(1)</code>: <code>created = 2</code></li>
+</ol>
+<p>The row is still <code>Idle</code> after the session dies, because the transaction never committed anything. The lock was the only record of the request, and <code>sessionLost</code> removed it. TLC uses pod 1 for both attempts. With pod 2 in the second attempt, the trace has the same length.</p>
 </details></section>
 
 

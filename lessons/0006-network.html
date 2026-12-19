@@ -91,7 +91,31 @@ var msgs: Set[Msg]
 <p>The models in this lesson use records, sets, action parameters and <code>nondet</code> from lesson 5.</p>
 <p><strong>What our service can read.</strong> <code>created</code> counts the resources that exist at the provider. The real service cannot read it; it learns about the provider only from replies. So no guard of our service&#39;s actions reads <code>created</code>, and only invariants use it (the comment <code>never used in a guard</code> in lesson 4 states the same rule). Lesson 19 adds one exception: an action that stands for an explicit query to the provider may read what that query returns.</p>
 <h2>Exercises</h2>
-<section class="exercise"><h3>Exercise 6.1: Token transitions</h3><p>In <code>exercises/06/soup.qnt</code> the state is one record. <code>counter</code> is the number of the last token issued, and <code>created</code> counts the resources at the provider. <code>issue</code> adds a new token to <code>ready</code>, up to 3 tokens. <code>step</code> picks a token <code>t</code> and runs <code>issue</code>, <code>send(t)</code> or <code>apiCreate(t)</code>.</p>
+<section class="exercise"><h3>Exercise 6.1: Token transitions</h3><p>In <code>exercises/06/soup.qnt</code> the state is one record.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Name</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>counter</code></td>
+<td>the number of the last token issued</td>
+</tr>
+<tr>
+<td><code>created</code></td>
+<td>the resources at the provider</td>
+</tr>
+<tr>
+<td><code>issue</code></td>
+<td>adds a new token to <code>ready</code>, up to 3 tokens</td>
+</tr>
+<tr>
+<td><code>step</code></td>
+<td>picks a token <code>t</code> and runs <code>issue</code>, <code>send(t)</code> or <code>apiCreate(t)</code></td>
+</tr>
+</tbody></table></div>
 <p>Complete <code>send</code>, <code>apiCreate</code> and the <code>singleUse</code> invariant, then:</p>
 <pre><code class="language-bash">quint verify exercises/06/soup.qnt --backend=tlc --invariant=singleUse   # expect [ok]
 ./check 6.1
@@ -114,7 +138,7 @@ invariant singleUse = and {
   s.inFlight.intersect(s.ok) == Set(),
 }
 </code></pre>
-<p><strong>Idea.</strong> Each action moves token <code>t</code> from one set to the next: the guard requires <code>t</code> in the source set, and the update removes it there and adds it to the target set. Because <code>send(t)</code> removes <code>t</code> from <code>ready</code>, a second <code>send(t)</code> is disabled, so each token is sent at most once. <code>apiCreate(t)</code> requires <code>t</code> in <code>inFlight</code>, so the provider creates nothing for a token that was never sent. <code>singleUse</code> states that no token is in two sets at once, with one line for each of the three pairs.</p>
+<p><strong>Idea.</strong> Each action moves token <code>t</code> from one set to the next: the guard requires <code>t</code> in the source set, and the update removes it there and adds it to the target set. Because <code>send(t)</code> removes <code>t</code> from <code>ready</code>, a second <code>send(t)</code> is disabled, so each token is sent at most once. The action <code>apiCreate(t)</code> requires <code>t</code> in <code>inFlight</code>, so the provider creates nothing for a token that was never sent. <code>singleUse</code> states that no token is in two sets at once, with one line for each of the three pairs.</p>
 <p><strong>What the check tests.</strong> Four scenario tests for <code>send</code> and <code>apiCreate</code>, <code>singleUse</code> on the model, and three broken steps. Each broken step puts token 1 into one pair of sets, starting from the initial state where all sets are empty. An invariant that omits one pair passes the broken step for that pair. TLC finds 40 distinct states and reports <code>[ok]</code>.</p>
 </details></section>
 
@@ -122,7 +146,27 @@ invariant singleUse = and {
 
 
 
-<section class="exercise"><h3>Exercise 6.2: Find the bug in an atomic model</h3><p><code>exercises/06/atomic.qnt</code> resets after a timeout and passes its invariant. <code>reserve</code> sets the phase to <code>Busy</code> and issues one new token into <code>ready</code>, for at most 2 tokens. <code>timeoutAndReset</code> returns the phase to <code>Idle</code> and empties <code>ready</code>, which cancels the request if it was not sent yet. <code>callApi(t)</code> sends token <code>t</code>, creates the resource and records <code>Created</code>, all in one step.</p>
+<section class="exercise"><h3>Exercise 6.2: Find the bug in an atomic model</h3><p>The model in <code>exercises/06/atomic.qnt</code> resets after a timeout and passes its invariant.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Name</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>reserve</code></td>
+<td>sets the phase to <code>Busy</code> and issues one new token into <code>ready</code>, for at most 2 tokens</td>
+</tr>
+<tr>
+<td><code>timeoutAndReset</code></td>
+<td>returns the phase to <code>Idle</code> and empties <code>ready</code>, which cancels the request if it was not sent yet</td>
+</tr>
+<tr>
+<td><code>callApi(t)</code></td>
+<td>sends token <code>t</code>, creates the resource and records <code>Created</code>, all in one step</td>
+</tr>
+</tbody></table></div>
 <p>Before running it, decide whether it is safe. Then split <code>callApi</code> into three actions, as described in the file.</p>
 <pre><code class="language-bash">quint run exercises/06/atomic.qnt
 quint verify exercises/06/atomic.qnt --backend=tlc --invariant=noDuplicateResource   # before: [ok], after: [violation]
@@ -151,8 +195,19 @@ action step = {
 }
 </code></pre>
 <p><strong>Why the atomic model passes.</strong> <code>callApi</code> increments <code>created</code> and sets <code>phase</code> to <code>Created</code> in the same step. No action leaves <code>Created</code>, so <code>created</code> never exceeds 1. TLC finds 7 distinct states and reports <code>[ok]</code>.</p>
-<p><strong>Why the split model fails.</strong> <code>timeoutAndReset</code> clears only <code>ready</code>. A token that was already sent is in <code>inFlight</code> or <code>ok</code>, and <code>apiCreate</code> for it stays enabled after the reset. TLC prints a counterexample of about 7 steps, for example <code>reserve</code>, <code>send(1)</code>, <code>apiCreate(1)</code>, <code>timeoutAndReset</code>, <code>reserve</code>, <code>send(2)</code>, <code>apiCreate(2)</code>, ending with <code>created = 2</code>. The order and length differ between runs, but every counterexample ends with two resources. The protocol had this bug from the start. The atomic model could not represent it, because in that model no timeout can happen between sending and creating.</p>
-<p><strong>What the check tests.</strong> After <code>reserve</code>, the actions <code>send(1)</code>, <code>apiCreate(1)</code> and <code>confirm(1)</code> must be three separate steps with the expected intermediate states. After <code>send(1)</code>, <code>timeoutAndReset</code> must still leave token 1 in <code>inFlight</code>. <code>quint run</code> must find a state with <code>s.created &gt; 1</code>.</p>
+<p><strong>Why the split model fails.</strong> <code>timeoutAndReset</code> clears only <code>ready</code>. A token that was already sent is in <code>inFlight</code> or <code>ok</code>, and <code>apiCreate</code> for it stays enabled after the reset. TLC prints a counterexample of about 7 steps, for example:</p>
+<ol>
+<li><code>reserve</code></li>
+<li><code>send(1)</code></li>
+<li><code>apiCreate(1)</code></li>
+<li><code>timeoutAndReset</code></li>
+<li><code>reserve</code></li>
+<li><code>send(2)</code></li>
+<li><code>apiCreate(2)</code>, ending with <code>created = 2</code></li>
+</ol>
+<p>The order and length differ between runs, but every counterexample ends with two resources.
+The protocol had this bug from the start. The atomic model could not represent it, because in that model no timeout can happen between sending and creating.</p>
+<p><strong>What the check tests.</strong> After <code>reserve</code>, the actions <code>send(1)</code>, <code>apiCreate(1)</code> and <code>confirm(1)</code> must be three separate steps with the expected intermediate states. After <code>send(1)</code>, <code>timeoutAndReset</code> must still leave token 1 in <code>inFlight</code>. The command <code>quint run</code> must find a state with <code>s.created &gt; 1</code>.</p>
 </details></section>
 
 

@@ -64,7 +64,40 @@
 <p><strong>Which replies confirm.</strong> A <code>202 Accepted</code> is a reply, but the work is still in progress, so it is neither a success nor a refusal. Confirm only when the request can have no further effect.</p>
 <p><strong>Matching replies.</strong> <code>active</code> holds the token the row is waiting for. A late reply to an old request therefore cannot confirm a newer one.</p>
 <h2>Exercises</h2>
-<section class="exercise"><h3>Exercise 7.1: Three faults</h3><p><code>exercises/07/faults.qnt</code> extends the token model of lesson 6. The database row is <code>phase</code>, <code>counter</code> (the last token issued) and <code>active</code> (the token the row waits for). <code>ready</code>, <code>inFlight</code> and <code>ok</code> are the stages from lesson 6, and <code>failed</code> holds refusals on their way back. <code>reserve</code>, <code>send</code>, <code>apiCreate</code> and <code>confirmSuccess</code> are complete. <code>confirmSuccess(t)</code> accepts a success for the active token in <code>Busy</code> or <code>Unknown</code>.</p>
+<section class="exercise"><h3>Exercise 7.1: Three faults</h3><p>The model in <code>exercises/07/faults.qnt</code> extends the token model of lesson 6.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Name</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>phase</code></td>
+<td>the phase of the database row</td>
+</tr>
+<tr>
+<td><code>counter</code></td>
+<td>the last token issued</td>
+</tr>
+<tr>
+<td><code>active</code></td>
+<td>the token the row waits for</td>
+</tr>
+<tr>
+<td><code>ready</code>, <code>inFlight</code>, <code>ok</code></td>
+<td>the stages from lesson 6</td>
+</tr>
+<tr>
+<td><code>failed</code></td>
+<td>refusals on their way back</td>
+</tr>
+<tr>
+<td><code>confirmSuccess(t)</code></td>
+<td>accepts a success for the active token in <code>Busy</code> or <code>Unknown</code></td>
+</tr>
+</tbody></table></div>
+<p>The actions <code>reserve</code>, <code>send</code>, <code>apiCreate</code> and <code>confirmSuccess</code> are complete.</p>
 <p>Complete <code>loseGrant</code>, <code>loseReply</code> and <code>timeout</code>, then <code>./check 7.1</code>.</p>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
@@ -85,7 +118,24 @@ action timeout = all {
 </code></pre>
 <p><strong>Idea.</strong> Each fault removes exactly the state listed in the table above and copies everything else with <code>...s</code>. <code>phase</code>, <code>counter</code> and <code>active</code> are the database row, which survives a crash. <code>inFlight</code> and <code>created</code> are at the provider, which a client-side fault cannot change.</p>
 <p><strong>Common mistakes.</strong> <code>loseReply</code> must leave <code>created</code> unchanged: the resource exists whether or not the reply arrives. <code>timeout</code> must leave <code>inFlight</code> unchanged: the provider can still execute the request after the client stops waiting. The checker tests both.</p>
-<p><strong>What the checker reaches.</strong> The row can end in <code>Unknown</code> with one resource (<code>reserve</code>, <code>send</code>, <code>apiCreate</code>, <code>timeout</code>) and in <code>Unknown</code> with no resource and no request under way (<code>reserve</code>, <code>loseGrant</code>, <code>timeout</code>). The database row is the same in both states. With only these actions, neither state has a transition back to <code>Idle</code>, because no refusal can arrive. Exercise 7.2 adds the refusal.</p>
+<p><strong>What the checker reaches.</strong> The row can end in <code>Unknown</code> in two different situations:</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>End state</th>
+<th>Steps</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>Unknown</code> with one resource</td>
+<td><code>reserve</code>, <code>send</code>, <code>apiCreate</code>, <code>timeout</code></td>
+</tr>
+<tr>
+<td><code>Unknown</code> with no resource and no request under way</td>
+<td><code>reserve</code>, <code>loseGrant</code>, <code>timeout</code></td>
+</tr>
+</tbody></table></div>
+<p>The database row is the same in both states. With only these actions, neither state has a transition back to <code>Idle</code>, because no refusal can arrive. Exercise 7.2 adds the refusal.</p>
 </details></section>
 
 
@@ -110,7 +160,18 @@ action confirmFailure(t) = all {
 }
 </code></pre>
 <p><strong>Idea.</strong> <code>apiReject</code> takes the request out of <code>inFlight</code>, so the provider can no longer execute it, and leaves <code>created</code> unchanged. <code>confirmFailure</code> returns the row to <code>Idle</code> only when the reply for the active token is a refusal. A new <code>reserve</code> with a new token is then safe, because the refused request has no future effect. The refusal is accepted in <code>Unknown</code> as well, since a reply can arrive after the timeout. TLC reports <code>[ok]</code> with 43 distinct states, and the checker reaches <code>Created</code> on the second attempt (<code>counter == 2</code>).</p>
-<p><strong>Why <code>s.failed.contains(t)</code> is required.</strong> Replace the guard with <code>t == s.active, s.phase == Unknown</code>, so that a timeout alone unlocks the row. TLC then reports a violation: reserve and send request 1, <code>timeout</code>, <code>confirmFailure(1)</code> back to <code>Idle</code>, reserve and send request 2, then <code>apiCreate(2)</code> and <code>apiCreate(1)</code>, and <code>created</code> is 2. Request 1 was still in <code>inFlight</code> when the row returned to <code>Idle</code>.</p>
+<p><strong>Why <code>s.failed.contains(t)</code> is required.</strong> Replace the guard with the following, so that a timeout alone unlocks the row:</p>
+<pre><code class="language-quint">t == s.active, s.phase == Unknown,
+</code></pre>
+<p>TLC then reports a violation:</p>
+<ol>
+<li>reserve and send request 1</li>
+<li><code>timeout</code></li>
+<li><code>confirmFailure(1)</code>, back to <code>Idle</code></li>
+<li>reserve and send request 2</li>
+<li><code>apiCreate(2)</code> and <code>apiCreate(1)</code>: <code>created</code> is 2</li>
+</ol>
+<p>Request 1 was still in <code>inFlight</code> when the row returned to <code>Idle</code>.</p>
 <p><strong>About <code>t == s.active</code>.</strong> Removing it does not change the TLC result for this model. Each reservation sends one token, and <code>confirmFailure</code> removes that token from <code>failed</code>, so no old refusal is left over. The check matters in a model where a refusal for an old token can still be in <code>failed</code> when a newer request is active.</p>
 </details></section>
 

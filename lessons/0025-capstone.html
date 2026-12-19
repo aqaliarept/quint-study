@@ -16,8 +16,15 @@
 <li><strong>Election and activation are separate</strong> (lesson 15). Kubernetes grants an epoch, and the pod registers it in PostgreSQL later. Until then, the database still accepts the old leader.</li>
 <li><strong>One row per resource</strong> (lesson 22). A <code>vm</code> stuck in <code>Unknown</code> must not block the <code>disk</code>.</li>
 </ol>
-<p><code>exercises/25/provisioning.qnt</code> provides the types. You write the rest. Use the exact names and parameters below, because the checker calls them.</p>
-<p>The file uses the constructs of lesson 24. <code>Resources = Set(&quot;vm&quot;, &quot;disk&quot;)</code> names the resources, and <code>rows: str -&gt; Row</code> keeps one row per resource. <code>Tokens = tuples(Resources, 1.to(MaxAttempt)).map(((r, a)) =&gt; { resource: r, attempt: a })</code> builds every token, so a token is a record, and <code>ready</code> and <code>inFlight</code> are sets of records. <code>s.ready.filter(t =&gt; t.resource == &quot;vm&quot;)</code> is the set of ready tokens for the <code>vm</code>.</p>
+<p>The file <code>exercises/25/provisioning.qnt</code> provides the types. You write the rest. Use the exact names and parameters below, because the checker calls them.</p>
+<p>The file uses the constructs of lesson 24:</p>
+<pre><code class="language-quint">pure val Resources = Set(&quot;vm&quot;, &quot;disk&quot;)             // resource names
+// in State: rows: str -&gt; Row                       // one row per resource
+pure val Tokens = tuples(Resources, 1.to(MaxAttempt))
+  .map(((r, a)) =&gt; { resource: r, attempt: a })     // every token
+s.ready.filter(t =&gt; t.resource == &quot;vm&quot;)             // the ready tokens for the vm
+</code></pre>
+<p>A token is therefore a record, and <code>ready</code> and <code>inFlight</code> are sets of records.</p>
 <h2>Requirements</h2>
 <div class="scroll"><table>
 <thead>
@@ -224,7 +231,17 @@ invariant effectBudget = Resources.forall(r =&gt;
 </tr>
 </tbody></table></div>
 <p><strong>Activation gap.</strong> After <code>elect(2)</code> and before <code>activate(2)</code>, <code>dbEpoch</code> still holds pod 1&#39;s epoch, so pod 1 can still reserve. <code>activationGap</code> shows that this state is reachable. The <code>Busy</code> row of each resource prevents a second request in this state, independent of which pod is active.</p>
-<p><strong>Results.</strong> <code>--invariant=&#39;noDuplicateResource and effectBudget&#39;</code> gives [ok] with 16,833 distinct states. With <code>--step=unsafeStep</code>, TLC finds: <code>elect(1)</code>, <code>activate(1)</code>, <code>reserve(1, &quot;vm&quot;)</code>, <code>send</code> and <code>apiCreate</code> for attempt 1, <code>timeout(&quot;vm&quot;)</code>, <code>unsafeReset(&quot;vm&quot;)</code>, then <code>reserve</code>, <code>send</code> and <code>apiCreate</code> for attempt 2. <code>created.get(&quot;vm&quot;)</code> is 2. Because the reset keeps attempt 1, the next <code>reserve</code> issues the new token <code>{ resource: &quot;vm&quot;, attempt: 2 }</code>, and the provider creates the vm a second time.</p>
+<p><strong>Results.</strong> The check with <code>--invariant=&#39;noDuplicateResource and effectBudget&#39;</code> gives [ok] with 16,833 distinct states. With <code>--step=unsafeStep</code>, TLC finds this trace:</p>
+<ol>
+<li><code>elect(1)</code></li>
+<li><code>activate(1)</code></li>
+<li><code>reserve(1, &quot;vm&quot;)</code></li>
+<li><code>send</code> and <code>apiCreate</code> for attempt 1</li>
+<li><code>timeout(&quot;vm&quot;)</code></li>
+<li><code>unsafeReset(&quot;vm&quot;)</code></li>
+<li><code>reserve</code>, <code>send</code> and <code>apiCreate</code> for attempt 2</li>
+</ol>
+<p>At the end, <code>created.get(&quot;vm&quot;)</code> is 2. Because the reset keeps attempt 1, the next <code>reserve</code> issues the new token <code>{ resource: &quot;vm&quot;, attempt: 2 }</code>, and the provider creates the vm a second time.</p>
 </details></section>
 
 

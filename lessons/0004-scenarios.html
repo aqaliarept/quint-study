@@ -114,7 +114,13 @@ true
 true
 { created: 1, inFlight: false, phase: Unknown =&gt; Created, replied: true =&gt; false }
 </code></pre>
-<p><strong>Meaning.</strong> After <code>timeout</code> the phase is <code>Unknown</code> and <code>inFlight</code> is still <code>true</code>. <code>reserve</code> returns <code>false</code> because its guard requires <code>Idle</code>. <code>apiCreate</code> requires only <code>inFlight</code>, so the provider can create the resource after the timeout. Our database still says <code>Unknown</code> at that point. <code>confirm</code> accepts <code>Unknown</code> together with <code>replied</code>, so the late reply moves the phase to <code>Created</code> with <code>created = 1</code>. This is the scenario of <code>lateEffectTest</code>, extended by the <code>confirm</code> step.</p>
+<p><strong>Meaning.</strong> After <code>timeout</code> the phase is <code>Unknown</code> and <code>inFlight</code> is still <code>true</code>.</p>
+<ul>
+<li>The action <code>reserve</code> returns <code>false</code> because its guard requires <code>Idle</code>.</li>
+<li>The action <code>apiCreate</code> requires only <code>inFlight</code>, so the provider can create the resource after the timeout. Our database still says <code>Unknown</code> at that point.</li>
+<li>The action <code>confirm</code> accepts <code>Unknown</code> together with <code>replied</code>, so the late reply moves the phase to <code>Created</code> with <code>created = 1</code>.</li>
+</ul>
+<p>This is the scenario of <code>lateEffectTest</code>, extended by the <code>confirm</code> step.</p>
 </details></section>
 
 

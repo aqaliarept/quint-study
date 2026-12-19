@@ -54,9 +54,36 @@ action carefulReset = all {
   s&#39; = { ...s, phase: Idle },
 }
 </code></pre>
-<p><strong>Idea.</strong> A reset is safe only if no request of the old attempt can still create a resource. There are two places such a request can be: a permission still held by the pod (<code>ready</code>), and a request at the provider (<code>inFlight</code>). <code>killPod</code> sets <code>ready</code> to 0 and nothing increases it again until the next <code>reserve</code>. After that, <code>inFlight</code> can only decrease, so a quiet provider stays quiet. <code>created == 0</code> then shows that the old attempt created nothing.</p>
-<p><strong>Why the pod must be confirmed dead first.</strong> If you check the provider first and it shows no activity, a live pod can still send immediately afterwards. Evidence is valid only if nothing can invalidate it later. TLC shows this for a variant without the <code>s.podGone</code> guard in <code>seeQuietApi</code>: <code>reserve</code>, <code>timeout</code>, <code>seeQuietApi</code>, <code>send</code>, <code>killPod</code>, <code>carefulReset</code>, and the new attempt creates a second resource. A <code>carefulReset</code> that checks only <code>s.podGone</code> fails in the same way: <code>reserve</code>, <code>timeout</code>, <code>send</code>, <code>killPod</code>, <code>carefulReset</code>, with the old request still in flight.</p>
-<p><strong>What TLC finds for <code>naiveStep</code>.</strong> <code>reserve</code>, <code>timeout</code>, <code>send</code>, <code>naiveReset</code> (the request is in flight, <code>created</code> is still 0), <code>apiCreate</code>, then <code>reserve</code>, <code>send</code>, <code>apiCreate</code>: <code>created = 2</code>. With both guards, TLC checks all 52 reachable states of <code>step</code> and reports <code>[ok]</code>.</p>
+<p><strong>Idea.</strong> A reset is safe only if no request of the old attempt can still create a resource. There are two places such a request can be: a permission still held by the pod (<code>ready</code>), and a request at the provider (<code>inFlight</code>). <code>killPod</code> sets <code>ready</code> to 0 and nothing increases it again until the next <code>reserve</code>. After that, <code>inFlight</code> can only decrease, so a quiet provider stays quiet. The condition <code>created == 0</code> then shows that the old attempt created nothing.</p>
+<p><strong>Why the pod must be confirmed dead first.</strong> If you check the provider first and it shows no activity, a live pod can still send immediately afterwards. Evidence is valid only if nothing can invalidate it later. TLC shows this for two variants:</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Variant</th>
+<th>Steps</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>without the <code>s.podGone</code> guard in <code>seeQuietApi</code></td>
+<td><code>reserve</code>, <code>timeout</code>, <code>seeQuietApi</code>, <code>send</code>, <code>killPod</code>, <code>carefulReset</code>, and the new attempt creates a second resource</td>
+</tr>
+<tr>
+<td>a <code>carefulReset</code> that checks only <code>s.podGone</code></td>
+<td><code>reserve</code>, <code>timeout</code>, <code>send</code>, <code>killPod</code>, <code>carefulReset</code>, with the old request still in flight</td>
+</tr>
+</tbody></table></div>
+<p><strong>What TLC finds for <code>naiveStep</code>.</strong></p>
+<ol>
+<li><code>reserve</code></li>
+<li><code>timeout</code></li>
+<li><code>send</code></li>
+<li><code>naiveReset</code>: the request is in flight, <code>created</code> is still 0</li>
+<li><code>apiCreate</code></li>
+<li><code>reserve</code></li>
+<li><code>send</code></li>
+<li><code>apiCreate</code>: <code>created = 2</code></li>
+</ol>
+<p>With both guards, TLC checks all 52 reachable states of <code>step</code> and reports <code>[ok]</code>.</p>
 </details></section>
 
 

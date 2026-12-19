@@ -123,7 +123,20 @@ action unsafeReset = all {
   s.phase == Unknown, s&#39; = { ...s, phase: Idle, active: 0 },
 }
 </code></pre>
-<p><strong><code>effectBudget</code>.</strong> It counts the resources that exist and everything that can still create one: tokens in <code>ready</code> and requests in <code>inFlight</code>. <code>noDuplicateResource</code> fails only after the second resource exists. <code>effectBudget</code> fails at the <code>reserve</code> that issues the extra token, because <code>reserve</code> is the only action that increases the sum. With <code>unsafeStep</code>, TLC finds a short trace for it, for example <code>elect(1)</code>, <code>reserve(1)</code>, <code>timeout</code>, <code>unsafeReset</code>, <code>reserve(1)</code>. Token 1 was never sent, and <code>ready</code> is <code>{1, 2}</code>. Other runs can print a longer trace, for example with an extra <code>expire</code> and <code>elect</code>. The trace for <code>noDuplicateResource</code> is longer, about 10 states, because two requests must be sent and executed. TLC reports <code>[ok]</code> for <code>effectBudget</code> with <code>step</code>.</p>
+<p><strong><code>effectBudget</code>.</strong> It counts the resources that exist and everything that can still create one: tokens in <code>ready</code> and requests in <code>inFlight</code>.</p>
+<ul>
+<li>The invariant <code>noDuplicateResource</code> fails only after the second resource exists.</li>
+<li>The invariant <code>effectBudget</code> fails at the <code>reserve</code> that issues the extra token, because <code>reserve</code> is the only action that increases the sum.</li>
+</ul>
+<p>With <code>unsafeStep</code>, TLC finds a short trace for <code>effectBudget</code>, for example:</p>
+<ol>
+<li><code>elect(1)</code></li>
+<li><code>reserve(1)</code></li>
+<li><code>timeout</code></li>
+<li><code>unsafeReset</code></li>
+<li><code>reserve(1)</code></li>
+</ol>
+<p>Token 1 was never sent, and <code>ready</code> is <code>{1, 2}</code>. Other runs can print a longer trace, for example with an extra <code>expire</code> and <code>elect</code>. The trace for <code>noDuplicateResource</code> is longer, about 10 states, because two requests must be sent and executed. TLC reports <code>[ok]</code> for <code>effectBudget</code> with <code>step</code>.</p>
 <p><strong><code>blockedAfterFailover</code>.</strong> The condition <code>localEpoch &gt; 0</code> excludes pods that were never leader. Without it, pod 2 with epoch 0 counts as an older pod as soon as pod 1 is elected, and the observation is already true after <code>elect(1)</code>, <code>reserve(1)</code>, <code>timeout</code>, before any failover. The test &quot;blockedAfterFailover is precise&quot; checks exactly this state.</p>
 <p><strong><code>unsafeReset</code>.</strong> It changes <code>phase</code> and <code>active</code> and leaves <code>ready</code> and <code>inFlight</code> unchanged, because a reset in the database cannot recall a token or a request. The counterexample is analysed below.</p>
 </details></section>

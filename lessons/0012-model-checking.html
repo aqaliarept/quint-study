@@ -11,7 +11,7 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 12 of 25</p>
 <h1>Model checking: from random traces to all states</h1>
 <p><em>After this lesson you can check a protocol in every reachable state.</em></p>
-<p><strong>Simulation vs model checking.</strong> <code>quint run</code> samples random traces. <code>quint verify --backend=tlc</code> uses the TLC model checker to visit <strong>every reachable state</strong>. If TLC finishes without a violation, the invariant holds in that finite model.</p>
+<p><strong>Simulation vs model checking.</strong> The command <code>quint run</code> samples random traces. The command <code>quint verify --backend=tlc</code> uses the TLC model checker to visit <strong>every reachable state</strong>. If TLC finishes without a violation, the invariant holds in that finite model.</p>
 <h2>Before the first run</h2>
 <p>TLC needs Java 21, which the course dev container installs. The first <code>verify</code> may download the checker. Runs also create an <code>_apalache-out</code> folder, which you can delete.</p>
 <h2>Checking an existing model</h2>
@@ -55,16 +55,22 @@ quint verify exercises/12/needle.qnt --backend=tlc
 
 <pre><code class="language-quint">pure val culprit = List(10, 9, 8, 7, 6, 5, 4, 3, 2, 1)
 </code></pre>
-<p><strong>Idea.</strong> <code>fragile</code> starts as <code>true</code> and stays <code>true</code> only while every upgrade is <code>n == last - 1</code>. <code>last</code> starts at 11, so the first node must be 10, the next 9, and so on down to 1. Any other choice sets <code>fragile</code> to <code>false</code> for the rest of the trace. <code>clusterSurvives</code> fails only when all nodes are upgraded and <code>fragile</code> is still <code>true</code>, which happens for exactly this one order.</p>
-<p><strong>Simulation.</strong> <code>quint run</code> samples 10,000 traces by default. If every step picks uniformly among the remaining nodes, one sample hits this order with a probability of 1 in 3,628,800, and a run of 10,000 samples with a probability of about 0.3%. In our runs, <code>quint run --invariant=clusterSurvives</code> reported <code>[ok]</code> every time.</p>
-<p><strong>TLC.</strong> <code>quint verify --backend=tlc</code> reports <code>[violation]</code> and prints the trace <code>upgrade(10)</code>, <code>upgrade(9)</code>, ..., <code>upgrade(1)</code>. It finds 5,129 distinct states. A state is the set of remaining nodes, the last node and the flag. Different orders that upgrade the same set of nodes and end with the same node reach the same state, and TLC explores each state only once.</p>
+<p><strong>Idea.</strong></p>
+<ul>
+<li>The flag <code>fragile</code> starts as <code>true</code> and stays <code>true</code> only while every upgrade is <code>n == last - 1</code>.</li>
+<li>The value <code>last</code> starts at 11, so the first node must be 10, the next 9, and so on down to 1.</li>
+<li>Any other choice sets <code>fragile</code> to <code>false</code> for the rest of the trace.</li>
+</ul>
+<p>The invariant <code>clusterSurvives</code> fails only when all nodes are upgraded and <code>fragile</code> is still <code>true</code>, which happens for exactly this one order.</p>
+<p><strong>Simulation.</strong> The command <code>quint run</code> samples 10,000 traces by default. If every step picks uniformly among the remaining nodes, one sample hits this order with a probability of 1 in 3,628,800, and a run of 10,000 samples with a probability of about 0.3%. In our runs, <code>quint run --invariant=clusterSurvives</code> reported <code>[ok]</code> every time.</p>
+<p><strong>TLC.</strong> The command <code>quint verify --backend=tlc</code> reports <code>[violation]</code> and prints the trace <code>upgrade(10)</code>, <code>upgrade(9)</code> and so on, down to <code>upgrade(1)</code>. It finds 5,129 distinct states. A state is the set of remaining nodes, the last node and the flag. Different orders that upgrade the same set of nodes and end with the same node reach the same state, and TLC explores each state only once.</p>
 </details></section>
 
 
 
 
 
-<section class="exercise"><h3>Exercise 12.2: Bound the state space</h3><p><code>exercises/12/bounded.qnt</code> has infinitely many states. One guard fixes this. Then count the distinct states:</p>
+<section class="exercise"><h3>Exercise 12.2: Bound the state space</h3><p>The model in <code>exercises/12/bounded.qnt</code> has infinitely many states. One guard fixes this. Then count the distinct states:</p>
 <pre><code class="language-bash">quint verify exercises/12/bounded.qnt --backend=tlc --invariant=neverAhead   # before the fix: does not finish (Ctrl+C); after: [ok]
 ./check 12.2
 </code></pre>
@@ -78,7 +84,11 @@ quint verify exercises/12/needle.qnt --backend=tlc
   localEpoch&#39; = localEpoch.set(p, epoch + 1),
 }
 </code></pre>
-<p><strong>Idea.</strong> <code>elect</code> is the only action that increases <code>epoch</code>. <code>expire</code> and <code>stay</code> copy it unchanged. Without the guard, <code>elect</code> and <code>expire</code> can alternate forever, and every round produces states with a new <code>epoch</code> value, so TLC never runs out of new states. With the guard, <code>epoch</code> stays in 0..3, <code>owner</code> in 0..2 and each <code>localEpoch</code> value in 0..3, so the number of states is finite.</p>
+<p><strong>Idea.</strong> The action <code>elect</code> is the only action that increases <code>epoch</code>. The actions <code>expire</code> and <code>stay</code> copy it unchanged.</p>
+<ul>
+<li>Without the guard, <code>elect</code> and <code>expire</code> can alternate forever. Every round produces states with a new <code>epoch</code> value, so TLC never runs out of new states.</li>
+<li>With the guard, <code>epoch</code> stays in 0..3, <code>owner</code> in 0..2 and each <code>localEpoch</code> value in 0..3, so the number of states is finite.</li>
+</ul>
 <p><strong>State count.</strong> TLC reports <code>[ok]</code> for <code>neverAhead</code> with 25 distinct states and a search depth of 7. The checker also confirms that <code>epoch == 3</code> is still reachable, so the guard limits the model without removing the third election.</p>
 <p><strong>The bound is part of the result.</strong> The statement that TLC proves is &quot;<code>neverAhead</code> holds for two pods and up to three elections&quot;. The count grows with the bound: with <code>MaxEpoch = 4</code> TLC finds 41 distinct states, with <code>MaxEpoch = 6</code> it finds 85.</p>
 </details></section>
