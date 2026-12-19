@@ -183,6 +183,12 @@ const X = {
     reach('automatic recovery after a timeout', 's.phase == Created and s.attempt > 1'),
     reach('recovery by a different leader generation', 's.phase == Created and s.epoch > 1 and s.attempt > 1'),
     tlc('never two resources, whatever is retried', ['--invariant=noDuplicateResource']) ] },
+  '17.3': { file: '17/msgs.qnt', checks: [
+    tests('a repeated delivery creates nothing', 'run aTest = init.then(send).then(apiCreate(key)).then(apiCreate(key)).expect(s.created == 1 and s.deliveries == 2 and s.keys == Set(key))'),
+    tests('two different keys still create two resources', 'run aTest = init.then(apiCreate("a")).then(apiCreate("b")).expect(s.created == 2)'),
+    tests('receiving keeps the request on the network', 'run aTest = init.then(send).then(apiCreate(key)).expect(s.msgs == Set(CreateRequest(key), CreateOk(key)))'),
+    tlc('never two resources, whatever is delivered again', ['--invariant=noDuplicateResource']),
+    tlc('a second delivery is reachable', ['--no-invariant', '--observation=deliveredTwice']) ] },
   '18.1': { file: '18/desired.qnt', checks: [
     inv('the provider never goes back', 'neverGoesBack'),
     tests('an old version is rejected', 'run aTest = init.then(readDesired(1)).then(edit).then(readDesired(2)).then(apply(2)).then(apply(1).fail())'),

@@ -61,6 +61,45 @@ quint verify exercises/17/idempotent.qnt --backend=tlc --observation=recovered  
 
 
 
+<h2>Optional: a network that keeps messages</h2>
+<p>The note in lesson 5 described the <strong>message soup</strong> that many published specs use: one set <code>msgs</code> holds every message ever sent, and receiving a message does not remove it. Such a network can deliver the same message again at any later step. <code>idempotent.qnt</code> above already keeps a key in <code>inFlight</code> after <code>apiCreate</code> for this reason. In <code>exercises/17/msgs.qnt</code> the whole network is one set:</p>
+<pre><code class="language-quint">type Msg = CreateRequest(str) | CreateOk(str)
+// in State: msgs: Set[Msg]
+
+action step = any {
+  send,
+  all { s.msgs != Set(), {
+    nondet m = s.msgs.oneOf()
+    match m {
+      | CreateRequest(k) =&gt; apiCreate(k)
+      | CreateOk(k) =&gt; confirm(k)
+    }
+  } },
+}
+</code></pre>
+<p><code>step</code> picks any message in <code>msgs</code> and uses <code>match</code> (lesson 11) to run the action for its type. No action removes a message, so the provider can receive the same <code>CreateRequest</code> several times. The provider counts the requests it receives in <code>deliveries</code>, and <code>deliveries &lt; 3</code> bounds them so that the state space stays finite. The model has no timeout and no retry: the network alone repeats the request.</p>
+<section class="exercise"><h3>Exercise 17.3: Optional: deduplicate in the provider</h3><p>In the starter, <code>apiCreate</code> creates a resource for every request it receives. Change it so that it creates a resource only for a key that is not in <code>keys</code> yet, and adds the key to <code>keys</code>. It still replies with <code>CreateOk(k)</code> every time.</p>
+<pre><code class="language-bash">quint verify exercises/17/msgs.qnt --backend=tlc --invariant=noDuplicateResource   # before: [violation], after: [ok]
+quint verify exercises/17/msgs.qnt --backend=tlc --observation=deliveredTwice      # after: [observed]
+./check 17.3
+</code></pre>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<pre><code class="language-quint">action apiCreate(k) = all {
+  s.deliveries &lt; 3,
+  s&#39; = { ...s, deliveries: s.deliveries + 1,
+         keys: s.keys.union(Set(k)),
+         created: if (s.keys.contains(k)) s.created else s.created + 1,
+         msgs: s.msgs.union(Set(CreateOk(k))) },
+}
+</code></pre>
+<p><strong>Before the fix.</strong> TLC reports [violation] after 3 steps: <code>send</code>, then two steps in which the provider receives the same <code>CreateRequest</code>. The last state has <code>created: 2</code> and <code>deliveries: 2</code>.</p>
+<p><strong>Idea.</strong> <code>keys</code> is the provider&#39;s record of the keys it has handled, like <code>resources</code> in <code>idempotent.qnt</code>. A request with a known key creates nothing, but it still gets a reply, because the client may have lost the first reply. TLC finds 8 distinct states and reports [ok]. <code>deliveredTwice</code> is a state in which the provider received the request twice and one resource exists. [observed] shows that the duplicate delivery happens in this model and that the key absorbs it.</p>
+<p><strong>What the check tests.</strong> Two deliveries of the same key create one resource. Two different keys still create two resources. A received request stays in <code>msgs</code>. TLC checks <code>noDuplicateResource</code> and the observation <code>deliveredTwice</code>.</p>
+</details></section>
+
+
+
 <h2>Limits of the contract</h2>
 <p>Check these details of the provider&#39;s contract before relying on it:</p>
 <ul>
