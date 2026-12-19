@@ -12,7 +12,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       unzip \
       wget \
       xz-utils \
-      openjdk-17-jre-headless \
+      openjdk-21-jre-headless \
  && rm -rf /var/lib/apt/lists/*
 
 # mise manages Node, Quint (npm backend), Claude Code (aqua backend) —

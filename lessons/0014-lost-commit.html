@@ -72,10 +72,48 @@
 </tbody></table></div>
 <p>Releasing is simpler. If the reply to <code>Busy → Done</code> is lost, the update can be repeated any number of times. It names the exact request and has the same result every time. Retry the database update. Do not resend the HTTP request to the provider.</p>
 <section class="exercise"><h3>Exercise 14.1: Recheck, then send</h3><p>Complete <code>foundMine</code>, <code>foundNotMine</code> and <code>oneEffect</code> in <code>exercises/14/commit.qnt</code>, then <code>./check 14.1</code>. The file also contains two unsafe shortcuts. Run each to see how it fails:</p>
-<pre><code class="language-bash">quint run exercises/14/commit.qnt --step=hastyStep
-quint run exercises/14/commit.qnt --step=resumeStep
+<pre><code class="language-bash">quint verify exercises/14/commit.qnt --backend=tlc --invariant=oneEffect                     # expect [ok]
+quint verify exercises/14/commit.qnt --backend=tlc --invariant=oneEffect --step=hastyStep    # expect [violation]
+quint verify exercises/14/commit.qnt --backend=tlc --invariant=oneEffect --step=resumeStep   # expect [violation]
 </code></pre>
-</section>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<pre><code class="language-quint">action foundMine(p) = all {
+  s.memory.get(p) == Unsure, s.row == p,
+  s&#39; = { ...s, memory: remember(p, MaySend) },
+}
+
+action foundNotMine(p) = all {
+  s.memory.get(p) == Unsure, s.row != p,
+  s&#39; = { ...s, memory: remember(p, Nothing) },
+}
+
+invariant oneEffect = s.created + s.inFlight &lt;= 1
+</code></pre>
+<p><strong>Idea.</strong> Both actions require <code>Unsure</code>. Only a pod that knows it has not sent may turn a reservation into a permission. <code>Unsure</code> means the pod asked, lost the answer, and has not sent. <code>Sent</code> and <code>Restarted</code> are excluded, which the test &quot;only an unsure pod may recheck&quot; checks. The row decides the rest: <code>s.row == p</code> means the commit happened, so the pod may send. Any other value, including 0, means the pod has no permission and starts over.</p>
+<p><strong><code>oneEffect</code>.</strong> It counts requests in flight together with resources that exist. It fails when the second request is sent, before the provider creates anything. TLC checks all 72 reachable states of <code>step</code> and reports <code>[ok]</code>.</p>
+<p><strong>What TLC finds for the shortcuts.</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Trace</th>
+<th>Why it fails</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>hastyStep</code></td>
+<td><code>ask(1)</code>, <code>commitOk(1)</code>, <code>send(1)</code>, <code>ask(2)</code>, <code>commitNeverHappened(2)</code>, <code>sendWhileUnsure(2)</code></td>
+<td>pod 2&#39;s commit never happened, but it sends anyway: <code>inFlight = 2</code></td>
+</tr>
+<tr>
+<td><code>resumeStep</code></td>
+<td><code>ask(1)</code>, <code>commitOk(1)</code>, <code>send(1)</code>, <code>restart(1)</code>, <code>resumeAfterRestart(1)</code>, <code>send(1)</code></td>
+<td>the row is still pod 1&#39;s, but pod 1 already sent before the restart: <code>inFlight = 2</code></td>
+</tr>
+</tbody></table></div>
+<p>In both traces the row holds one reservation, pod 1&#39;s, and two requests are in flight. The row shows who was granted permission. It does not show whether that permission was already used.</p>
+</details></section>
 
 
 

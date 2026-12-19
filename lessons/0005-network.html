@@ -34,20 +34,66 @@ action step = {
 </code></pre>
 <p><code>...s</code> copies all other fields, so you do not need to write <code>x&#39; = x</code> for them. <code>...s</code> may also be written last. Both forms work.</p>
 <h2>Exercises</h2>
-<section class="exercise"><h3>Exercise 5.1: Token transitions</h3><p>Complete <code>send</code>, <code>apiCreate</code> and the <code>singleUse</code> invariant in <code>exercises/05/soup.qnt</code>, then <code>./check 5.1</code>.</p>
-</section>
+<section class="exercise"><h3>Exercise 5.1: Token transitions</h3><p>Complete <code>send</code>, <code>apiCreate</code> and the <code>singleUse</code> invariant in <code>exercises/05/soup.qnt</code>, then:</p>
+<pre><code class="language-bash">quint verify exercises/05/soup.qnt --backend=tlc --invariant=singleUse   # expect [ok]
+./check 5.1
+</code></pre>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<pre><code class="language-quint">action send(t) = all {
+  s.ready.contains(t),
+  s&#39; = { ...s, ready: s.ready.exclude(Set(t)), inFlight: s.inFlight.union(Set(t)) },
+}
+
+action apiCreate(t) = all {
+  s.inFlight.contains(t),
+  s&#39; = { ...s, inFlight: s.inFlight.exclude(Set(t)), ok: s.ok.union(Set(t)), created: s.created + 1 },
+}
+
+invariant singleUse = and {
+  s.ready.intersect(s.inFlight) == Set(),
+  s.ready.intersect(s.ok) == Set(),
+  s.inFlight.intersect(s.ok) == Set(),
+}
+</code></pre>
+<p><strong>Idea.</strong> Each action moves token <code>t</code> from one set to the next: the guard requires <code>t</code> in the source set, and the update removes it there and adds it to the target set. Because <code>send(t)</code> removes <code>t</code> from <code>ready</code>, a second <code>send(t)</code> is disabled, so each token is sent at most once. <code>apiCreate(t)</code> requires <code>t</code> in <code>inFlight</code>, so the provider creates nothing for a token that was never sent. <code>singleUse</code> states that no token is in two sets at once, with one line for each of the three pairs.</p>
+<p><strong>What the check tests.</strong> Four scenario tests for <code>send</code> and <code>apiCreate</code>, <code>singleUse</code> on the model, and three broken steps. Each broken step puts token 1 into one pair of sets, starting from the initial state where all sets are empty. An invariant that omits one pair passes the broken step for that pair. TLC finds 40 distinct states and reports <code>[ok]</code>.</p>
+</details></section>
 
 
 
 
 
 <section class="exercise"><h3>Exercise 5.2: Find the bug in an atomic model</h3><p><code>exercises/05/atomic.qnt</code> resets after a timeout and passes its invariant. Before running it, decide whether it is safe. Then split <code>callApi</code> into three actions, as described in the file.</p>
-<pre><code class="language-bash">quint run exercises/05/atomic.qnt     # before, then after
+<pre><code class="language-bash">quint run exercises/05/atomic.qnt
+quint verify exercises/05/atomic.qnt --backend=tlc --invariant=noDuplicateResource   # before: [ok], after: [violation]
 ./check 5.2
 </code></pre>
-<details><summary>Expected result</summary>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
 
-<p>Cancelling unsent requests does not affect a request that is already in flight. Token 1 is sent, the timeout resets to <code>Idle</code>, token 2 is issued and sent, and both take effect. The protocol had this bug from the start. The atomic model could not represent it.</p>
+<pre><code class="language-quint">action send(t) = all {
+  s.ready.contains(t),
+  s&#39; = { ...s, ready: s.ready.exclude(Set(t)), inFlight: s.inFlight.union(Set(t)) },
+}
+
+action apiCreate(t) = all {
+  s.inFlight.contains(t),
+  s&#39; = { ...s, inFlight: s.inFlight.exclude(Set(t)), ok: s.ok.union(Set(t)), created: s.created + 1 },
+}
+
+action confirm(t) = all {
+  s.phase == Busy, s.ok.contains(t),
+  s&#39; = { ...s, phase: Created, ok: s.ok.exclude(Set(t)) },
+}
+
+action step = {
+  nondet t = Tokens.oneOf()
+  any { reserve, timeoutAndReset, send(t), apiCreate(t), confirm(t) }
+}
+</code></pre>
+<p><strong>Why the atomic model passes.</strong> <code>callApi</code> increments <code>created</code> and sets <code>phase</code> to <code>Created</code> in the same step. No action leaves <code>Created</code>, so <code>created</code> never exceeds 1. TLC finds 7 distinct states and reports <code>[ok]</code>.</p>
+<p><strong>Why the split model fails.</strong> <code>timeoutAndReset</code> clears only <code>ready</code>. A token that was already sent is in <code>inFlight</code> or <code>ok</code>, and <code>apiCreate</code> for it stays enabled after the reset. TLC&#39;s shortest counterexample has 7 steps: <code>reserve</code>, <code>send(1)</code>, <code>apiCreate(1)</code>, <code>timeoutAndReset</code>, <code>reserve</code>, <code>send(2)</code>, <code>apiCreate(2)</code>, ending with <code>created = 2</code>. <code>apiCreate(1)</code> can also come after the timeout, with the same result. The protocol had this bug from the start. The atomic model could not represent it, because in that model no timeout can happen between sending and creating.</p>
+<p><strong>What the check tests.</strong> After <code>reserve</code>, the actions <code>send(1)</code>, <code>apiCreate(1)</code> and <code>confirm(1)</code> must be three separate steps with the expected intermediate states. After <code>send(1)</code>, <code>timeoutAndReset</code> must still leave token 1 in <code>inFlight</code>. <code>quint run</code> must find a state with <code>s.created &gt; 1</code>.</p>
 </details></section>
 
 

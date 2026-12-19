@@ -98,6 +98,8 @@
 </tbody></table></div>
 <section class="exercise"><h3>Exercise 20.1: Build it</h3><p>Suggested order: <code>init</code> and <code>elect</code>; <code>expire</code> and <code>activate</code>; <code>reserve</code>; the network; confirmations; faults; properties. After <strong>each</strong> action, add it to <code>step</code>, run <code>quint typecheck</code> and <code>quint run</code>, and add an observation that shows the action is reachable.</p>
 <pre><code class="language-bash">quint run exercises/20/provisioning.qnt --max-steps=40
+quint verify exercises/20/provisioning.qnt --backend=tlc --invariant=&#39;noDuplicateResource and effectBudget&#39;   # expect [ok], 16,833 states
+quint verify exercises/20/provisioning.qnt --backend=tlc --invariant=noDuplicateResource --step=unsafeStep     # expect [violation]
 ./check 20.1
 </code></pre>
 <p>Include <code>s&#39; = s</code> in <code>step</code>. Otherwise a finished system has no enabled step and is reported as a deadlock.</p>
@@ -110,6 +112,118 @@
 <details><summary>Hint: what should step look like?</summary>
 
 <p>Three choices, <code>nondet p</code>, <code>nondet r</code> and <code>nondet t</code>, then one <code>any { }</code>.</p>
+</details>
+
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<p>The complete model is in <code>solutions/20/provisioning.qnt</code>. These are the parts that carry the design.</p>
+<pre><code class="language-quint">// Election does not touch the database; activation registers the epoch later
+action elect(p) = all {
+  s.leaseOwner == 0, s.leaseEpoch &lt; MaxEpoch,
+  s&#39; = { ...s, leaseOwner: p, leaseEpoch: s.leaseEpoch + 1,
+         localEpoch: s.localEpoch.set(p, s.leaseEpoch + 1) },
+}
+
+action activate(p) = all {
+  s.localEpoch.get(p) &gt; s.dbEpoch,
+  s&#39; = { ...s, dbEpoch: s.localEpoch.get(p) },
+}
+
+// One row per resource; the epoch check and Busy are one transaction
+action reserve(p, r) = {
+  val row = s.rows.get(r)
+  val n = row.attempt + 1
+  all {
+    s.localEpoch.get(p) &gt; 0, s.localEpoch.get(p) == s.dbEpoch,
+    row.phase == Idle, row.attempt &lt; MaxAttempt,
+    s&#39; = { ...s, rows: s.rows.set(r, { phase: Busy, attempt: n }),
+           ready: s.ready.union(Set({ resource: r, attempt: n })) },
+  }
+}
+
+// A reply counts only for the attempt its row is waiting for, also in Unknown
+def isPending(t) = {
+  val row = s.rows.get(t.resource)
+  row.phase.in(Set(Busy, Unknown)) and row.attempt == t.attempt
+}
+
+action confirmSuccess(t) = all {
+  isPending(t), s.ok.contains(t),
+  s&#39; = { ...s, ok: s.ok.exclude(Set(t)),
+         rows: s.rows.set(t.resource, { phase: Created, attempt: t.attempt }) },
+}
+
+// Unknown has no exit except a confirmation
+action timeout(r) = all {
+  s.rows.get(r).phase == Busy,
+  s&#39; = { ...s, rows: s.rows.setBy(r, row =&gt; { ...row, phase: Unknown }) },
+}
+
+invariant effectBudget = Resources.forall(r =&gt;
+  s.created.get(r) + s.ready.union(s.inFlight).filter(t =&gt; t.resource == r).size() &lt;= 1)
+</code></pre>
+<p><strong>Design decisions.</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Decision</th>
+<th>In the model</th>
+<th>Lesson</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Faults are separate actions: lost grant, lost reply, timeout</td>
+<td><code>loseGrant</code>, <code>loseReply</code>, <code>timeout</code></td>
+<td>6</td>
+</tr>
+<tr>
+<td>A permission is a single-use token that moves <code>ready</code> → <code>inFlight</code> → <code>ok</code> or <code>failed</code></td>
+<td><code>send</code>, <code>apiCreate</code>, <code>apiReject</code></td>
+<td>5</td>
+</tr>
+<tr>
+<td>The old leader is not told when its lease expires</td>
+<td><code>expire</code> changes only <code>leaseOwner</code></td>
+<td>7</td>
+</tr>
+<tr>
+<td><code>Busy</code> is committed before the request is sent</td>
+<td><code>reserve</code> sets <code>Busy</code> and puts the token in <code>ready</code></td>
+<td>10</td>
+</tr>
+<tr>
+<td>Election and activation are separate, and <code>dbEpoch</code> only grows</td>
+<td><code>elect</code>, <code>activate</code> with <code>&gt;</code></td>
+<td>11</td>
+</tr>
+<tr>
+<td><code>reserve</code> compares the pod&#39;s epoch with the epoch in the database</td>
+<td><code>localEpoch.get(p) == dbEpoch</code></td>
+<td>8, 11</td>
+</tr>
+<tr>
+<td>A timeout leads to <code>Unknown</code>, and a late success is accepted as evidence</td>
+<td><code>timeout</code>, <code>isPending</code> accepts <code>Unknown</code></td>
+<td>2, 12, 13</td>
+</tr>
+<tr>
+<td>A confirmed failure releases the row and keeps the attempt number</td>
+<td><code>confirmFailure</code></td>
+<td>6</td>
+</tr>
+<tr>
+<td>One row and one budget per resource</td>
+<td><code>rows: str -&gt; Row</code>, <code>effectBudget</code> per <code>r</code></td>
+<td>13, 18</td>
+</tr>
+<tr>
+<td><code>MaxEpoch</code> and <code>MaxAttempt</code> keep the state space finite</td>
+<td>guards in <code>elect</code> and <code>reserve</code></td>
+<td>9</td>
+</tr>
+</tbody></table></div>
+<p><strong>Activation gap.</strong> After <code>elect(2)</code> and before <code>activate(2)</code>, <code>dbEpoch</code> still holds pod 1&#39;s epoch, so pod 1 can still reserve. <code>activationGap</code> shows that this state is reachable. The <code>Busy</code> row of each resource prevents a second request in this state, independent of which pod is active.</p>
+<p><strong>Results.</strong> <code>--invariant=&#39;noDuplicateResource and effectBudget&#39;</code> gives [ok] with 16,833 distinct states. With <code>--step=unsafeStep</code>, TLC finds: <code>elect(1)</code>, <code>activate(1)</code>, <code>reserve(1, &quot;vm&quot;)</code>, <code>send</code> and <code>apiCreate</code> for attempt 1, <code>timeout(&quot;vm&quot;)</code>, <code>unsafeReset(&quot;vm&quot;)</code>, then <code>reserve</code>, <code>send</code> and <code>apiCreate</code> for attempt 2. <code>created.get(&quot;vm&quot;)</code> is 2. Because the reset keeps attempt 1, the next <code>reserve</code> issues the new token <code>{ resource: &quot;vm&quot;, attempt: 2 }</code>, and the provider creates the vm a second time.</p>
 </details></section>
 
 

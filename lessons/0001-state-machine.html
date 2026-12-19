@@ -77,10 +77,29 @@
 <h2>Exercises</h2>
 <p>Open the files in your editor. Run all commands from the course folder.</p>
 <section class="exercise"><h3>Exercise 1.1: Reserve, then create</h3><p>In <code>exercises/01/lifecycle.qnt</code>, fill in the two actions. Then run it:</p>
-<pre><code class="language-bash">quint run exercises/01/lifecycle.qnt
+<pre><code class="language-bash">quint run exercises/01/lifecycle.qnt                     # one random trace
+quint verify exercises/01/lifecycle.qnt --backend=tlc    # every reachable state
 ./check 1.1
 </code></pre>
-</section>
+<p><code>quint verify</code> uses the TLC model checker to visit every reachable state. It should report <code>3 distinct states found</code>: <code>Idle</code>, <code>Busy</code> and <code>Created</code>. The model has no invariants yet, so TLC only counts the states. Lesson 2 adds the first property for it to check.</p>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<pre><code class="language-quint">action reserve = all {
+  phase == Idle,
+  phase&#39; = Busy,
+  created&#39; = created,
+}
+
+action create = all {
+  phase == Busy,
+  phase&#39; = Created,
+  created&#39; = created + 1,
+}
+</code></pre>
+<p><strong>Idea.</strong> Each action has one guard and assigns both variables. <code>reserve</code> changes only our database, so <code>created</code> keeps its value. <code>create</code> is the step in which the provider makes the resource, so it is the only action that increments <code>created</code>.</p>
+<p><strong>What the check tests.</strong> Four scenarios: <code>reserve</code> leads from <code>Idle</code> to <code>Busy</code> with <code>created == 0</code>; <code>create</code> is disabled in the initial state; <code>reserve</code> then <code>create</code> ends in <code>Created</code> with <code>created == 1</code>; <code>reserve</code> is disabled in <code>Created</code>. Without the guard <code>phase == Busy</code>, the second scenario fails. Without <code>phase == Idle</code>, the fourth fails.</p>
+<p><strong>Result.</strong> TLC finds 3 distinct states. No action is enabled in <code>Created</code>, so every trace of <code>quint run</code> has 3 states (<code>Trace length statistics: max=3, min=3</code>).</p>
+</details></section>
 
 
 
@@ -90,16 +109,68 @@
 <pre><code class="language-bash">quint typecheck exercises/01/repair.qnt
 ./check 1.2
 </code></pre>
-</section>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<pre><code class="language-quint">action reserve = all {
+  phase == Idle,
+  phase&#39; = Busy,
+  created&#39; = created,          // fix 3: was missing
+}
+
+action create = all {
+  phase == Busy,               // fix 1: was `phase = Busy`
+  phase&#39; = Created,
+  created&#39; = created + 1,
+}
+
+action step = any { reserve, create }   // fix 2: was `reserve or create`
+</code></pre>
+<p><code>quint typecheck</code> reports the errors in this order. Each fix exposes the next one.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Message</th>
+<th>Cause</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td><code>QNT006: unexpected &#39;=&#39;, did you mean &#39;==&#39;?</code> at <code>phase = Busy</code></td>
+<td><code>=</code> appears only in definitions and in assignments such as <code>phase&#39; = Busy</code>. A guard compares with <code>==</code>.</td>
+<td><code>phase == Busy</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>QNT200: Using an action as an argument of `or` is only allowed in temporal definitions</code></td>
+<td><code>or</code> combines boolean expressions. A choice between actions is written with <code>any</code>.</td>
+<td><code>any { reserve, create }</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>QNT000: Expected [phase] and [phase,created] to be the same</code></td>
+<td><code>reserve</code> assigns only <code>phase</code>, <code>create</code> assigns <code>phase</code> and <code>created</code>. All actions in an <code>any</code> must assign the same variables.</td>
+<td>add <code>created&#39; = created</code> to <code>reserve</code></td>
+</tr>
+</tbody></table></div>
+<p><strong>Where the third error points.</strong> The message is reported at <code>step</code>, because <code>any</code> is where the two sets of variables are compared. The fix is in <code>reserve</code>. The two lists in the message show which variable is missing.</p>
+</details></section>
 
 
 
 
 
 <section class="exercise"><h3>Exercise 1.3: Write an action from scratch</h3><p>Add <code>destroy</code> to <code>exercises/01/destroy.qnt</code>, then <code>./check 1.3</code>. Then run <code>quint run</code> on it and compare the trace length with 1.1. Explain why it is longer.</p>
-<details><summary>Answer</summary>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
 
-<p>In 1.1 no action is enabled after <code>Created</code>, so every trace stops there. <code>destroy</code> adds a transition out of <code>Created</code>, so a trace continues until the simulator&#39;s default limit of 20 steps.</p>
+<pre><code class="language-quint">action destroy = all { phase == Created, phase&#39; = Idle, created&#39; = created - 1 }
+
+action step = any { reserve, create, destroy }
+</code></pre>
+<p><strong>Idea.</strong> The guard <code>phase == Created</code> allows <code>destroy</code> only when a resource exists. The update returns <code>phase</code> to <code>Idle</code> and removes the resource from <code>created</code>. Adding <code>destroy</code> to <code>step</code> is required: <code>quint run</code> and <code>quint verify</code> execute only the actions listed in <code>step</code>.</p>
+<p><strong>What the check tests.</strong> <code>reserve</code>, <code>create</code>, <code>destroy</code> ends in <code>Idle</code> with <code>created == 0</code>. <code>destroy</code> is disabled in <code>Busy</code>. A third check requires a state with <code>phase == Idle</code> and <code>created == 0</code> after more than two steps. Only <code>destroy</code> leads back to <code>Idle</code>, so this check fails if <code>destroy</code> is missing from <code>step</code>.</p>
+<p><strong>Why the trace is longer.</strong> In 1.1 no action is enabled after <code>Created</code>, so every trace stops there after 3 states. <code>destroy</code> adds a transition out of <code>Created</code>, so the cycle <code>Idle</code>, <code>Busy</code>, <code>Created</code>, <code>Idle</code> repeats until the simulator&#39;s default limit of 20 steps. <code>quint run</code> reports <code>Trace length statistics: max=21, min=21</code>: the initial state plus 20 steps.</p>
 </details></section>
 
 

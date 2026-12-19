@@ -17,8 +17,46 @@
 <li><code>Busy</code> reverts to <code>Idle</code> while the request is still in flight, which allows a duplicate.</li>
 <li>The counter or epoch decreases, and old numbers are issued <strong>again</strong>, which breaks fencing.</li>
 </ul>
-<section class="exercise"><h3>Exercise 19.1: Find the lost commit</h3><p>Run <code>exercises/19/failover.qnt</code> and read the counterexample. Then add one guard and run <code>./check 19.1</code>.</p>
-</section>
+<section class="exercise"><h3>Exercise 19.1: Find the lost commit</h3><p>Run TLC on <code>exercises/19/failover.qnt</code> and read the counterexample. Then add one guard and run it again:</p>
+<pre><code class="language-bash">quint verify exercises/19/failover.qnt --backend=tlc --invariant=noDuplicateResource   # before: [violation], after: [ok]
+./check 19.1
+</code></pre>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<pre><code class="language-quint">action acknowledge = all {
+  s.waiting,
+  s.standby == s.primary,   // the new guard
+  s&#39; = { ...s, waiting: false, grants: s.grants + 1, acked: s.primary.counter },
+}
+</code></pre>
+<p><strong>The lost commit.</strong> Without the guard, TLC finds this sequence (the printed trace may begin with an extra <code>failover</code>):</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>reserve</code></td>
+<td>primary is <code>Busy</code> with counter 1, standby is still <code>Idle</code> with counter 0</td>
+</tr>
+<tr>
+<td><code>acknowledge</code></td>
+<td>the client gets a grant</td>
+</tr>
+<tr>
+<td><code>failover</code></td>
+<td>the standby becomes primary: <code>Idle</code>, counter 0</td>
+</tr>
+<tr>
+<td><code>reserve</code>, <code>acknowledge</code></td>
+<td>a second grant; <code>grants</code> is 2 and <code>noDuplicateResource</code> fails</td>
+</tr>
+</tbody></table></div>
+<p><strong>Idea.</strong> The guard models synchronous replication to the standby that takes over. The client hears &quot;committed&quot; only after the standby holds the same row as the primary. After that, the primary&#39;s row stays <code>Busy</code>, because <code>reserve</code> requires <code>Idle</code>. A later failover therefore copies <code>Busy</code> to the new primary, and no second <code>reserve</code> is possible. If the failover happens while the client is still waiting, <code>waiting</code> becomes false and the client holds no grant.</p>
+<p><strong>Numbers.</strong> Without the guard, <code>numbersNeverGoBack</code> also fails: after <code>reserve</code>, <code>acknowledge</code> and <code>failover</code>, the counter is 0 while a client was told 1. With the guard, TLC reports [ok] for both invariants.</p>
+</details></section>
 
 
 

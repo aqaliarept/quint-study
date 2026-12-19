@@ -67,10 +67,25 @@ COMMIT                     -- unlock
 </tbody></table></div>
 <p><strong>Trade-off.</strong> A lock that is never removed automatically keeps the protocol safe, but it can block the resource forever. Someone has to release it, after checking that no request is in flight.</p>
 <section class="exercise"><h3>Exercise 10.1: Make the lock durable</h3><p>In <code>exercises/10/dblock.qnt</code>, run the first design and observe it fail, then write the second.</p>
-<pre><code class="language-bash">quint run exercises/10/dblock.qnt --step=lockStep
+<pre><code class="language-bash">quint verify exercises/10/dblock.qnt --backend=tlc --invariant=noDuplicateResource --step=lockStep   # first design: [violation]
+quint verify exercises/10/dblock.qnt --backend=tlc --invariant=noDuplicateResource                   # durable lock: [ok]
 ./check 10.1
 </code></pre>
-</section>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<pre><code class="language-quint">action reserve(p) = all {
+  s.lockedBy == 0, s.row == Idle, s.attempts &lt; 3,
+  s&#39; = { ...s, row: Busy, maySend: s.maySend.union(Set(p)), attempts: s.attempts + 1 },
+}
+
+action complete(p) = all {
+  s.row == Busy, s.ok.contains(p),
+  s&#39; = { ...s, row: Done, ok: s.ok.exclude(Set(p)) },
+}
+</code></pre>
+<p><strong>Idea.</strong> <code>reserve</code> has the same guards as <code>lockAndGo</code>. The difference is the update: it writes <code>row: Busy</code> and leaves <code>lockedBy</code> at 0. <code>sessionLost</code> only resets <code>lockedBy</code>, so it cannot undo <code>Busy</code>. While the row is <code>Busy</code>, the guard <code>s.row == Idle</code> blocks every further <code>reserve</code>. <code>complete</code> moves the row to <code>Done</code>, and no action returns it to <code>Idle</code>. So <code>reserve</code> succeeds at most once, and at most one request is ever sent. TLC checks all 8 reachable states and reports <code>[ok]</code>.</p>
+<p><strong>What TLC finds for <code>lockStep</code>.</strong> <code>lockAndGo(1)</code>, <code>send(1)</code>, <code>apiCreate(1)</code> (<code>created = 1</code>), <code>sessionLost</code>, <code>lockAndGo(1)</code>, <code>send(1)</code>, <code>apiCreate(1)</code> (<code>created = 2</code>). The row is still <code>Idle</code> after the session dies, because the transaction never committed anything. The lock was the only record of the request, and <code>sessionLost</code> removed it. TLC uses pod 1 for both attempts. With pod 2 in the second attempt, the trace has the same length.</p>
+</details></section>
 
 
 

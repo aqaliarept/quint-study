@@ -28,8 +28,35 @@ seen&#39; = seen.set(1, 5)                     // update one key
 Nodes.exists(n =&gt; seen.get(n) &gt; 0)         // at least one
 Nodes.forall(n =&gt; seen.get(n) &gt;= 0)        // every one
 </code></pre>
-<section class="exercise"><h3>Exercise 7.1: Elect and expire without notifying the old leader</h3><p>Complete <code>exercises/07/lease.qnt</code>. The key decision is what <code>expire</code> does <strong>not</strong> change. Then <code>./check 7.1</code>.</p>
-</section>
+<section class="exercise"><h3>Exercise 7.1: Elect and expire without notifying the old leader</h3><p>Complete <code>exercises/07/lease.qnt</code>. The key decision is what <code>expire</code> does <strong>not</strong> change. Then:</p>
+<pre><code class="language-bash">quint verify exercises/07/lease.qnt --backend=tlc --invariant=epochsUnique   # expect [ok]
+./check 7.1
+</code></pre>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<pre><code class="language-quint">action elect(p) = all {
+  s.leaseOwner == 0,
+  s.epoch &lt; MaxEpoch,
+  s&#39; = { leaseOwner: p, epoch: s.epoch + 1, localEpoch: s.localEpoch.set(p, s.epoch + 1) },
+}
+
+action expire = all {
+  s.leaseOwner != 0,
+  s&#39; = { ...s, leaseOwner: 0 },
+}
+
+observation staleLeaderExists = Pods.exists(p =&gt; and {
+  s.localEpoch.get(p) &gt; 0,
+  s.localEpoch.get(p) &lt; s.epoch,
+})
+
+invariant epochsUnique = Pods.forall(p =&gt; Pods.forall(q =&gt;
+  (p != q and s.localEpoch.get(p) &gt; 0) implies s.localEpoch.get(p) != s.localEpoch.get(q)))
+</code></pre>
+<p><strong>Idea.</strong> <code>expire</code> changes only <code>leaseOwner</code>. The lease record lives in the coordination service, and the expiry is a change there. Nothing sends a message to the old leader, so its <code>localEpoch</code> keeps the old value. After <code>elect(1)</code>, <code>expire</code>, <code>elect(2)</code>, pod 1 still has <code>localEpoch == 1</code> while <code>epoch == 2</code>, and <code>staleLeaderExists</code> holds.</p>
+<p><strong>Wrong answer.</strong> If <code>expire</code> also sets the old owner&#39;s <code>localEpoch</code> to 0, the model tells the old leader that it lost the lease. A paused or disconnected process does not receive that information. <code>staleLeaderExists</code> then never holds, and the model loses the stale leader whose writes lesson 8 has to reject.</p>
+<p><strong>The invariant.</strong> <code>epochsUnique</code> compares every pair of distinct pods. The condition <code>s.localEpoch.get(p) &gt; 0</code> excludes pods that were never elected, since all of them share the value 0. The invariant holds because <code>elect</code> always assigns <code>s.epoch + 1</code>, a value no pod had before. TLC reports <code>[ok]</code> with 25 distinct states.</p>
+</details></section>
 
 
 
@@ -39,10 +66,64 @@ Nodes.forall(n =&gt; seen.get(n) &gt;= 0)        // every one
 <p><strong>Cost.</strong> If the process hangs while its object still exists, takeover waits forever. If the API is unreachable, the only safe reaction is not to take over (<strong>fail closed</strong>).</p>
 <p><strong>What works.</strong> Proof that the old machine cannot act, such as a confirmed power-off. This is known as STONITH, &quot;shoot the other node in the head&quot;.</p>
 <section class="exercise"><h3>Exercise 7.2: Pod check versus power-off</h3><p>Complete both takeover guards in <code>exercises/07/podcheck.qnt</code>. Predict which one is safe, then:</p>
-<pre><code class="language-bash">quint run exercises/07/podcheck.qnt
+<pre><code class="language-bash">quint verify exercises/07/podcheck.qnt --backend=tlc --invariant=oneActingLeader                      # pod check
+quint verify exercises/07/podcheck.qnt --backend=tlc --invariant=oneActingLeader --step=powerOffStep  # power-off
 ./check 7.2
 </code></pre>
-</section>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<pre><code class="language-quint">action takeoverAfterCheck(p) = all {
+  s.owner == 0, s.last != 0, p != s.last, not(s.confirmedOff.contains(p)),
+  not(s.objects.contains(s.last)),     // the API returns 404 for the last owner
+  s&#39; = becomeLeader(p),
+}
+
+action takeoverAfterPowerOff(p) = all {
+  s.owner == 0, s.last != 0, p != s.last, not(s.confirmedOff.contains(p)),
+  s.confirmedOff.contains(s.last),     // the hypervisor confirmed the power-off
+  s&#39; = becomeLeader(p),
+}
+</code></pre>
+<p><strong>Result.</strong> The pod check is unsafe. The confirmed power-off is safe.</p>
+<p><strong>Counterexample for the pod check.</strong> TLC reports <code>[violation]</code> with this trace:</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Action</th>
+<th><code>objects</code></th>
+<th><code>acting</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td><code>firstLeader(1)</code></td>
+<td><code>{1, 2}</code></td>
+<td><code>{1}</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>expire</code></td>
+<td><code>{1, 2}</code></td>
+<td><code>{1}</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>forceDelete(1)</code></td>
+<td><code>{2}</code></td>
+<td><code>{1}</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>takeoverAfterCheck(2)</code></td>
+<td><code>{2}</code></td>
+<td><code>{1, 2}</code></td>
+</tr>
+</tbody></table></div>
+<p><code>forceDelete</code> removes pod 1 from <code>objects</code> and leaves <code>acting</code> unchanged, because the API object is deleted without the kubelet confirming that the process has stopped. The guard reads <code>objects</code>, sees the 404 and lets pod 2 take over while pod 1 is still acting. <code>oneActingLeader</code> fails in step 4.</p>
+<p><strong>Why power-off is safe.</strong> <code>powerOff(p)</code> is the only action that adds <code>p</code> to <code>confirmedOff</code>, and it removes <code>p</code> from <code>acting</code> in the same step. So <code>s.confirmedOff.contains(s.last)</code> implies that the last owner no longer acts, and the new leader is the only one in <code>acting</code>. TLC reports <code>[ok]</code> for <code>--step=powerOffStep</code> with 80 distinct states.</p>
+<p><strong>Cost.</strong> Without a confirmation, <code>takeoverAfterPowerOff</code> is never enabled, and no pod becomes leader again. This is the fail-closed behaviour described above.</p>
+</details></section>
 
 
 

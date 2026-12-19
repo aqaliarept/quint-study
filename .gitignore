@@ -2,3 +2,6 @@
 .claude/settings.local.json
 .exclude/
 .DS_Store
+
+# Model checker output
+_apalache-out/

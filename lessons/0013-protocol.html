@@ -55,8 +55,48 @@
 
 
 <h2>Exercises</h2>
-<section class="exercise"><h3>Exercise 13.1: From memory</h3><p>Complete <code>exercises/13/protocol.qnt</code> without referring to your earlier files. Write one action at a time and run <code>quint run</code> after each. Then <code>./check 13.1</code>. For syntax, use the <a href="../reference/quint-cheatsheet.html">cheat sheet</a>.</p>
-</section>
+<section class="exercise"><h3>Exercise 13.1: From memory</h3><p>Complete <code>exercises/13/protocol.qnt</code> without referring to your earlier files. Write one action at a time and run <code>quint run</code> after each. When the model is complete, check every state:</p>
+<pre><code class="language-bash">quint verify exercises/13/protocol.qnt --backend=tlc --invariant=noDuplicateResource   # expect [ok]
+./check 13.1
+</code></pre>
+<p>For syntax, use the <a href="../reference/quint-cheatsheet.html">cheat sheet</a>.</p>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<p>The full model is in <code>solutions/13/protocol.qnt</code>. These are the parts that carry the design:</p>
+<pre><code class="language-quint">action reserve(p) = all {
+  s.localEpoch.get(p) &gt; 0,
+  s.localEpoch.get(p) == s.epoch,
+  s.phase == Idle,
+  s.counter &lt; Tokens.size(),
+  s&#39; = { ...s, counter: s.counter + 1, active: s.counter + 1, phase: Busy,
+         ready: s.ready.union(Set(s.counter + 1)) },
+}
+
+action send(t) = all {
+  s.ready.contains(t),
+  s&#39; = { ...s, ready: s.ready.exclude(Set(t)), inFlight: s.inFlight.union(Set(t)) },
+}
+
+action confirmSuccess(t) = all {
+  t == s.active, s.ok.contains(t), s.phase.in(Set(Busy, Unknown)),
+  s&#39; = { ...s, phase: Created, active: 0, ok: s.ok.exclude(Set(t)) },
+}
+// confirmFailure: the same guards with s.failed, and phase: Idle
+
+action timeout = all { s.phase == Busy, s&#39; = { ...s, phase: Unknown } }
+</code></pre>
+<p><strong>Design decisions.</strong></p>
+<ul>
+<li><strong><code>reserve</code> is one transaction.</strong> The epoch check, the <code>Idle</code> check, the counter, <code>active</code>, <code>Busy</code> and the token are all written in one step. No other action can run between the check and the write.</li>
+<li><strong><code>localEpoch &gt; 0</code>.</strong> In the initial state every pod has epoch 0 and the election is at epoch 0, so <code>localEpoch == epoch</code> alone would let a pod that was never elected reserve.</li>
+<li><strong><code>localEpoch == epoch</code>.</strong> Election and activation are one step in this model, so the current epoch is <code>s.epoch</code>. A replaced leader fails this check and gets no new token.</li>
+<li><strong><code>send</code> has no epoch guard.</strong> A zombie can still send a token it already holds. The test &quot;a zombie can still send its old token&quot; checks this. <code>Busy</code> makes this safe, because no second token exists while the first may still be sent.</li>
+<li><strong>Confirmations accept <code>Busy</code> and <code>Unknown</code>.</strong> A late reply in <code>Unknown</code> is the evidence that ends <code>Unknown</code>. Only <code>confirmSuccess</code> and <code>confirmFailure</code> move the row out of <code>Unknown</code>.</li>
+<li><strong><code>created</code> appears in no guard.</strong> It records what happened at the provider, which no pod can read.</li>
+</ul>
+<p>TLC checks all 1033 reachable states and reports <code>[ok]</code> for <code>noDuplicateResource</code>.</p>
+<p><strong>About <code>t == s.active</code>.</strong> TLC also reports <code>[ok]</code> if you remove it from both confirm actions, because <code>Busy</code> allows only one outstanding token in this model. Keep it anyway. It makes each confirmation depend on the token the row is waiting for, so the action stays correct in a variant where several tokens can be outstanding, such as <code>unsafeStep</code> in 13.2.</p>
+</details></section>
 
 
 
@@ -66,7 +106,23 @@
 <pre><code class="language-bash">quint verify exercises/13/protocol.qnt --backend=tlc \
   --step=unsafeStep --invariant=noDuplicateResource
 </code></pre>
-</section>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<pre><code class="language-quint">invariant effectBudget = s.created + s.ready.size() + s.inFlight.size() &lt;= 1
+
+observation blockedAfterFailover = and {
+  Pods.exists(p =&gt; s.localEpoch.get(p) &gt; 0 and s.localEpoch.get(p) &lt; s.epoch),
+  s.phase == Unknown,
+}
+
+action unsafeReset = all {
+  s.phase == Unknown, s&#39; = { ...s, phase: Idle, active: 0 },
+}
+</code></pre>
+<p><strong><code>effectBudget</code>.</strong> It counts the resources that exist and everything that can still create one: tokens in <code>ready</code> and requests in <code>inFlight</code>. <code>noDuplicateResource</code> fails only after the second resource exists. <code>effectBudget</code> fails at the <code>reserve</code> that issues the extra token, because <code>reserve</code> is the only action that increases the sum. With <code>unsafeStep</code>, TLC finds a 6-state trace for it: <code>elect(1)</code>, <code>reserve(1)</code>, <code>timeout</code>, <code>unsafeReset</code>, <code>reserve(1)</code>. Token 1 was never sent, and <code>ready</code> is <code>{1, 2}</code>. The trace for <code>noDuplicateResource</code> has 10 states. TLC reports <code>[ok]</code> for <code>effectBudget</code> with <code>step</code>.</p>
+<p><strong><code>blockedAfterFailover</code>.</strong> The condition <code>localEpoch &gt; 0</code> excludes pods that were never leader. Without it, pod 2 with epoch 0 counts as an older pod as soon as pod 1 is elected, and the observation is already true after <code>elect(1)</code>, <code>reserve(1)</code>, <code>timeout</code>, before any failover. The test &quot;blockedAfterFailover is precise&quot; checks exactly this state.</p>
+<p><strong><code>unsafeReset</code>.</strong> It changes <code>phase</code> and <code>active</code> and leaves <code>ready</code> and <code>inFlight</code> unchanged, because a reset in the database cannot recall a token or a request. The counterexample is analysed below.</p>
+</details></section>
 
 
 

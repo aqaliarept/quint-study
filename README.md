@@ -12,7 +12,7 @@ Open `index.html` in a browser and start with lesson 1. Exercises are in `exerci
 ./check 1 --solutions      # grade the reference answers
 ```
 
-From lesson 7 on, some checks use `quint verify`, which needs Java 21. Lesson 9 shows how to install it: `mise use java@temurin-21`.
+Open the folder in the dev container (`.devcontainer/`). It installs Quint and Java 21, which `quint verify` needs.
 
 Reference pages are in `reference/`: a Quint cheat sheet, protocol patterns, and a design review checklist.
 

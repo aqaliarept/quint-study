@@ -83,7 +83,17 @@ pure def book(taken: int): Reply = if (taken &gt;= 10) Full else Seat(taken + 1)
 match book(3) { | Seat(n) =&gt; n | _ =&gt; 0 }       // 4
 </code></pre>
 <section class="exercise"><h3>Exercise 11.1: Write the answers</h3><p>Complete <code>answer</code> in <code>exercises/11/gate.qnt</code>. The order of the comparisons matters. Then <code>./check 11.1</code>.</p>
-</section>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<pre><code class="language-quint">pure def answer(row: Row, epoch: int): Answer =
+  if (epoch &lt; row.epoch) StaleLeader
+  else if (epoch &gt; row.epoch) NotActivated
+  else if (row.phase != Idle) GatewayBusy
+  else Granted(row.counter + 1)
+</code></pre>
+<p><strong>Idea.</strong> The two epoch comparisons come first because they decide whether the caller may ask at all. The phase matters only for a caller whose epoch matches the row. <code>Granted</code> carries <code>counter + 1</code>, the number <code>request</code> then writes into the row.</p>
+<p><strong>Why the order matters.</strong> If the <code>Busy</code> check comes first, a stale leader that asks while a request is running gets <code>GatewayBusy</code>. It waits and asks again, and it does not learn that it must stop leading. A new leader in the same situation also gets <code>GatewayBusy</code> and does not register its epoch, so the old leader can still be granted the next request once the row is <code>Idle</code>. The second test of <code>./check 11.1</code> asks with epochs 1 and 3 against a <code>Busy</code> row with epoch 2 and expects <code>StaleLeader</code> and <code>NotActivated</code>.</p>
+</details></section>
 
 
 
@@ -95,9 +105,28 @@ match book(3) { | Seat(n) =&gt; n | _ =&gt; 0 }       // 4
 <li>A pod that receives <code>StaleLeader</code> must never create a higher epoch itself. Only the election issues epochs.</li>
 </ul>
 <section class="exercise"><h3>Exercise 11.2: Activation rules</h3><p>Complete <code>activate</code>, <code>grantInGap</code> and <code>onlyIssuedEpochs</code>, then <code>./check 11.2</code>. Then run the self-promotion variant:</p>
-<pre><code class="language-bash">quint run exercises/11/gate.qnt --step=selfPromoteStep
+<pre><code class="language-bash">quint verify exercises/11/gate.qnt --backend=tlc --invariant=onlyIssuedEpochs                         # expect [ok]
+quint verify exercises/11/gate.qnt --backend=tlc --invariant=onlyIssuedEpochs --step=selfPromoteStep   # expect [violation]
 </code></pre>
-</section>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<pre><code class="language-quint">action activate(p) = all {
+  s.localEpoch.get(p) &gt; s.row.epoch,
+  s&#39; = { ...s, row: { ...s.row, epoch: s.localEpoch.get(p) } },
+}
+
+observation grantInGap = and {
+  s.row.phase == Busy,
+  Pods.exists(p =&gt; p == s.grantedTo and s.localEpoch.get(p) &lt; s.leaseEpoch),
+}
+
+invariant onlyIssuedEpochs = s.row.epoch &lt;= s.leaseEpoch
+</code></pre>
+<p><strong><code>activate</code>.</strong> The guard <code>&gt;</code> makes registration move only forwards. Without this guard, pod 1 could register epoch 1 again after pod 2 registered epoch 2, and the row would accept pod 1&#39;s requests once more. The update <code>{ ...s.row, epoch: ... }</code> copies <code>counter</code> and <code>phase</code>, so a <code>Busy</code> row stays <code>Busy</code> while the old request may still be running.</p>
+<p><strong><code>grantInGap</code>.</strong> It describes the window between election and activation: <code>elect(1)</code>, <code>activate(1)</code>, <code>expire</code>, <code>elect(2)</code>, <code>request(1)</code>. Pod 2 has not registered epoch 2 yet, so the row still has epoch 1 and grants pod 1 a token. The row is <code>Busy</code>, and its token holder has epoch 1 while the election is at epoch 2. The <code>exists</code> form never looks up <code>localEpoch</code> for <code>grantedTo == 0</code>, which is not a key of the map.</p>
+<p><strong><code>onlyIssuedEpochs</code>.</strong> The row may lag behind the election, because activation happens after <code>elect</code>. So the invariant uses <code>&lt;=</code>. With <code>==</code> it would fail after the first <code>elect</code>.</p>
+<p><strong>What TLC finds for <code>selfPromoteStep</code>.</strong> <code>elect(1)</code>, <code>expire</code>, <code>elect(2)</code>, <code>activate(2)</code>, then <code>selfPromote(1)</code>: pod 1 is at epoch 1, below the row&#39;s epoch 2 (the <code>StaleLeader</code> case), and writes epoch 3 into its own memory and into the row. The election is still at epoch 2. After <code>expire</code>, the next <code>elect</code> issues epoch 3 again, and then two pods hold epoch 3. <code>answer</code> cannot tell them apart.</p>
+</details></section>
 
 
 

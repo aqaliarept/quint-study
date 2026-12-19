@@ -39,7 +39,51 @@
 ./check 4.1
 </code></pre>
 <p>The checker also runs your tests against four deliberately broken gateways. A test that passes on all of them does not detect those faults.</p>
-</section>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<pre><code class="language-quint">run happyPathTest =
+  init.then(reserve).then(apiCreate).then(confirm)
+    .expect(phase == Created and created == 1)
+
+run lateEffectTest =
+  init.then(reserve).then(timeout).then(apiCreate)
+    .expect(phase == Unknown and created == 1)
+
+run noRetryTest = init.then(reserve).then(timeout).then(reserve.fail())
+</code></pre>
+<p><strong>Idea.</strong> Each test performs the steps named in its comment and then checks the state with <code>.expect</code>, or checks with <code>.fail()</code> that the next step is disabled. <code>lateEffectTest</code> works because <code>timeout</code> keeps <code>inFlight</code> true, so <code>apiCreate</code> is still enabled after the timeout. <code>noRetryTest</code> works because <code>reserve</code> requires <code>Idle</code>, and <code>timeout</code> moves the phase to <code>Unknown</code>.</p>
+<p><strong>Which test detects which broken gateway.</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Broken gateway</th>
+<th>Failing test</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>timeout</code> sets <code>phase&#39; = Idle</code></td>
+<td><code>lateEffectTest</code>, <code>noRetryTest</code></td>
+<td>phase is <code>Idle</code> after the timeout, and <code>reserve</code> is enabled again</td>
+</tr>
+<tr>
+<td><code>timeout</code> sets <code>inFlight&#39; = false</code></td>
+<td><code>lateEffectTest</code></td>
+<td><code>apiCreate</code> is disabled after the timeout, so <code>.then(apiCreate)</code> fails</td>
+</tr>
+<tr>
+<td><code>confirm</code> keeps <code>phase&#39; = phase</code></td>
+<td><code>happyPathTest</code></td>
+<td>phase stays <code>Busy</code></td>
+</tr>
+<tr>
+<td><code>apiCreate</code> keeps <code>created&#39; = created</code></td>
+<td><code>happyPathTest</code>, <code>lateEffectTest</code></td>
+<td><code>created</code> stays 0</td>
+</tr>
+</tbody></table></div>
+<p><strong>Why the <code>.expect</code> clauses matter.</strong> In the last two broken gateways every step of every test is still enabled. Without <code>.expect</code>, all three tests pass on them.</p>
+</details></section>
 
 
 
@@ -49,7 +93,29 @@
 <pre><code class="language-bash">quint -r exercises/04/gateway.qnt::gateway
 </code></pre>
 <p>Type <code>init</code>, then action names one at a time. Type <code>phase</code> or <code>created</code> to inspect the state. An action returns <code>false</code> when it is disabled. Exit with <code>.exit</code>.</p>
-</section>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<p>Enter <code>init</code>, <code>reserve</code>, <code>timeout</code>, <code>apiCreate</code>, <code>confirm</code>. A <code>reserve</code> after the timeout shows that a retry is blocked. The REPL prints <code>true</code> and the state after each enabled action, with <code>old =&gt; new</code> for each changed variable. Longer records are printed across several lines. They are shown on one line here:</p>
+<pre><code>&gt;&gt;&gt; init
+true
+{ created: 0, inFlight: false, phase: Idle, replied: false }
+&gt;&gt;&gt; reserve
+true
+{ created: 0, inFlight: false =&gt; true, phase: Idle =&gt; Busy, replied: false }
+&gt;&gt;&gt; timeout
+true
+{ created: 0, inFlight: true, phase: Busy =&gt; Unknown, replied: false }
+&gt;&gt;&gt; reserve
+false
+&gt;&gt;&gt; apiCreate
+true
+{ created: 0 =&gt; 1, inFlight: true =&gt; false, phase: Unknown, replied: false =&gt; true }
+&gt;&gt;&gt; confirm
+true
+{ created: 1, inFlight: false, phase: Unknown =&gt; Created, replied: true =&gt; false }
+</code></pre>
+<p><strong>Meaning.</strong> After <code>timeout</code> the phase is <code>Unknown</code> and <code>inFlight</code> is still <code>true</code>. <code>reserve</code> returns <code>false</code> because its guard requires <code>Idle</code>. <code>apiCreate</code> requires only <code>inFlight</code>, so the provider can create the resource after the timeout. Our database still says <code>Unknown</code> at that point. <code>confirm</code> accepts <code>Unknown</code> together with <code>replied</code>, so the late reply moves the phase to <code>Created</code> with <code>created = 1</code>. This is the scenario of <code>lateEffectTest</code>, extended by the <code>confirm</code> step.</p>
+</details></section>
 
 
 

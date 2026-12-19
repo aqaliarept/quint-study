@@ -48,8 +48,27 @@
 <td>if it never decreases or repeats, not even after a restored backup or a rebuilt cluster</td>
 </tr>
 </tbody></table></div>
-<section class="exercise"><h3>Exercise 8.1: Fence the storage</h3><p>Run <code>exercises/08/fencing.qnt</code> and observe a stale write being accepted. Then fix <code>write</code> using only information the storage has, and <code>./check 8.1</code>.</p>
-</section>
+<section class="exercise"><h3>Exercise 8.1: Fence the storage</h3><p>Run <code>exercises/08/fencing.qnt</code> and observe a stale write being accepted. Then fix <code>write</code> using only information the storage has.</p>
+<pre><code class="language-bash">quint verify exercises/08/fencing.qnt --backend=tlc --invariant=noStaleWrite   # before: [violation], after: [ok]
+./check 8.1
+</code></pre>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<pre><code class="language-quint">action write(p) = {
+  val e = s.localEpoch.get(p)   // the epoch sent with the request
+  all {
+    e &gt; 0, s.log.length() &lt; 4,
+    e &gt;= s.highest,
+    s&#39; = { ...s, log: s.log.append(e), highest: e },
+  }
+}
+</code></pre>
+<p><strong>Before the fix.</strong> TLC reports a trace like this one: <code>elect(2)</code> gives pod 2 epoch 1, <code>expire</code>, <code>elect(1)</code> gives pod 1 epoch 2, pod 1 writes with epoch 2, then pod 2 writes with epoch 1. The log is <code>[2, 1]</code>, and <code>noStaleWrite</code> fails.</p>
+<p><strong>Idea.</strong> The storage remembers the highest epoch it has accepted and rejects any request with a lower one. The comparison and the update of <code>highest</code> happen in the same action, so no other write can come between them. After the fix TLC reports <code>[ok]</code> with 561 distinct states.</p>
+<p><strong>Why <code>&gt;=</code>.</strong> With <code>e &gt; s.highest</code>, the current leader could write only once per epoch. The checker tests that a leader can write twice.</p>
+<p><strong>Why not <code>e == s.epoch</code>.</strong> <code>s.epoch</code> and <code>s.leaseOwner</code> belong to the lease service. The storage would need a call to the lease service for that check, and that call has the same gap between check and write that exercise 8.2 shows.</p>
+<p><strong>Limit.</strong> The storage knows only epochs that have reached it. If pod 2 is elected but has not written yet, a write from pod 1 with epoch 1 is still accepted. The quiz below covers this case.</p>
+</details></section>
 
 
 
@@ -59,10 +78,29 @@
 </code></pre>
 <p><strong>Problem.</strong> Between the check and the call, the proxy can pause and leadership can change. This is a <strong>time of check to time of use</strong> (TOCTOU) race. Checking again just before sending makes the window smaller but never removes it.</p>
 <section class="exercise"><h3>Exercise 8.2: Split the check from the call</h3><p>Split <code>proxy</code> in <code>exercises/08/toctou.qnt</code> into two actions. The invariant that held before will fail.</p>
-<pre><code class="language-bash">quint run exercises/08/toctou.qnt     # before, then after
+<pre><code class="language-bash">quint verify exercises/08/toctou.qnt --backend=tlc --invariant=noStaleEffect   # before: [ok], after: [violation]
 ./check 8.2
 </code></pre>
-</section>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<pre><code class="language-quint">action validate(e) = all {
+  e == s.active, s.log.length() &lt; 4,
+  s&#39; = { ...s, checked: s.checked.union(Set(e)) },
+}
+action execute(e) = all {
+  s.checked.contains(e), s.log.length() &lt; 4,
+  s&#39; = { ...s, checked: s.checked.exclude(Set(e)), log: s.log.append(e) },
+}
+
+action step = {
+  nondet e = Epochs.oneOf()
+  any { newLeader, validate(e), execute(e), s&#39; = s }
+}
+</code></pre>
+<p><strong>Idea.</strong> <code>validate</code> is the <code>lease.isValid(epoch)</code> call and <code>execute</code> is <code>api.execute(request)</code>. Between the two steps, any other action can run. <code>execute</code> does not check <code>e == s.active</code> again, because the provider has no epoch to compare.</p>
+<p><strong>What TLC finds.</strong> Before the split, TLC reports <code>[ok]</code> with 55 distinct states. After the split it reports <code>[violation]</code>. The shortest failing sequence is <code>validate(1)</code>, <code>newLeader</code>, <code>validate(2)</code>, <code>execute(2)</code>, <code>execute(1)</code>. The request from epoch 1 passed its check while epoch 1 was active and reaches the API after a request from epoch 2. The log is <code>[2, 1]</code>.</p>
+<p><strong>Why another check does not help.</strong> A second <code>validate</code> just before <code>execute</code> is a separate step as well, so <code>newLeader</code> can still run between it and <code>execute</code>. The race is removed only if the receiver checks the epoch in the same step as the effect, as in 8.1, or if no new epoch can start while a checked request is still pending.</p>
+</details></section>
 
 
 

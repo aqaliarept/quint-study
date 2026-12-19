@@ -26,7 +26,17 @@ temporal live = eventually(phase == Created)
 <pre><code class="language-bash">quint verify exercises/16/liveness.qnt --backend=tlc --temporal=hopeful
 </code></pre>
 <p>The trace ends in <code>Stuttering</code>, which means the system stays in that state forever. Which phase is it in?</p>
-</section>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<pre><code class="language-quint">temporal settles = progress.weakFair(phase) implies eventually(phase == Created or phase == Unknown)
+temporal hopeful = progress.weakFair(phase) implies eventually(phase == Created)
+temporal createdIsFinal = always(phase == Created implies always(phase == Created))
+</code></pre>
+<p><strong>Idea.</strong> <code>progress.weakFair(phase)</code> assumes that our own steps, <code>reserve</code> and <code>timeout</code>, eventually happen while they stay enabled. Nothing is assumed about <code>confirm</code>, because the provider&#39;s reply can be lost.</p>
+<p><strong>Why <code>settles</code> holds.</strong> In <code>Idle</code>, <code>reserve</code> stays enabled until it happens, so the phase becomes <code>Busy</code>. In <code>Busy</code>, <code>timeout</code> stays enabled until either <code>timeout</code> fires (<code>Unknown</code>) or <code>confirm</code> fires (<code>Created</code>). Both end states satisfy the property.</p>
+<p><strong>Why <code>hopeful</code> fails.</strong> TLC reports <code>Idle</code>, <code>Busy</code>, <code>Unknown</code>, then <code>Stuttering</code>: the system stays in <code>Unknown</code> forever. In <code>Unknown</code>, neither <code>reserve</code> nor <code>timeout</code> is enabled, so the fairness assumption requires nothing there. <code>confirm</code> is enabled, but it has no fairness assumption, so it may never happen. If you change <code>progress</code> to <code>any { reserve, confirm }</code>, TLC reports [ok] for <code>hopeful</code>. That version assumes a reply that the provider does not guarantee.</p>
+<p><strong><code>createdIsFinal</code>.</strong> In every state where the phase is <code>Created</code>, it stays <code>Created</code> in all later states. Only <code>stay</code> is enabled in <code>Created</code>, so TLC reports [ok]. This is a safety property written as a temporal formula: a single step out of <code>Created</code> is a counterexample.</p>
+</details></section>
 
 
 

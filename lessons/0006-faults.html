@@ -64,14 +64,52 @@
 <p><strong>Matching replies.</strong> <code>active</code> holds the token the row is waiting for. A late reply to an old request therefore cannot confirm a newer one.</p>
 <h2>Exercises</h2>
 <section class="exercise"><h3>Exercise 6.1: Three faults</h3><p>Complete <code>loseGrant</code>, <code>loseReply</code> and <code>timeout</code> in <code>exercises/06/faults.qnt</code>, then <code>./check 6.1</code>.</p>
-</section>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<pre><code class="language-quint">action loseGrant(t) = all {
+  s.ready.contains(t),
+  s&#39; = { ...s, ready: s.ready.exclude(Set(t)) },
+}
+
+action loseReply(t) = all {
+  s.ok.contains(t) or s.failed.contains(t),
+  s&#39; = { ...s, ok: s.ok.exclude(Set(t)), failed: s.failed.exclude(Set(t)) },
+}
+
+action timeout = all {
+  s.phase == Busy,
+  s&#39; = { ...s, phase: Unknown },
+}
+</code></pre>
+<p><strong>Idea.</strong> Each fault removes exactly the state listed in the table above and copies everything else with <code>...s</code>. <code>phase</code>, <code>counter</code> and <code>active</code> are the database row, which survives a crash. <code>inFlight</code> and <code>created</code> are at the provider, which a client-side fault cannot change.</p>
+<p><strong>Common mistakes.</strong> <code>loseReply</code> must leave <code>created</code> unchanged: the resource exists whether or not the reply arrives. <code>timeout</code> must leave <code>inFlight</code> unchanged: the provider can still execute the request after the client stops waiting. The checker tests both.</p>
+<p><strong>What the checker reaches.</strong> The row can end in <code>Unknown</code> with one resource (<code>reserve</code>, <code>send</code>, <code>apiCreate</code>, <code>timeout</code>) and in <code>Unknown</code> with no resource and no request under way (<code>reserve</code>, <code>loseGrant</code>, <code>timeout</code>). The database row is the same in both states. With only these actions, neither state has a transition back to <code>Idle</code>, because no refusal can arrive. Exercise 6.2 adds the refusal.</p>
+</details></section>
 
 
 
 
 
-<section class="exercise"><h3>Exercise 6.2: Definitive failure</h3><p>In the same file, complete <code>apiReject</code> and <code>confirmFailure</code>, then <code>./check 6.2</code>.</p>
-</section>
+<section class="exercise"><h3>Exercise 6.2: Definitive failure</h3><p>In the same file, complete <code>apiReject</code> and <code>confirmFailure</code>, then:</p>
+<pre><code class="language-bash">quint verify exercises/06/faults.qnt --backend=tlc --invariant=noDuplicateResource   # expect [ok]
+./check 6.2
+</code></pre>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<pre><code class="language-quint">action apiReject(t) = all {
+  s.inFlight.contains(t),
+  s&#39; = { ...s, inFlight: s.inFlight.exclude(Set(t)), failed: s.failed.union(Set(t)) },
+}
+
+action confirmFailure(t) = all {
+  t == s.active, s.failed.contains(t), s.phase.in(Set(Busy, Unknown)),
+  s&#39; = { ...s, phase: Idle, active: 0, failed: s.failed.exclude(Set(t)) },
+}
+</code></pre>
+<p><strong>Idea.</strong> <code>apiReject</code> takes the request out of <code>inFlight</code>, so the provider can no longer execute it, and leaves <code>created</code> unchanged. <code>confirmFailure</code> returns the row to <code>Idle</code> only when the reply for the active token is a refusal. A new <code>reserve</code> with a new token is then safe, because the refused request has no future effect. The refusal is accepted in <code>Unknown</code> as well, since a reply can arrive after the timeout. TLC reports <code>[ok]</code> with 43 distinct states, and the checker reaches <code>Created</code> on the second attempt (<code>counter == 2</code>).</p>
+<p><strong>Why <code>s.failed.contains(t)</code> is required.</strong> Replace the guard with <code>t == s.active, s.phase == Unknown</code>, so that a timeout alone unlocks the row. TLC then reports a violation: reserve and send request 1, <code>timeout</code>, <code>confirmFailure(1)</code> back to <code>Idle</code>, reserve and send request 2, then <code>apiCreate(2)</code> and <code>apiCreate(1)</code>, and <code>created</code> is 2. Request 1 was still in <code>inFlight</code> when the row returned to <code>Idle</code>.</p>
+<p><strong>About <code>t == s.active</code>.</strong> Removing it does not change the TLC result for this model. Each reservation sends one token, and <code>confirmFailure</code> removes that token from <code>failed</code>, so no old refusal is left over. The check matters in a model where a refusal for an old token can still be in <code>failed</code> when a newer request is active.</p>
+</details></section>
 
 
 

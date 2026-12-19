@@ -23,16 +23,34 @@
 
 <h2>Exercises</h2>
 <section class="exercise"><h3>Exercise 17.1: Choose the key fields</h3><p>Fix <code>keyFor</code> in <code>exercises/17/idempotent.qnt</code>, then run <code>./check 17.1</code>.</p>
-</section>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<pre><code class="language-quint">pure def keyFor(operation: str, epoch: int, attempt: int): Key =
+  { operation: operation, epoch: 0, attempt: 0 }
+</code></pre>
+<p><strong>Idea.</strong> The provider deduplicates by comparing keys, so every retry of one business operation must produce the same key. <code>epoch</code> changes on failover and <code>attempt</code> changes on each retry, so both are set to 0. <code>operation</code> identifies the business operation and stays in the key. Two different operations therefore still get two different keys, which the second check tests.</p>
+<p><strong>With <code>attempt</code> in the key.</strong> Each retry sends a key that the provider has not seen. TLC finds <code>send</code>, <code>timeout</code>, <code>retry</code>, then one <code>apiCreate</code> for each of the two keys: two resources. The case with <code>epoch</code> in the key follows in 17.2.</p>
+</details></section>
 
 
 
 
 
 <section class="exercise"><h3>Exercise 17.2: Retry from Unknown</h3><p>Write <code>retry</code>, then run <code>./check 17.2</code>. After it passes, temporarily add <code>epoch</code> back into the key and run TLC to see the failover that breaks it.</p>
-<pre><code class="language-bash">quint verify exercises/17/idempotent.qnt --backend=tlc
+<pre><code class="language-bash">quint verify exercises/17/idempotent.qnt --backend=tlc --invariant=noDuplicateResource   # expect [ok], and [violation] with epoch in the key
 </code></pre>
-</section>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<pre><code class="language-quint">action retry = all {
+  s.phase == Unknown, s.attempt &lt; 3,
+  s&#39; = { ...s, phase: Busy, attempt: s.attempt + 1,
+         inFlight: s.inFlight.union(Set(keyFor(&quot;create-cluster-123&quot;, s.epoch, s.attempt + 1))) },
+}
+</code></pre>
+<p><strong>Idea.</strong> A retry starts only from <code>Unknown</code>, when the outcome of the previous request is not known. It increments <code>attempt</code> and sends the key of the new attempt. With <code>keyFor</code> from 17.1 this is the same key as before, so the provider creates at most one resource no matter how many copies arrive. TLC reports [ok] for <code>noDuplicateResource</code>. <code>attempt &lt; 3</code> bounds the number of retries and keeps the state space finite.</p>
+<p><strong>Why <code>union</code>.</strong> The earlier request may still be on the network. <code>union</code> keeps it in <code>inFlight</code> next to the retry, so the model still lets the provider receive it.</p>
+<p><strong>With <code>epoch</code> in the key.</strong> TLC reports [violation]. In the counterexample a request is sent, a <code>failover</code> raises the epoch, the row times out, and <code>retry</code> sends a key with the new epoch. <code>inFlight</code> now holds two keys that differ only in <code>epoch</code>, and two <code>apiCreate</code> steps create two resources.</p>
+</details></section>
 
 
 
