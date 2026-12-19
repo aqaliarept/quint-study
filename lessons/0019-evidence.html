@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual recovery from Unknown</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+<p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 19 of 25</p>
+<h1>Manual recovery from Unknown</h1>
+<p><em>After this lesson you can write a safe manual recovery procedure.</em></p>
+<p>Leaving <code>Unknown</code> requires evidence, which is often collected by a person. Crossplane works this way. When it cannot determine the creation result, it stops and asks you to remove the <code>external-create-pending</code> annotation <a href="https://docs.crossplane.io/latest/managed-resources/managed-resources/">&quot;if it is safe to proceed&quot;</a>.</p>
+<p><strong>Problem.</strong> The operator checks the provider&#39;s console. There are two outcomes:</p>
+<ul>
+<li><strong>The resource exists.</strong> Verify that it is yours, record its ID, and set <code>Created</code>. This is called <strong>adoption</strong>.</li>
+<li><strong>The resource does not exist.</strong> This does not allow a reset. A request may still arrive later:</li>
+</ul>
+<div class="trace"><script type="application/json">[{"a":"reserve","s":{"row":"Busy","pod may send":"yes","at the provider":"nothing","resources":"0"},"n":"Then the pod is paused before it sends."},
+{"a":"timeout","s":{"row":"Unknown"}},
+{"a":"operator looks, then resets","s":{"row":"Idle"},"n":"The console shows nothing. True, for now."},
+{"a":"new attempt succeeds","s":{"row":"Created","resources":"1"}},
+{"a":"old pod wakes up and sends","s":{"pod may send":"no","at the provider":"1 request"}},
+{"a":"provider creates","s":{"at the provider":"nothing","resources":"2"},"n":"The console was empty when the operator checked, but the old pod had not sent its request yet. Now two resources exist.","bad":["resources"]}]</script></div>
+
+
+
+<p><strong>Fix.</strong> Before unlocking, establish that no request can still arrive:</p>
+<ol>
+<li><strong>No sender left</strong>: the old process is confirmed dead, or cannot use its permission.</li>
+<li><strong>Nothing under way</strong>: the provider reports no operation in progress, or cancelled it with a guarantee.</li>
+<li><strong>Then</strong> look whether the resource exists.</li>
+</ol>
+<p>The order matters. The model in the exercise shows why.</p>
+<section class="exercise"><h3>Exercise 19.1: The operator's checklist</h3><p>See <code>naiveStep</code> fail, then complete the guards in <code>exercises/19/evidence.qnt</code>.</p>
+<pre><code class="language-bash">quint verify exercises/19/evidence.qnt --backend=tlc --invariant=noDuplicateResource --step=naiveStep   # expect [violation]
+quint verify exercises/19/evidence.qnt --backend=tlc --invariant=noDuplicateResource                    # after the guards: [ok]
+quint verify exercises/19/evidence.qnt --backend=tlc --observation=recovered                            # after the guards: [observed]
+./check 19.1
+</code></pre>
+<p><code>recovered</code> is a state in which the row is <code>Created</code> after more than one attempt. It shows that the guards still allow a safe second attempt.</p>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<pre><code class="language-quint">action seeQuietApi = all {
+  s.phase == Unknown, s.inFlight == 0,
+  s.podGone,
+  s&#39; = { ...s, apiQuiet: true },
+}
+
+action carefulReset = all {
+  s.phase == Unknown, s.created == 0,
+  s.podGone, s.apiQuiet,
+  s&#39; = { ...s, phase: Idle },
+}
+</code></pre>
+<p><strong>Idea.</strong> A reset is safe only if no request of the old attempt can still create a resource. There are two places such a request can be: a permission still held by the pod (<code>ready</code>), and a request at the provider (<code>inFlight</code>). <code>killPod</code> sets <code>ready</code> to 0 and nothing increases it again until the next <code>reserve</code>. After that, <code>inFlight</code> can only decrease, so a quiet provider stays quiet. <code>created == 0</code> then shows that the old attempt created nothing.</p>
+<p><strong>Why the pod must be confirmed dead first.</strong> If you check the provider first and it shows no activity, a live pod can still send immediately afterwards. Evidence is valid only if nothing can invalidate it later. TLC shows this for a variant without the <code>s.podGone</code> guard in <code>seeQuietApi</code>: <code>reserve</code>, <code>timeout</code>, <code>seeQuietApi</code>, <code>send</code>, <code>killPod</code>, <code>carefulReset</code>, and the new attempt creates a second resource. A <code>carefulReset</code> that checks only <code>s.podGone</code> fails in the same way: <code>reserve</code>, <code>timeout</code>, <code>send</code>, <code>killPod</code>, <code>carefulReset</code>, with the old request still in flight.</p>
+<p><strong>What TLC finds for <code>naiveStep</code>.</strong> <code>reserve</code>, <code>timeout</code>, <code>send</code>, <code>naiveReset</code> (the request is in flight, <code>created</code> is still 0), <code>apiCreate</code>, then <code>reserve</code>, <code>send</code>, <code>apiCreate</code>: <code>created = 2</code>. With both guards, TLC checks all 52 reachable states of <code>step</code> and reports <code>[ok]</code>.</p>
+</details></section>
+
+
+
+<p>In this model, <code>seeQuietApi</code> and <code>adopt</code> read state outside the system. This is allowed because each one represents a query to the provider. Model it this way only where the real provider offers such a query.</p>
+<div class="quiz"><p><strong>Which fact can justify a reset on its own?</strong></p><button type="button">The lease has expired</button><button type="button">The pod returns 404</button><button type="button" data-ok>Neither of those facts</button><p class="why" role="status">Nor can the age of the row, a new epoch or a lost database connection. None of them says what the request will do.</p></div>
+
+
+
+
+
+<div class="quiz"><p><strong>Recall: a restarted pod finds its own <code>Busy</code> row. It may:</strong></p><button type="button">Send the request now</button><button type="button" data-ok>Not send the request</button><button type="button">Send after one check</button><p class="why" role="status">It cannot know whether it already sent.</p></div>
+
+
+
+<h2>Read next</h2>
+<p><a href="https://docs.crossplane.io/latest/managed-resources/managed-resources/">Crossplane: creation annotations</a></p>
+<p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
+<nav><a href="0018-lost-commit.html">← Lost COMMIT replies</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0020-liveness.html">Liveness properties and fairness →</a></nav>
+</main>
+<script src="../assets/course.js"></script>
+</body>
+</html>

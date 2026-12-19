@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Desired state without a leader</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+<p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 22 of 25</p>
+<h1>Desired state without a leader</h1>
+<p><em>After this lesson you can decide what the leader is actually needed for.</em></p>
+<p><strong>Desired state.</strong> Most Kubernetes operators tolerate two leaders occasionally. They make duplicate work harmless by applying a <strong>desired state</strong> instead of commands.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>Desired state</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>add one replica</td>
+<td>have 3 replicas</td>
+</tr>
+<tr>
+<td>create another pod</td>
+<td>a pod named <code>db-1</code> exists</td>
+</tr>
+<tr>
+<td>add a firewall rule</td>
+<td>the rules are exactly these</td>
+</tr>
+</tbody></table></div>
+<p>Applying &quot;have 3 replicas&quot; twice has the same effect as applying it once. Comparing the desired state with the actual state and applying the difference is called <strong>reconciliation</strong>.</p>
+<h2>Idempotent but stale</h2>
+<p><strong>Problem.</strong> Worker A reads &quot;version 1&quot; and pauses. The user changes it to version 2, and worker B applies version 2. Worker A resumes and applies version 1. Each step was idempotent, but the final state is out of date.</p>
+<section class="exercise"><h3>Exercise 22.1: Reject stale versions</h3><p>Add one guard in <code>exercises/22/desired.qnt</code>, then:</p>
+<pre><code class="language-bash">quint verify exercises/22/desired.qnt --backend=tlc --invariant=neverGoesBack   # expect [ok]
+./check 22.1
+</code></pre>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<pre><code class="language-quint">action apply(w) = {
+  val v = s.read.get(w)
+  all {
+    v &gt; 0,
+    v &gt;= s.applied,   // the new guard
+    s&#39; = { ...s, applied: v, newest: if (v &gt; s.newest) v else s.newest },
+  }
+}
+</code></pre>
+<p><strong>Idea.</strong> The provider accepts a version only if it is not older than the version it already has. This is the atomic comparison that ETag with <code>If-Match</code> provides. With the guard, TLC reports [ok] (174 distinct states).</p>
+<p><strong>Without the guard.</strong> TLC finds the scenario from the lesson: worker 1 reads version 1, the user edits, worker 2 reads version 2 and applies it, then worker 1 applies version 1. <code>applied</code> drops to 1 while <code>newest</code> is 2.</p>
+<p><strong>Why <code>&gt;=</code>.</strong> With <code>v &gt; s.applied</code>, applying the same version a second time is rejected, and the check &quot;repeating the same version is still allowed&quot; fails. A reconciler repeats the current version after a restart or a lost reply, and that request has to succeed.</p>
+</details></section>
+
+
+
+<p><strong>How Kubernetes handles it.</strong> An update that carries an outdated <code>resourceVersion</code> is rejected with <a href="https://kubernetes.io/docs/reference/using-api/api-concepts/">409 Conflict</a>. This has two limits:</p>
+<ul>
+<li>An old leader can re-read the object and then succeed, so this is not leader fencing.</li>
+<li>It protects the Kubernetes object. The cloud resource behind it has no such protection.</li>
+</ul>
+<p><strong>Numbering.</strong> Give each number one meaning:</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Number</th>
+<th>Identifies</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>leader epoch</td>
+<td>a period of leadership</td>
+</tr>
+<tr>
+<td>resource generation</td>
+<td>a version of the desired state of <strong>one</strong> resource</td>
+</tr>
+<tr>
+<td>operation ID</td>
+<td>one business operation</td>
+</tr>
+<tr>
+<td>step ID, also the idempotency key</td>
+<td>one external effect</td>
+</tr>
+<tr>
+<td>attempt</td>
+<td>one try; never part of the key</td>
+</tr>
+</tbody></table></div>
+<p>Neon&#39;s storage uses <a href="https://github.com/neondatabase/neon/blob/main/docs/rfcs/025-generation-numbers.md">generation numbers</a> for each tenant&#39;s attachment to a server. It does not need to prove that the old server stopped, because old generations cannot damage current data.</p>
+<h2>Removing the leader</h2>
+<p>Lesson 17 found a duplicate with only one leader. This exercise does the opposite: keep <code>Busy</code> and tokens, and remove the leader.</p>
+<section class="exercise"><h3>Exercise 22.2: Two equal workers</h3><p>Write <code>reserve</code> in <code>exercises/22/leaderless.qnt</code>. Predict TLC&#39;s result before you run the check.</p>
+<pre><code class="language-bash">quint verify exercises/22/leaderless.qnt --backend=tlc --invariant=effectBudget
+quint verify exercises/22/leaderless.qnt --backend=tlc --observation=bothWorked   # expect [observed]
+./check 22.2
+</code></pre>
+<p><code>bothWorked</code> is a state in which the row is <code>Created</code>, worker 2 made the latest reservation, and more than one token was issued. It shows that the second worker can finish the work after an earlier attempt.</p>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<pre><code class="language-quint">action reserve(w) = all {
+  s.phase == Idle, s.counter &lt; 3,
+  s&#39; = { ...s, phase: Busy, counter: s.counter + 1, active: s.counter + 1, worker: w,
+         ready: s.ready.union(Set(s.counter + 1)) },
+}
+</code></pre>
+<p><strong>Idea.</strong> The check <code>s.phase == Idle</code> and the change to <code>Busy</code> form one transaction. The worker that commits first moves the row to <code>Busy</code>, and <code>reserve</code> is then disabled for both workers. The guard does not mention <code>w</code>, so the two workers are treated identically.</p>
+<p><strong>TLC result.</strong> <code>effectBudget</code> holds: [ok], 85 distinct states. A permission is issued only while the row is <code>Idle</code>. The row returns to <code>Idle</code> only through <code>confirmFailure</code>, which requires the provider&#39;s rejection of the active token, so nothing of that token is ready or in flight any more. A lost permission or a timeout leaves the row in <code>Busy</code> or <code>Unknown</code>, and no further reservation is possible.</p>
+<p><strong>Without the phase check.</strong> If <code>reserve</code> checks only <code>counter &lt; 3</code>, TLC finds <code>reserve(1)</code> followed by <code>reserve(1)</code>, with <code>ready = {1, 2}</code>. A single worker is enough to violate <code>effectBudget</code>, so the protection comes from the row and does not depend on how many workers exist.</p>
+</details></section>
+
+
+
+<p><strong>Result.</strong> The row protects the resource. Leader election mainly avoids duplicated effort, and the epoch additionally protects against outdated <em>decisions</em>. Large control planes follow this design: durable operations, many workers, and safety enforced per resource. turbopuffer describes one where <a href="https://turbopuffer.com/blog/control-plane">operations finish even without the central control plane</a>.</p>
+<p><strong>Design consequence.</strong> Use <strong>one row per resource</strong> instead of one global lock. Then a disk in <code>Unknown</code> does not block creating a machine.</p>
+<div class="quiz"><p><strong>Which request is safe to repeat?</strong></p><button type="button">Add two more nodes</button><button type="button" data-ok>Have exactly five nodes</button><button type="button">Remove the oldest node</button><p class="why" role="status">Only the second describes a result instead of a change.</p></div>
+
+
+
+
+
+<div class="quiz"><p><strong>Recall: what does an idempotency key not prevent?</strong></p><button type="button" data-ok>Two different conflicting operations</button><button type="button">One operation sent twice</button><button type="button">One retry after failover</button><p class="why" role="status">Different operations have different keys. Ordering them requires a version or a fence.</p></div>
+
+
+
+<h2>Read next</h2>
+<p><a href="https://github.com/neondatabase/neon/blob/main/docs/rfcs/025-generation-numbers.md">Neon: Generation numbers for split-brain safety</a></p>
+<p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
+<nav><a href="0021-idempotency.html">← Recovery with idempotency keys</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0023-database-trust.html">Async replication and lost commits →</a></nav>
+</main>
+<script src="../assets/course.js"></script>
+</body>
+</html>

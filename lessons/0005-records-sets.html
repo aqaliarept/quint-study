@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Records, sets and nondeterministic choice</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+<p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 5 of 25</p>
+<h1>Records, sets and nondeterministic choice</h1>
+<p><em>After this lesson you can keep the state in one record of sets, and let the checker choose the values.</em></p>
+<p>This lesson introduces only language. Its models are small and need no knowledge of distributed systems: a library that lends books, and in the exercises a service desk with three tickets. Lesson 6 uses the same constructs to model a network call.</p>
+<h2>Records</h2>
+<p>A record can hold several sets and a counter. This library has three books, and each book is either on the shelf or lent out:</p>
+<pre><code class="language-quint">type State = { onShelf: Set[int], lent: Set[int], loans: int }
+var s: State
+
+action init = s&#39; = { onShelf: Set(1, 2, 3), lent: Set(), loans: 0 }
+
+action lend(b) = all {
+  s.onShelf.contains(b),
+  s&#39; = { ...s,                                  // keep everything else
+         onShelf: s.onShelf.exclude(Set(b)),
+         lent:    s.lent.union(Set(b)),
+         loans:   s.loans + 1 },
+}
+action step = {
+  nondet b = Set(1, 2, 3).oneOf()               // the checker picks b
+  any { lend(b), /* ... */ }
+}
+</code></pre>
+<p>This section explains the record. The next sections explain the sets, the parameter <code>b</code> and the <code>nondet</code> line.</p>
+<p><code>{ onShelf: Set[int], lent: Set[int], loans: int }</code> is a record type with three named fields. <code>s.onShelf</code> reads one field. <code>{ ...s, lent: ... }</code> builds a new record: <code>...s</code> copies all other fields (it may also come last), so you do not need to write <code>x&#39; = x</code> for them.</p>
+<p>When the whole state is one record <code>s</code>, an action can assign it without <code>all { }</code>, as <code>init</code> does above.</p>
+<h2>Sets</h2>
+<p>A <code>Set[int]</code> is a collection of integers without order and without duplicates.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Expression</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>Set()</code></td>
+<td>the empty set</td>
+</tr>
+<tr>
+<td><code>Set(1, 2)</code></td>
+<td>the set of 1 and 2</td>
+</tr>
+<tr>
+<td><code>1.to(3)</code></td>
+<td><code>Set(1, 2, 3)</code></td>
+</tr>
+<tr>
+<td><code>S.contains(x)</code></td>
+<td>true if <code>x</code> is in <code>S</code></td>
+</tr>
+<tr>
+<td><code>x.in(S)</code></td>
+<td>the same as <code>S.contains(x)</code>, for example <code>phase.in(Set(Busy, Unknown))</code></td>
+</tr>
+<tr>
+<td><code>S.union(T)</code></td>
+<td>all elements of <code>S</code> and of <code>T</code>. <code>S.union(Set(x))</code> adds <code>x</code>.</td>
+</tr>
+<tr>
+<td><code>S.exclude(T)</code></td>
+<td>the elements of <code>S</code> that are not in <code>T</code>. <code>S.exclude(Set(x))</code> removes <code>x</code>.</td>
+</tr>
+<tr>
+<td><code>S.intersect(T)</code></td>
+<td>the elements that are in both <code>S</code> and <code>T</code>. <code>S.intersect(T) == Set()</code> means that they have none in common.</td>
+</tr>
+<tr>
+<td><code>S.size()</code></td>
+<td>the number of elements</td>
+</tr>
+</tbody></table></div>
+<p><code>S == T</code> is true when both sets have the same elements, in any order.</p>
+<h2>Parameters and <code>nondet</code></h2>
+<p><code>lend(b)</code> is an action with a parameter. The line <code>nondet b = Set(1, 2, 3).oneOf()</code> chooses the value of <code>b</code> for this step. <code>quint run</code> picks a random value in each step. <code>quint verify</code> tries every value, so the check covers each book. The <code>nondet</code> line comes before <code>any</code>, because the value must exist before the actions that use it. All actions in the <code>any</code> receive the same <code>b</code>, and one of them happens.</p>
+<p><strong>Constants.</strong> <code>pure val Books = 1.to(3)</code> names a fixed value. It does not depend on the state, and <code>nondet b = Books.oneOf()</code> uses it like any other set.</p>
+<h2>Choosing from the state</h2>
+<p><code>Books.oneOf()</code> picks from a fixed set. A step can also pick from a set in the state, for example a book that is lent out right now. That set may be empty, and <code>oneOf()</code> on an empty set has nothing to choose: the block that contains the <code>nondet</code> line is disabled. If that line stands at the top of <code>step</code>, every action in the <code>any</code> is disabled with it. So put the choice inside the branch that uses it, and state the condition as a guard:</p>
+<pre><code class="language-quint">action step = any {
+  { nondet b = Books.oneOf() lend(b) },
+  all { s.lent != Set(), { nondet b = s.lent.oneOf() giveBack(b) } },
+}
+</code></pre>
+<p>The inner braces hold the <code>nondet</code> line and the action that uses <code>b</code>. The second branch runs only when some book is lent, and the first branch does not depend on it.</p>
+<h2>Exercises</h2>
+<p><strong>The file.</strong> In <code>exercises/05/queue.qnt</code> a service desk has the tickets <code>Tickets = 1.to(3)</code>. <code>waiting</code> holds the tickets in the queue, <code>served</code> the tickets that were served, and <code>total</code> counts how often the desk has served a ticket. At the start all tickets wait.</p>
+<section class="exercise"><h3>Exercise 5.1: Serve a ticket</h3><p>Complete <code>serve(t)</code>: ticket <code>t</code> must be waiting, it moves from <code>waiting</code> to <code>served</code>, and <code>total</code> grows by one. Keep the bound <code>s.total &lt; 5</code> in the guard. Then write the invariant <code>everyTicketKept</code>: every ticket is in <code>waiting</code> or in <code>served</code>.</p>
+<pre><code class="language-bash">quint verify exercises/05/queue.qnt --backend=tlc --invariant=everyTicketKept   # expect [ok]
+./check 5.1
+</code></pre>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<pre><code class="language-quint">action serve(t) = all {
+  s.waiting.contains(t), s.total &lt; 5,
+  s&#39; = { ...s, waiting: s.waiting.exclude(Set(t)), served: s.served.union(Set(t)), total: s.total + 1 },
+}
+
+invariant everyTicketKept = s.waiting.union(s.served) == Tickets
+</code></pre>
+<p><strong>Idea.</strong> The guard requires <code>t</code> in <code>waiting</code>, so a ticket that was served cannot be served again. The update names the three fields that change, and <code>...s</code> keeps nothing else here, because the record has no other fields. <code>everyTicketKept</code> compares the union of both sets with <code>Tickets</code>: a ticket that is lost from both sets makes the union smaller. TLC finds 8 distinct states and reports <code>[ok]</code>.</p>
+<p><strong>What the check tests.</strong> Two scenario tests for <code>serve</code>. A random probe step that puts any two sets into <code>waiting</code> and <code>served</code>, to check that <code>everyTicketKept</code> is true exactly when every ticket is in one of them. TLC checks the invariant on the model.</p>
+</details></section>
+
+
+
+
+
+<section class="exercise"><h3>Exercise 5.2: Choose from the state</h3><p>Complete <code>requeue(t)</code>: a served ticket <code>t</code> goes back to <code>waiting</code>, and <code>total</code> does not change. Then change <code>step</code> so that <code>serve</code> takes its ticket from <code>s.waiting</code> and <code>requeue</code> takes its ticket from <code>s.served</code>, each in its own branch.</p>
+<pre><code class="language-bash">quint verify exercises/05/queue.qnt --backend=tlc --invariant=&#39;everyTicketKept and noTicketTwice&#39;   # expect [ok]
+quint verify exercises/05/queue.qnt --backend=tlc --observation=servedAgain                         # expect [observed]
+./check 5.2
+</code></pre>
+<p><code>servedAgain</code> is a state with more serves than tickets, so at least one ticket was served twice.</p>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<pre><code class="language-quint">action requeue(t) = all {
+  s.served.contains(t),
+  s&#39; = { ...s, served: s.served.exclude(Set(t)), waiting: s.waiting.union(Set(t)) },
+}
+
+action step = any {
+  all { s.waiting != Set(), { nondet t = s.waiting.oneOf() serve(t) } },
+  all { s.served != Set(), { nondet t = s.served.oneOf() requeue(t) } },
+}
+</code></pre>
+<p><strong>Idea.</strong> Each branch chooses only among the tickets its action can use, and its guard disables the branch when that set is empty. At the start <code>s.served</code> is empty, so only the first branch can run. The update of <code>requeue</code> does not mention <code>total</code>, so <code>...s</code> keeps it. TLC finds 36 distinct states and reports <code>[ok]</code> for both invariants. For <code>servedAgain</code> it prints a trace of at least 5 steps, for example three <code>serve</code> steps, one <code>requeue</code>, and one more <code>serve</code>.</p>
+<p><strong>Another correct answer.</strong> <code>nondet t = Tickets.oneOf()</code> with <code>any { serve(t), requeue(t) }</code> also works, because the guards of <code>serve</code> and <code>requeue</code> reject a ticket that is in the wrong set. Choosing from the state makes the choice say which tickets are possible.</p>
+<p><strong>What the check tests.</strong> Two scenario tests for <code>requeue</code>. <code>quint run</code> must reach <code>servedAgain</code>, which needs <code>requeue</code> in <code>step</code>. TLC checks both invariants.</p>
+</details></section>
+
+
+
+
+
+<div class="quiz"><p><strong>What does <code>{ ...s, total: 1 }</code> produce?</strong></p><button type="button" data-ok><code>s</code> with <code>total</code> set to 1</button><button type="button">A new record holding only <code>total</code></button><button type="button">An error, because <code>total</code> already exists</button><p class="why" role="status"><code>...s</code> copies every field of <code>s</code>. A field written after it replaces the copied value.</p></div>
+
+
+
+
+
+<div class="quiz"><p><strong>The first line of <code>step</code> is <code>nondet t = s.waiting.oneOf()</code>, and <code>s.waiting</code> is empty. What can happen?</strong></p><button type="button" data-ok>No action of <code>step</code> can run</button><button type="button">Only the actions without <code>t</code> run</button><button type="button"><code>t</code> gets the default value 0</button><p class="why" role="status">An empty set gives <code>oneOf()</code> nothing to choose, so the whole block is disabled. Put the choice inside the branch that uses it.</p></div>
+
+
+
+<h2>Read next</h2>
+<p><a href="https://quint.sh/docs/lang#sets">Quint language manual: Sets</a></p>
+<p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
+<nav><a href="0004-scenarios.html">← Runs: writing scenario tests</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0006-network.html">Atomicity: splitting the network call →</a></nav>
+</main>
+<script src="../assets/course.js"></script>
+</body>
+</html>

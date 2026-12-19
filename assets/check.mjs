@@ -59,7 +59,15 @@ const X = {
     gw('a test fails if timeout cancels the request', "phase' = Unknown, inFlight' = inFlight", "phase' = Unknown, inFlight' = false"),
     gw('a test fails if confirm forgets the phase', "phase' = Created", "phase' = phase"),
     gw('a test fails if create makes nothing', "created' = created + 1", "created' = created") ] },
-  '5.1': { file: '05/soup.qnt', checks: [
+  '5.1': { file: '05/queue.qnt', checks: [
+    tests('serve moves the ticket and counts', 'run aTest = init.then(serve(2)).expect(s.waiting == Set(1, 3) and s.served == Set(2) and s.total == 1)\n run bTest = init.then(serve(2)).then(serve(2).fail())'),
+    inv('everyTicketKept means: every ticket is waiting or served', 'everyTicketKept iff s.waiting.union(s.served) == Tickets', { step: 'probe', code: "action probe = { nondet a = Tickets.powerset().oneOf() nondet b = Tickets.powerset().oneOf() s' = { ...s, waiting: a, served: b } }" }),
+    tlc('everyTicketKept holds', ['--invariant=everyTicketKept']) ] },
+  '5.2': { file: '05/queue.qnt', checks: [
+    tests('requeue moves the ticket back and does not count', 'run aTest = init.then(serve(1)).then(requeue(1)).expect(s.waiting == Tickets and s.served == Set() and s.total == 1)\n run bTest = init.then(requeue(1).fail())'),
+    reach('step serves a ticket a second time', 'servedAgain'),
+    tlc('both invariants hold with requeue', ['--invariant=everyTicketKept and noTicketTwice']) ] },
+  '6.1': { file: '06/soup.qnt', checks: [
     tests('send moves the token', 'run aTest = init.then(issue).then(send(1)).expect(s.ready == Set() and s.inFlight == Set(1) and s.created == 0)'),
     tests('a token is sent only once', 'run aTest = init.then(issue).then(send(1)).then(send(1).fail())'),
     tests('apiCreate creates and replies', 'run aTest = init.then(issue).then(send(1)).then(apiCreate(1)).expect(s.inFlight == Set() and s.ok == Set(1) and s.created == 1)'),
@@ -67,24 +75,33 @@ const X = {
     inv('singleUse holds', 'singleUse'),
     ...[['ready', 'inFlight'], ['ready', 'ok'], ['inFlight', 'ok']].map(([a, b]) => broken(`singleUse notices a token in both ${a} and ${b}`, 'singleUse', {
       step: 'corrupt', code: `action corrupt = s' = { ...s, ${a}: Set(1), ${b}: Set(1) }` })) ] },
-  '5.2': { file: '05/atomic.qnt', checks: [
+  '6.2': { file: '06/atomic.qnt', checks: [
     tests('send, apiCreate and confirm are three steps', 'run aTest = init.then(reserve).then(send(1)).expect(s.inFlight == Set(1) and s.created == 0).then(apiCreate(1)).expect(s.created == 1 and s.phase == Busy).then(confirm(1)).expect(s.phase == Created)'),
     tests('timeoutAndReset was left alone', 'run aTest = init.then(reserve).then(send(1)).then(timeoutAndReset).expect(s.inFlight == Set(1) and s.phase == Idle)'),
     broken('the duplicate is now visible', 's.created <= 1') ] },
-  '6.1': { file: '06/faults.qnt', checks: [
+  '7.1': { file: '07/faults.qnt', checks: [
     tests('loseGrant removes only the token', 'run aTest = init.then(reserve).then(loseGrant(1)).expect(s.ready == Set() and s.inFlight == Set() and s.phase == Busy and s.created == 0)'),
     tests('loseReply removes the reply, not the resource', 'run aTest = init.then(reserve).then(send(1)).then(apiCreate(1)).then(loseReply(1)).expect(s.ok == Set() and s.created == 1 and s.phase == Busy)'),
     tests('timeout only changes the phase', 'run aTest = init.then(reserve).then(send(1)).then(timeout).expect(s.phase == Unknown and s.inFlight == Set(1) and s.active == 1)'),
     reach('Unknown with a resource', 's.phase == Unknown and s.created == 1'),
     reach('Unknown without a resource and nothing under way', 's.phase == Unknown and s.created == 0 and s.ready.union(s.inFlight) == Set()'),
     inv('still safe', 's.created <= 1') ] },
-  '6.2': { file: '06/faults.qnt', checks: [
+  '7.2': { file: '07/faults.qnt', checks: [
     tests('a refusal creates nothing', 'run aTest = init.then(reserve).then(send(1)).then(apiReject(1)).expect(s.failed == Set(1) and s.inFlight == Set() and s.created == 0 and s.phase == Busy)'),
     tests('a confirmed refusal unlocks, even from Unknown', 'run aTest = init.then(reserve).then(send(1)).then(apiReject(1)).then(timeout).then(confirmFailure(1)).expect(s.phase == Idle and s.active == 0 and s.failed == Set())'),
     tests('no unlock without a refusal', 'run aTest = init.then(reserve).then(timeout).then(confirmFailure(1).fail())'),
     reach('second attempt can succeed', 's.phase == Created and s.counter == 2'),
     inv('still safe with retries', 's.created <= 1') ] },
-  '7.1': { file: '07/lease.qnt', checks: [
+  '8.1': { file: '08/votes.qnt', checks: [
+    tests('castVote records the option, once per voter', 'run aTest = init.then(castVote(1, 2)).expect(s.ballot.get(1) == 2 and hasVoted(1) and not(hasVoted(2)))\n run bTest = init.then(castVote(1, 2)).then(castVote(1, 1).fail())'),
+    reach('every voter can vote', 'Voters.forall(v => s.ballot.get(v) != 0)'),
+    tlc('ballots hold only known values', ['--invariant=validBallots']) ] },
+  '8.2': { file: '08/votes.qnt', checks: [
+    tests('close waits for every voter', 'run aTest = init.then(castVote(1, 1)).then(close.fail())\n run bTest = init.then(castVote(1, 1)).then(castVote(2, 1)).then(castVote(3, 2)).then(close).expect(not(s.open))'),
+    inv('unanimous means: one option got every vote', 'unanimous iff (Voters.forall(v => s.ballot.get(v) == 1) or Voters.forall(v => s.ballot.get(v) == 2))', { step: 'probe', code: "action probe = { nondet m = Voters.setOfMaps(Set(0, 1, 2)).oneOf() s' = { ...s, ballot: m } }" }),
+    reach('a unanimous vote is reachable', 'unanimous'),
+    tlc('the vote closes only when everyone voted', ['--invariant=closedMeansAllVoted']) ] },
+  '9.1': { file: '09/lease.qnt', checks: [
     tests('elect sets owner, epoch and local epoch', 'run aTest = init.then(elect(1)).expect(s.leaseOwner == 1 and s.epoch == 1 and s.localEpoch == Map(1 -> 1, 2 -> 0))'),
     tests('no election while the lease is held', 'run aTest = init.then(elect(1)).then(elect(2).fail())'),
     tests('the expired leader is not told', 'run aTest = init.then(elect(1)).then(expire).expect(s.leaseOwner == 0 and s.epoch == 1 and s.localEpoch.get(1) == 1)'),
@@ -92,52 +109,65 @@ const X = {
     inv('epoch stays within MaxEpoch', 's.epoch <= MaxEpoch'),
     inv('epochsUnique holds', 'epochsUnique'),
     broken('epochsUnique notices a shared epoch', 'epochsUnique', { step: 'corrupt', code: "action corrupt = s' = { ...s, localEpoch: Map(1 -> 1, 2 -> 1) }" }) ] },
-  '7.2': { file: '07/podcheck.qnt', checks: [
+  '9.2': { file: '09/podcheck.qnt', checks: [
     tests('the pod check waits while the object exists', 'run aTest = init.then(firstLeader(1)).then(expire).then(takeoverAfterCheck(2).fail())'),
     tests('the pod check allows takeover after a 404', 'run aTest = init.then(firstLeader(1)).then(expire).then(forceDelete(1)).then(takeoverAfterCheck(2)).expect(s.owner == 2)'),
     broken('with the pod check, two leaders act', 'oneActingLeader'),
     tests('a 404 is not enough for the power-off version', 'run aTest = init.then(firstLeader(1)).then(expire).then(forceDelete(1)).then(takeoverAfterPowerOff(2).fail())'),
     reach('takeover after power-off happens', 's.owner == 2 and s.confirmedOff.contains(1)', { step: 'powerOffStep' }),
     tlc('with confirmed power-off, one leader acts in every state', ['--invariant=oneActingLeader', '--step=powerOffStep']) ] },
-  '8.1': { file: '08/fencing.qnt', checks: [
+  '10.1': { file: '10/chat.qnt', checks: [
+    tests('reply appends, and only after the other person', 'run aTest = init.then(start(1)).then(reply(2)).then(reply(1)).expect(s.log == List(1, 2, 1))\n run bTest = init.then(start(1)).then(reply(1).fail())\n run cTest = init.then(reply(1).fail())'),
+    inv('turnsAlternate means: no two neighbours are equal', 'turnsAlternate iff s.log.indices().forall(i => s.log.indices().forall(j => j == i + 1 implies s.log[i] != s.log[j]))', { step: 'probe', code: "action probe = { nondet l = Set(List(), List(1), List(1, 1), List(1, 2), List(2, 1, 1), List(1, 2, 1), List(2, 2, 1, 2), List(1, 2, 1, 2)).oneOf() s' = { log: l } }" }),
+    reach('the chat reaches 4 messages', 'longChat'),
+    tlc('turns alternate in every state', ['--invariant=turnsAlternate']) ] },
+  '11.1': { file: '11/fencing.qnt', checks: [
     inv('no stale write', 'noStaleWrite'),
     tests('the stale leader is rejected', 'run aTest = init.then(elect(1)).then(expire).then(elect(2)).then(write(2)).then(write(1).fail())'),
     tests('a leader may write twice', 'run aTest = init.then(elect(1)).then(write(1)).then(write(1)).expect(s.log == List(1, 1))'),
     tests('storage cannot know about a new leader that has not written', 'run aTest = init.then(elect(1)).then(expire).then(elect(2)).then(write(1)).expect(s.log == List(1))') ] },
-  '8.2': { file: '08/toctou.qnt', checks: [
+  '11.2': { file: '11/toctou.qnt', checks: [
     tests('validate and execute are separate steps', 'run aTest = init.then(validate(1)).expect(s.checked == Set(1) and s.log == List()).then(execute(1)).expect(s.checked == Set() and s.log == List(1))'),
     tests('validate rejects an old epoch', 'run aTest = init.then(newLeader).then(validate(1).fail())'),
     tests('nothing is executed without a check', 'run aTest = init.then(execute(1).fail())'),
     broken('the stale effect is now visible', 'noStaleEffect') ] },
-  '9.1': { file: '09/needle.qnt', checks: [
+  '12.1': { file: '12/needle.qnt', checks: [
     tests('culprit really breaks the cluster', 'run aTest = init.then(10.reps(i => upgrade(culprit[i]))).expect(not(clusterSurvives))') ] },
-  '9.2': { file: '09/bounded.qnt', checks: [
+  '12.2': { file: '12/bounded.qnt', checks: [
     tlc('TLC visits every state and finishes', ['--invariant=neverAhead'], { timeout: 60000 }),
     reach('all MaxEpoch generations are still possible', 'epoch == 3') ] },
-  '10.1': { file: '10/dblock.qnt', checks: [
+  '13.1': { file: '13/dblock.qnt', checks: [
     broken('the transaction lock fails when the session dies', 'noDuplicateResource', { step: 'lockStep' }),
     tests('reserve commits Busy and holds no lock', 'run aTest = init.then(reserve(1)).expect(s.row == Busy and s.lockedBy == 0 and s.maySend == Set(1))'),
     tests('Busy keeps the other pod out', 'run aTest = init.then(reserve(1)).then(reserve(2).fail())'),
     tests('complete needs the reply', 'run aTest = init.then(reserve(1)).then(complete(1).fail())'),
     reach('Done is reachable', 's.row == Done'),
     tlc('the durable version is safe in every state', ['--invariant=noDuplicateResource']) ] },
-  '11.1': { file: '11/gate.qnt', checks: [
+  '14.1': { file: '14/tickets.qnt', checks: [
+    tests('a ticket records the sale', 'run aTest = init.then(buy("ana")).expect(s.sold == 1 and s.holders == Set("ana") and s.last == Ticket(1))'),
+    tests('a refusal changes nothing but the reply', 'run aTest = init.then(buy("")).expect(s.sold == 0 and s.holders == Set() and s.last == Rejected("no name"))\n run bTest = init.then(buy("ana")).then(buy("ana")).expect(s.sold == 1 and s.last == Rejected("has a ticket"))\n run cTest = init.then(buy("ana")).then(buy("bo")).then(buy("cy")).then(buy("dee")).expect(s.sold == 3 and s.last == SoldOut and not(s.holders.contains("dee")))'),
+    tlc('seats and holders match in every state', ['--invariant=seatsCounted']) ] },
+  '14.2': { file: '14/tickets.qnt', checks: [
+    tests('lastSeat reads the seat of a Ticket, else 0', 'run aTest = init.expect(lastSeat == 0).then(buy("ana")).expect(lastSeat == 1).then(buy("bo")).expect(lastSeat == 2).then(buy("")).expect(lastSeat == 0)'),
+    tests('sameNameTwice means: the last reply is the "has a ticket" refusal', 'run aTest = init.then(buy("ana")).expect(not(sameNameTwice)).then(buy("ana")).expect(sameNameTwice).then(buy("")).expect(not(sameNameTwice))'),
+    reach('a second request with the same name is reachable', 'sameNameTwice') ] },
+  '15.1': { file: '15/gate.qnt', checks: [
     tests('the four answers', 'run aTest = init.expect(and { answer({ epoch: 2, counter: 7, phase: Idle }, 1) == StaleLeader, answer({ epoch: 2, counter: 7, phase: Idle }, 3) == NotActivated, answer({ epoch: 2, counter: 7, phase: Busy }, 2) == RowBusy, answer({ epoch: 2, counter: 7, phase: Idle }, 2) == Granted(8) })'),
     tests('a stale leader hears StaleLeader even while Busy', 'run aTest = init.expect(answer({ epoch: 2, counter: 7, phase: Busy }, 1) == StaleLeader and answer({ epoch: 2, counter: 7, phase: Busy }, 3) == NotActivated)') ] },
-  '11.2': { file: '11/gate.qnt', checks: [
+  '15.2': { file: '15/gate.qnt', checks: [
     tests('activate registers the epoch and keeps a running request', 'run aTest = init.then(elect(1)).then(activate(1)).then(request(1)).then(expire).then(elect(2)).then(activate(2)).expect(s.row == { epoch: 2, counter: 1, phase: Busy })'),
     tests('activate never goes backwards', 'run aTest = init.then(elect(1)).then(expire).then(elect(2)).then(activate(2)).then(activate(1).fail())'),
     tests('grantInGap is precise', 'run aTest = init.then(elect(1)).then(activate(1)).then(expire).then(elect(2)).expect(not(grantInGap)).then(request(1)).expect(grantInGap).then(complete).expect(not(grantInGap))'),
     reach('the gap is real', 'grantInGap'),
     tlc('onlyIssuedEpochs holds in every state', ['--invariant=onlyIssuedEpochs']),
     broken('onlyIssuedEpochs catches a self-promoted pod', 'onlyIssuedEpochs', { step: 'selfPromoteStep' }) ] },
-  '12.1': { file: '12/drain.qnt', checks: [
+  '16.1': { file: '16/drain.qnt', checks: [
     tests('admit: open, current epoch, one at a time', 'run aTest = init.then(admit(1)).then(admit(1).fail())\n run bTest = init.then(admit(2).fail())\n run cTest = init.then(freeze).then(admit(1).fail())'),
     tests('activate waits for the books to be empty', 'run aTest = init.then(admit(1)).then(freeze).then(effect(1)).then(activate.fail())\n run bTest = init.then(admit(1)).then(freeze).then(effect(1)).then(confirm(1)).then(activate).expect(s.mode == Open and s.active == 2)'),
     tests('stuck is precise', 'run aTest = init.then(admit(1)).then(freeze).then(effect(1)).expect(not(stuck)).then(loseReply(1)).expect(stuck)'),
     tlc('draining is safe in every state', ['--invariant=noStaleEffect']),
     tlc('activating after a timeout is not', ['--invariant=noStaleEffect', '--step=impatientStep'], { expect: 'violation' }) ] },
-  '13.1': { file: '13/protocol.qnt', checks: [
+  '17.1': { file: '17/protocol.qnt', checks: [
     tests('reserve persists Busy and issues one token', 'run aTest = init.then(elect(1)).then(reserve(1)).expect(s.phase == Busy and s.counter == 1 and s.active == 1 and s.ready == Set(1))'),
     tests('a pod that was never leader cannot reserve', 'run aTest = init.then(reserve(1).fail())'),
     tests('a stale leader cannot reserve', 'run aTest = init.then(elect(1)).then(expire).then(elect(2)).then(reserve(1).fail())'),
@@ -147,13 +177,13 @@ const X = {
     tests('confirmed failure unlocks', 'run aTest = init.then(elect(1)).then(reserve(1)).then(send(1)).then(apiReject(1)).then(confirmFailure(1)).expect(s.phase == Idle and s.active == 0)'),
     reach('Created after a retry', 's.phase == Created and s.counter > 1'),
     tlc('every reachable state is safe', ['--invariant=noDuplicateResource']) ] },
-  '13.2': { file: '13/protocol.qnt', checks: [
+  '17.2': { file: '17/protocol.qnt', checks: [
     tests('effectBudget counts everything that can create', "run aTest = init.then(all { s' = { ...s, ready: Set(1), inFlight: Set(2) } }).expect(not(effectBudget)).then(all { s' = { ...s, ready: Set(), created: 1 } }).expect(not(effectBudget)).then(all { s' = { ...s, inFlight: Set() } }).expect(effectBudget)"),
     tests('blockedAfterFailover is precise', 'run aTest = init.then(elect(1)).then(reserve(1)).then(timeout).expect(not(blockedAfterFailover)).then(expire).then(elect(2)).expect(blockedAfterFailover)'),
     tests('unsafeReset goes from Unknown to Idle', 'run aTest = init.then(elect(1)).then(reserve(1)).then(timeout).then(unsafeReset).expect(s.phase == Idle and s.active == 0 and s.ready == Set(1))\n run bTest = init.then(unsafeReset.fail())'),
     tlc('effectBudget holds in every reachable state', ['--invariant=effectBudget']),
     tlc('with unsafeReset, TLC finds the duplicate', ['--invariant=noDuplicateResource', '--step=unsafeStep'], { expect: 'violation' }) ] },
-  '14.1': { file: '14/commit.qnt', checks: [
+  '18.1': { file: '18/commit.qnt', checks: [
     tests('re-reading recovers a lost acknowledgement', 'run aTest = init.then(ask(1)).then(commitAckLost(1)).then(foundMine(1)).then(send(1)).expect(s.inFlight == 1)'),
     tests('no permission if the commit never happened', 'run aTest = init.then(ask(1)).then(commitNeverHappened(1)).then(foundMine(1).fail())\n run bTest = init.then(ask(1)).then(commitNeverHappened(1)).then(foundNotMine(1)).expect(s.memory.get(1) == Nothing)'),
     tests('only an unsure pod may recheck', 'run aTest = init.then(ask(1)).then(commitOk(1)).then(send(1)).then(foundMine(1).fail())\n run bTest = init.then(ask(1)).then(commitOk(1)).then(restart(1)).then(foundMine(1).fail())'),
@@ -161,50 +191,58 @@ const X = {
     tlc('safe in every state', ['--invariant=oneEffect']),
     tlc('sending while unsure is not safe', ['--invariant=oneEffect', '--step=hastyStep'], { expect: 'violation' }),
     tlc('resuming after a restart is not safe', ['--invariant=oneEffect', '--step=resumeStep'], { expect: 'violation' }) ] },
-  '15.1': { file: '15/evidence.qnt', checks: [
+  '19.1': { file: '19/evidence.qnt', checks: [
     broken('the naive reset creates a duplicate', 'noDuplicateResource', { step: 'naiveStep' }),
     tests('a quiet API means little while the pod may still send', 'run aTest = init.then(reserve).then(timeout).then(seeQuietApi.fail())'),
     tests('the full procedure unlocks the row', 'run aTest = init.then(reserve).then(timeout).then(killPod).then(seeQuietApi).then(carefulReset).expect(s.phase == Idle)'),
     tests('no reset without both pieces of evidence', 'run aTest = init.then(reserve).then(timeout).then(carefulReset.fail())\n run bTest = init.then(reserve).then(timeout).then(killPod).then(carefulReset.fail())'),
     reach('recovery leads to a resource', 's.phase == Created and s.attempts > 1', { steps: 40 }),
     tlc('the careful procedure is safe in every state', ['--invariant=noDuplicateResource']) ] },
-  '16.1': { file: '16/liveness.qnt', checks: [
+  '20.1': { file: '20/liveness.qnt', checks: [
     tlc('settles holds', ['--no-invariant', '--temporal=settles']),
     tlc('settles is not trivially true', ['--no-invariant', '--temporal=settles'], { expect: 'violation', patch: { 'liveness.qnt': ["phase == Busy, phase' = Unknown", "phase == Busy, phase' = Idle"] } }),
     tlc('hopeful is refuted', ['--no-invariant', '--temporal=hopeful'], { expect: 'violation' }),
     tlc('hopeful would hold if confirm were guaranteed', ['--no-invariant', '--temporal=hopeful'], { patch: { 'liveness.qnt': ['any { reserve, timeout }', 'any { reserve, confirm }'] } }),
     tlc('createdIsFinal holds', ['--no-invariant', '--temporal=createdIsFinal']),
     tlc('createdIsFinal notices a reset', ['--no-invariant', '--temporal=createdIsFinal'], { expect: 'violation', patch: { 'liveness.qnt': ["action stay = phase' = phase", "action stay = phase' = Idle"] } }) ] },
-  '17.1': { file: '17/idempotent.qnt', checks: [
+  '21.1': { file: '21/idempotent.qnt', checks: [
     tests('the key is stable across attempts and epochs', 'run aTest = init.expect(keyFor("a", 1, 1) == keyFor("a", 2, 3))'),
     tests('different operations get different keys', 'run aTest = init.expect(keyFor("a", 1, 1) != keyFor("b", 1, 1))') ] },
-  '17.2': { file: '17/idempotent.qnt', checks: [
+  '21.2': { file: '21/idempotent.qnt', checks: [
     tests('retry re-sends and counts', 'run aTest = init.then(send).then(timeout).then(retry).expect(s.phase == Busy and s.attempt == 2 and s.inFlight.contains(key))\n run bTest = init.then(send).then(retry.fail())'),
     reach('automatic recovery after a timeout', 's.phase == Created and s.attempt > 1'),
     reach('recovery by a different leader generation', 's.phase == Created and s.epoch > 1 and s.attempt > 1'),
     tlc('never two resources, whatever is retried', ['--invariant=noDuplicateResource']) ] },
-  '17.3': { file: '17/msgs.qnt', checks: [
+  '21.3': { file: '21/msgs.qnt', checks: [
     tests('a repeated delivery creates nothing', 'run aTest = init.then(send).then(apiCreate(key)).then(apiCreate(key)).expect(s.created == 1 and s.deliveries == 2 and s.keys == Set(key))'),
     tests('two different keys still create two resources', 'run aTest = init.then(apiCreate("a")).then(apiCreate("b")).expect(s.created == 2)'),
     tests('receiving keeps the request on the network', 'run aTest = init.then(send).then(apiCreate(key)).expect(s.msgs == Set(CreateRequest(key), CreateOk(key)))'),
     tlc('never two resources, whatever is delivered again', ['--invariant=noDuplicateResource']),
     tlc('a second delivery is reachable', ['--no-invariant', '--observation=deliveredTwice']) ] },
-  '18.1': { file: '18/desired.qnt', checks: [
+  '22.1': { file: '22/desired.qnt', checks: [
     inv('the provider never goes back', 'neverGoesBack'),
     tests('an old version is rejected', 'run aTest = init.then(readDesired(1)).then(edit).then(readDesired(2)).then(apply(2)).then(apply(1).fail())'),
     tests('repeating the same version is still allowed', 'run aTest = init.then(readDesired(1)).then(apply(1)).then(apply(1)).expect(s.applied == 1)'),
     reach('new versions still arrive', 's.applied == 4', { steps: 40 }) ] },
-  '18.2': { file: '18/leaderless.qnt', checks: [
+  '22.2': { file: '22/leaderless.qnt', checks: [
     tests('only one worker wins the row', 'run aTest = init.then(reserve(1)).expect(s.phase == Busy and s.worker == 1 and s.ready == Set(1)).then(reserve(2).fail())'),
     reach('both workers get work done', 'bothWorked'),
     tlc('safe in every state, without a leader', ['--invariant=effectBudget']) ] },
-  '19.1': { file: '19/failover.qnt', checks: [
+  '23.1': { file: '23/failover.qnt', checks: [
     inv('no duplicate after a failover', 'noDuplicateResource'),
     inv('numbers never go back', 'numbersNeverGoBack'),
     tests('no acknowledgement before replication', 'run aTest = init.then(reserve).then(acknowledge.fail())'),
     tests('acknowledgement after replication', 'run aTest = init.then(reserve).then(replicate).then(acknowledge).expect(s.grants == 1)'),
     reach('work continues after a failover', 's.created == 1 and s.failovers > 0') ] },
-  '20.1': { file: '20/provisioning.qnt', checks: [
+  '24.1': { file: '24/inventory.qnt', checks: [
+    tests('Orders holds the four orders', 'run aTest = init.expect(Orders == Set({ item: "apple", qty: 1 }, { item: "apple", qty: 2 }, { item: "pear", qty: 1 }, { item: "pear", qty: 2 }))'),
+    tests('ship takes the quantity from that item only', 'pure val a2 = { item: "apple", qty: 2 }\n pure val a1 = { item: "apple", qty: 1 }\n run aTest = init.then(order(a2)).then(ship(a2)).expect(s.stock == Map("apple" -> 0, "pear" -> 2) and s.pending == Set())\n run bTest = init.then(order(a2)).then(ship(a2)).then(order(a1)).then(ship(a1).fail())\n run cTest = init.then(ship(a1).fail())'),
+    tlc('the stock never goes negative', ['--invariant=stockNeverNegative']) ] },
+  '24.2': { file: '24/inventory.qnt', checks: [
+    tests('waitingFor keeps only the orders for that item', 'pure val a1 = { item: "apple", qty: 1 }\n pure val p1 = { item: "pear", qty: 1 }\n run aTest = init.then(order(a1)).then(order(p1)).expect(waitingFor("apple") == Set(a1) and waitingFor("pear") == Set(p1))'),
+    tests('appleBacklog means: two apple orders wait and no apples are left', 'pure val a1 = { item: "apple", qty: 1 }\n pure val a2 = { item: "apple", qty: 2 }\n run aTest = init.then(order(a2)).then(ship(a2)).then(order(a1)).expect(not(appleBacklog)).then(order(a2)).expect(appleBacklog)\n run bTest = init.then(order(a1)).then(order(a2)).expect(not(appleBacklog))'),
+    reach('an apple backlog is reachable', 'appleBacklog') ] },
+  '25.1': { file: '25/provisioning.qnt', checks: [
     tests('R1 election does not touch the database', 'run aTest = init.then(elect(1)).expect(s.leaseEpoch == 1 and s.localEpoch.get(1) == 1 and s.dbEpoch == 0).then(elect(2).fail())'),
     tests('R2 activation is required before reserving, and never goes back', 'run aTest = init.then(elect(1)).then(reserve(1, "vm").fail())\n run bTest = init.then(elect(1)).then(expire).then(elect(2)).then(activate(2)).expect(s.dbEpoch == 2).then(activate(1).fail())'),
     tests('R3 reserve is per resource', 'run aTest = init.then(elect(1)).then(activate(1)).then(reserve(1, "vm")).then(reserve(1, "disk")).expect(s.rows.get("vm") == { phase: Busy, attempt: 1 } and s.ready.size() == 2)\n run bTest = init.then(elect(1)).then(activate(1)).then(reserve(1, "vm")).then(reserve(1, "vm").fail())'),
@@ -327,7 +365,7 @@ for (const id of ids) {
   console.log(`\n${id}  ${base}/${ex.file}`)
   for (const c of ex.checks) {
     const r = runCheck(ex, c)
-    if (r.skip) { skipped++; console.log(`  - ${c.name} (skipped: needs Java 21, see lesson 9)`); continue }
+    if (r.skip) { skipped++; console.log(`  - ${c.name} (skipped: needs Java 21, see lesson 12)`); continue }
     console.log(`  ${r.ok ? '✓' : '✗'} ${c.name}`)
     if (!r.ok) { failed++; if (r.why) console.log(r.why); if (r.fatal) break }
   }

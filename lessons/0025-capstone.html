@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Capstone: a complete provisioning protocol</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+<p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 25 of 25</p>
+<h1>Capstone: a complete provisioning protocol</h1>
+<p><em>After this lesson you can design and verify a complete provisioning protocol.</em></p>
+<p>This lesson combines the previous lessons into one model. It differs from lesson 17 in two ways:</p>
+<ol>
+<li><strong>Election and activation are separate</strong> (lesson 15). Kubernetes grants an epoch, and the pod registers it in PostgreSQL later. Until then, the database still accepts the old leader.</li>
+<li><strong>One row per resource</strong> (lesson 22). A <code>vm</code> stuck in <code>Unknown</code> must not block the <code>disk</code>.</li>
+</ol>
+<p><code>exercises/25/provisioning.qnt</code> provides the types. You write the rest. Use the exact names and parameters below, because the checker calls them.</p>
+<p>The file uses the constructs of lesson 24. <code>Resources = Set(&quot;vm&quot;, &quot;disk&quot;)</code> names the resources, and <code>rows: str -&gt; Row</code> keeps one row per resource. <code>Tokens = tuples(Resources, 1.to(MaxAttempt)).map(((r, a)) =&gt; { resource: r, attempt: a })</code> builds every token, so a token is a record, and <code>ready</code> and <code>inFlight</code> are sets of records. <code>s.ready.filter(t =&gt; t.resource == &quot;vm&quot;)</code> is the set of ready tokens for the <code>vm</code>.</p>
+<h2>Requirements</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th></th>
+<th>Action</th>
+<th>Behaviour</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>R1</td>
+<td><code>elect(p)</code></td>
+<td>Lease free and <code>leaseEpoch &lt; MaxEpoch</code>: <code>p</code> owns the lease, <code>leaseEpoch</code> grows by one, <code>p</code> remembers it in <code>localEpoch</code>. The database is <strong>not</strong> touched.</td>
+</tr>
+<tr>
+<td></td>
+<td><code>expire</code></td>
+<td>The lease becomes free. Nobody is told.</td>
+</tr>
+<tr>
+<td>R2</td>
+<td><code>activate(p)</code></td>
+<td>Only if <code>p</code>&#39;s epoch is greater than <code>dbEpoch</code>: <code>dbEpoch</code> becomes <code>p</code>&#39;s epoch.</td>
+</tr>
+<tr>
+<td>R3</td>
+<td><code>reserve(p, r)</code></td>
+<td><code>p</code>&#39;s epoch is positive and equals <code>dbEpoch</code>; row <code>r</code> is <code>Idle</code> with <code>attempt &lt; MaxAttempt</code>. The row becomes <code>Busy</code> with <code>attempt + 1</code>, and the token <code>{ resource: r, attempt: &lt;new attempt&gt; }</code> enters <code>ready</code>.</td>
+</tr>
+<tr>
+<td>R4</td>
+<td><code>send(t)</code>, <code>apiCreate(t)</code>, <code>apiReject(t)</code></td>
+<td>As in lesson 17. <code>created</code> is now counted per resource.</td>
+</tr>
+<tr>
+<td>R5</td>
+<td><code>confirmSuccess(t)</code>, <code>confirmFailure(t)</code></td>
+<td>Only if <code>t</code>&#39;s row is <code>Busy</code> or <code>Unknown</code> and has <code>t</code>&#39;s attempt number. Phase becomes <code>Created</code> or <code>Idle</code>; <code>attempt</code> stays. The reply is consumed.</td>
+</tr>
+<tr>
+<td>R6</td>
+<td><code>loseGrant(t)</code>, <code>loseReply(t)</code>, <code>timeout(r)</code></td>
+<td>The faults of lesson 7. <code>timeout(r)</code> turns a <code>Busy</code> row into <code>Unknown</code>.</td>
+</tr>
+</tbody></table></div>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th></th>
+<th>Definition</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>R7</td>
+<td><code>invariant noDuplicateResource</code></td>
+<td>No resource exists more than once.</td>
+</tr>
+<tr>
+<td></td>
+<td><code>invariant effectBudget</code></td>
+<td>Per resource: existing + ready + in flight is at most 1.</td>
+</tr>
+<tr>
+<td>R8</td>
+<td><code>observation activationGap</code></td>
+<td>An earlier epoch is active in the database while a newer lease has been granted.</td>
+</tr>
+<tr>
+<td></td>
+<td><code>observation isolatedFailure</code></td>
+<td><code>vm</code> is <code>Unknown</code> and <code>disk</code> is <code>Created</code>.</td>
+</tr>
+<tr>
+<td>R9</td>
+<td><code>unsafeReset(r)</code>, <code>unsafeStep</code></td>
+<td><code>Unknown</code> row back to <code>Idle</code>, attempt unchanged. <code>unsafeStep</code> is <code>step</code> plus this reset.</td>
+</tr>
+</tbody></table></div>
+<section class="exercise"><h3>Exercise 25.1: Build it</h3><p>Suggested order: <code>init</code> and <code>elect</code>; <code>expire</code> and <code>activate</code>; <code>reserve</code>; the network; confirmations; faults; properties. After <strong>each</strong> action, add it to <code>step</code>, run <code>quint typecheck</code> and <code>quint run</code>, and add an observation that shows the action is reachable.</p>
+<pre><code class="language-bash">quint run exercises/25/provisioning.qnt --max-steps=40
+quint verify exercises/25/provisioning.qnt --backend=tlc --invariant=&#39;noDuplicateResource and effectBudget&#39;   # expect [ok], 16,833 states
+quint verify exercises/25/provisioning.qnt --backend=tlc --invariant=noDuplicateResource --step=unsafeStep     # expect [violation]
+./check 25.1
+</code></pre>
+<p>Include <code>s&#39; = s</code> in <code>step</code>, as in the earlier lessons, so that the system may remain in any state. The checks give the same results without it.</p>
+<details><summary>Hint: updating a row inside a map</summary>
+
+<pre><code class="language-quint">{ ...s, rows: s.rows.setBy(r, row =&gt; { ...row, phase: Unknown }) }
+</code></pre>
+</details>
+
+<details><summary>Hint: what should step look like?</summary>
+
+<p>Three choices, <code>nondet p</code>, <code>nondet r</code> and <code>nondet t</code>, then one <code>any { }</code>.</p>
+</details>
+
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<p>The complete model is in <code>solutions/25/provisioning.qnt</code>. These are the parts that carry the design.</p>
+<pre><code class="language-quint">// Election does not touch the database; activation registers the epoch later
+action elect(p) = all {
+  s.leaseOwner == 0, s.leaseEpoch &lt; MaxEpoch,
+  s&#39; = { ...s, leaseOwner: p, leaseEpoch: s.leaseEpoch + 1,
+         localEpoch: s.localEpoch.set(p, s.leaseEpoch + 1) },
+}
+
+action activate(p) = all {
+  s.localEpoch.get(p) &gt; s.dbEpoch,
+  s&#39; = { ...s, dbEpoch: s.localEpoch.get(p) },
+}
+
+// One row per resource; the epoch check and Busy are one transaction
+action reserve(p, r) = {
+  val row = s.rows.get(r)
+  val n = row.attempt + 1
+  all {
+    s.localEpoch.get(p) &gt; 0, s.localEpoch.get(p) == s.dbEpoch,
+    row.phase == Idle, row.attempt &lt; MaxAttempt,
+    s&#39; = { ...s, rows: s.rows.set(r, { phase: Busy, attempt: n }),
+           ready: s.ready.union(Set({ resource: r, attempt: n })) },
+  }
+}
+
+// A reply counts only for the attempt its row is waiting for, also in Unknown
+def isPending(t) = {
+  val row = s.rows.get(t.resource)
+  row.phase.in(Set(Busy, Unknown)) and row.attempt == t.attempt
+}
+
+action confirmSuccess(t) = all {
+  isPending(t), s.ok.contains(t),
+  s&#39; = { ...s, ok: s.ok.exclude(Set(t)),
+         rows: s.rows.set(t.resource, { phase: Created, attempt: t.attempt }) },
+}
+
+// Unknown has no exit except a confirmation
+action timeout(r) = all {
+  s.rows.get(r).phase == Busy,
+  s&#39; = { ...s, rows: s.rows.setBy(r, row =&gt; { ...row, phase: Unknown }) },
+}
+
+invariant effectBudget = Resources.forall(r =&gt;
+  s.created.get(r) + s.ready.union(s.inFlight).filter(t =&gt; t.resource == r).size() &lt;= 1)
+</code></pre>
+<p><strong>Design decisions.</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Decision</th>
+<th>In the model</th>
+<th>Lesson</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Faults are separate actions: lost grant, lost reply, timeout</td>
+<td><code>loseGrant</code>, <code>loseReply</code>, <code>timeout</code></td>
+<td>6</td>
+</tr>
+<tr>
+<td>A permission is a single-use token that moves <code>ready</code> → <code>inFlight</code> → <code>ok</code> or <code>failed</code></td>
+<td><code>send</code>, <code>apiCreate</code>, <code>apiReject</code></td>
+<td>5</td>
+</tr>
+<tr>
+<td>The old leader is not told when its lease expires</td>
+<td><code>expire</code> changes only <code>leaseOwner</code></td>
+<td>7</td>
+</tr>
+<tr>
+<td><code>Busy</code> is committed before the request is sent</td>
+<td><code>reserve</code> sets <code>Busy</code> and puts the token in <code>ready</code></td>
+<td>10</td>
+</tr>
+<tr>
+<td>Election and activation are separate, and <code>dbEpoch</code> only grows</td>
+<td><code>elect</code>, <code>activate</code> with <code>&gt;</code></td>
+<td>11</td>
+</tr>
+<tr>
+<td><code>reserve</code> compares the pod&#39;s epoch with the epoch in the database</td>
+<td><code>localEpoch.get(p) == dbEpoch</code></td>
+<td>8, 11</td>
+</tr>
+<tr>
+<td>A timeout leads to <code>Unknown</code>, and a late success is accepted as evidence</td>
+<td><code>timeout</code>, <code>isPending</code> accepts <code>Unknown</code></td>
+<td>2, 6, 13</td>
+</tr>
+<tr>
+<td>A confirmed failure releases the row and keeps the attempt number</td>
+<td><code>confirmFailure</code></td>
+<td>6</td>
+</tr>
+<tr>
+<td>One row and one budget per resource</td>
+<td><code>rows: str -&gt; Row</code>, <code>effectBudget</code> per <code>r</code></td>
+<td>13, 18</td>
+</tr>
+<tr>
+<td><code>MaxEpoch</code> and <code>MaxAttempt</code> keep the state space finite</td>
+<td>guards in <code>elect</code> and <code>reserve</code></td>
+<td>9</td>
+</tr>
+</tbody></table></div>
+<p><strong>Activation gap.</strong> After <code>elect(2)</code> and before <code>activate(2)</code>, <code>dbEpoch</code> still holds pod 1&#39;s epoch, so pod 1 can still reserve. <code>activationGap</code> shows that this state is reachable. The <code>Busy</code> row of each resource prevents a second request in this state, independent of which pod is active.</p>
+<p><strong>Results.</strong> <code>--invariant=&#39;noDuplicateResource and effectBudget&#39;</code> gives [ok] with 16,833 distinct states. With <code>--step=unsafeStep</code>, TLC finds: <code>elect(1)</code>, <code>activate(1)</code>, <code>reserve(1, &quot;vm&quot;)</code>, <code>send</code> and <code>apiCreate</code> for attempt 1, <code>timeout(&quot;vm&quot;)</code>, <code>unsafeReset(&quot;vm&quot;)</code>, then <code>reserve</code>, <code>send</code> and <code>apiCreate</code> for attempt 2. <code>created.get(&quot;vm&quot;)</code> is 2. Because the reset keeps attempt 1, the next <code>reserve</code> issues the new token <code>{ resource: &quot;vm&quot;, attempt: 2 }</code>, and the provider creates the vm a second time.</p>
+</details></section>
+
+
+
+<p><strong>Stating the result.</strong> <em>For two pods, two epochs, two resources and two attempts, every reachable state is safe, provided that the database never loses a commit, each permission is used at most once, and nobody bypasses the protocol.</em> The result of a specification is this kind of statement, including its bounds and assumptions.</p>
+<div class="quiz"><p><strong>During the activation gap, who can reserve?</strong></p><button type="button">Only the new leader</button><button type="button" data-ok>Only the old leader</button><button type="button">Neither of the leaders</button><p class="why" role="status">The database still holds the old epoch. This is safe, because the <code>Busy</code> row protects each resource, independent of which leader is active.</p></div>
+
+
+
+<h2>Next steps</h2>
+<p>Before implementing the real system, go through the <a href="../reference/design-review.html">design review checklist</a>. It lists every pitfall from this course as a question.</p>
+<p>Then extend the model. These extensions have no checker. Predict the outcome first, then compare it with what TLC reports. If they differ, find the reason in the trace:</p>
+<ul>
+<li><strong>Lost commit replies</strong> (lesson 18): split <code>reserve</code> into committing and hearing about it.</li>
+<li><strong>Manual recovery</strong> (lesson 19): add the evidence steps for each resource.</li>
+<li><strong>An idempotent provider</strong> (lesson 21): let <code>Unknown</code> retry with the same key, and keep the TLC check passing.</li>
+<li><strong>Failover of the database</strong> (lesson 23): which of your invariants breaks first?</li>
+<li><strong>Your real provider</strong>: model the contract it actually offers.</li>
+</ul>
+<p>To get a review of your model, ask in the <a href="https://t.me/quint_lang">Quint Telegram group</a> or on <a href="https://github.com/quint-co/quint/discussions">GitHub Discussions</a>.</p>
+
+<h2>Read next</h2>
+<p><a href="https://aws.amazon.com/builders-library/leader-election-in-distributed-systems/">Amazon Builders&#39; Library: Leader election in distributed systems</a></p>
+<p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
+<nav><a href="0024-building-sets.html">← Building sets: map, filter and tuples</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><span></span></nav>
+</main>
+<script src="../assets/course.js"></script>
+</body>
+</html>

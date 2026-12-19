@@ -8,29 +8,29 @@
 </head>
 <body>
 <main>
-<p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 1 of 20</p>
+<p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 1 of 25</p>
 <h1>Modeling a protocol as a state machine</h1>
 <p><em>After this lesson you can write a provisioning protocol that runs.</em></p>
 <p><strong>What Quint is.</strong> Quint is a specification language for systems that change state over time. You describe the system&#39;s state and its allowed transitions. The tools then simulate random executions (<code>quint run</code>) or check every reachable state (<code>quint verify</code>) against the properties you require.</p>
-<p><strong>Running example.</strong> The course models a service that creates cloud resources such as VMs, disks and databases. Creating one has a cost and side effects, so a duplicate create is a real bug. The model starts as a single lock here and is extended in each lesson. In lesson 20 it becomes a complete provisioning protocol.</p>
+<p><strong>Running example.</strong> The course models a service that creates cloud resources such as VMs, disks and databases. Creating one has a cost and side effects, so a duplicate create is a real bug. The model starts as a single lock here and is extended in each lesson. In lesson 25 it becomes a complete provisioning protocol.</p>
 <p><strong>Why provisioning is hard.</strong> A provisioning service depends on two components that it cannot make reliable.</p>
 <p><em>1. The runtime environment.</em> The service runs as pods in a cloud-native platform, and the platform itself fails:</p>
 <ul>
-<li>Pods are restarted, rescheduled or killed at any time, and lose their memory (lessons 6 and 14).</li>
-<li>Leader election uses leases. A paused or partitioned leader keeps acting after its lease expires, so two replicas can act as leader at once (lessons 7, 8 and 12).</li>
-<li>A pod deleted from the Kubernetes API <a href="https://kubernetes.io/docs/tasks/run-application/force-delete-stateful-set-pod/">may still be running</a> (lesson 7).</li>
-<li>Database locks end with the session, and a failover with asynchronous replication can lose committed rows (lessons 10 and 19).</li>
+<li>Pods are restarted, rescheduled or killed at any time, and lose their memory (lessons 7 and 18).</li>
+<li>Leader election uses leases. A paused or partitioned leader keeps acting after its lease expires, so two replicas can act as leader at once (lessons 9, 11 and 16).</li>
+<li>A pod deleted from the Kubernetes API <a href="https://kubernetes.io/docs/tasks/run-application/force-delete-stateful-set-pod/">may still be running</a> (lesson 9).</li>
+<li>Database locks end with the session, and a failover with asynchronous replication can lose committed rows (lessons 13 and 23).</li>
 </ul>
 <p><em>2. The cloud provider API.</em> Every create is a network call to a system the service does not control:</p>
 <ul>
-<li>A timeout or a lost reply does not tell whether the resource was created (lessons 5, 6 and 15).</li>
-<li>A request can still take effect after the caller stops waiting for it (lesson 12).</li>
-<li>A retry of a create that succeeded creates a duplicate, unless the API gives one of two protections (lessons 2 and 17):<ul>
+<li>A timeout or a lost reply does not tell whether the resource was created (lessons 6, 7 and 19).</li>
+<li>A request can still take effect after the caller stops waiting for it (lesson 16).</li>
+<li>A retry of a create that succeeded creates a duplicate, unless the API gives one of two protections (lessons 2 and 21):<ul>
 <li>an <a href="https://docs.aws.amazon.com/AWSEC2/latest/APIReference/Run_Instance_Idempotency.html">idempotency key</a>: a retry with the same key returns the original result;</li>
 <li>a unique resource key, such as a name the provider enforces: a second create fails with an &quot;already exists&quot; error, and the service must look the resource up and confirm that it created it before using it.</li>
 </ul>
 </li>
-<li>Reads are <a href="https://docs.aws.amazon.com/ec2/latest/devguide/eventual-consistency.html">eventually consistent</a>. A describe call right after a create can return <code>NotFound</code> for a resource that exists, so <code>NotFound</code> is not proof of absence. AWS recommends retrying such reads with exponential backoff (lessons 15 and 16).</li>
+<li>Reads are <a href="https://docs.aws.amazon.com/ec2/latest/devguide/eventual-consistency.html">eventually consistent</a>. A describe call right after a create can return <code>NotFound</code> for a resource that exists, so <code>NotFound</code> is not proof of absence. AWS recommends retrying such reads with exponential backoff (lessons 19 and 20).</li>
 </ul>
 <p><strong>Requirement.</strong> A robust provisioning protocol must stay correct when any of these failures happens, in any order, together with the others. It must never create a resource twice, and never lose track of one it created. The number of combinations is too large to check by hand or by testing. Quint models each failure as an action and checks the invariants against all orders in which the actions can happen.</p>
 <p><strong>Structure of a model.</strong> Every Quint model defines three things:</p>

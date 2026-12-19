@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modeling faults as actions</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+<p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 7 of 25</p>
+<h1>Modeling faults as actions</h1>
+<p><em>After this lesson you can add crashes, lost replies and timeouts, and keep the invariants true.</em></p>
+<p><strong>Faults are actions.</strong> Quint has no separate failure mode. A crash is one more action, and <code>any { }</code> can choose it at any point, including the worst one. To model a fault, determine <strong>which state the fault removes</strong>.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Real fault</th>
+<th>State removed</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Crash after the DB commit, before sending</td>
+<td>the token in <code>ready</code></td>
+</tr>
+<tr>
+<td>HTTP reply lost, or crash while waiting</td>
+<td>the entry in <code>ok</code> or <code>failed</code></td>
+</tr>
+<tr>
+<td>Timeout</td>
+<td>nothing; the client only stops waiting</td>
+</tr>
+</tbody></table></div>
+<p>A token in <code>ready</code> is a <strong>grant</strong>: a permission that the database has issued and the process has not used yet. The action for the first row is therefore called <code>loseGrant</code>.</p>
+<p><strong>The database row survives all of these faults.</strong> The protocol relies on this: <code>Busy</code> is <strong>committed before</strong> the request is sent, so it persists after the process, the connection or the lease ends.</p>
+<p><strong>Provider side.</strong> A closed TCP connection or a killed process does not cancel anything at the provider. After a timeout, the request may be lost, queued, running, done or refused. The client cannot tell which.</p>
+<h2>The only safe transition back to Idle</h2>
+<p>A timeout gives no information about the request. A definitive refusal from the provider does: the refused request can have no future effect.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Information received</th>
+<th>New phase</th>
+<th>Create again?</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>final success</td>
+<td><code>Created</code></td>
+<td>no need</td>
+</tr>
+<tr>
+<td>definitive refusal</td>
+<td><code>Idle</code></td>
+<td>yes</td>
+</tr>
+<tr>
+<td>nothing</td>
+<td><code>Unknown</code></td>
+<td>no</td>
+</tr>
+</tbody></table></div>
+<p><strong>Which replies confirm.</strong> A <code>202 Accepted</code> is a reply, but the work is still in progress, so it is neither a success nor a refusal. Confirm only when the request can have no further effect.</p>
+<p><strong>Matching replies.</strong> <code>active</code> holds the token the row is waiting for. A late reply to an old request therefore cannot confirm a newer one.</p>
+<h2>Exercises</h2>
+<section class="exercise"><h3>Exercise 7.1: Three faults</h3><p><code>exercises/07/faults.qnt</code> extends the token model of lesson 6. The database row is <code>phase</code>, <code>counter</code> (the last token issued) and <code>active</code> (the token the row waits for). <code>ready</code>, <code>inFlight</code> and <code>ok</code> are the stages from lesson 6, and <code>failed</code> holds refusals on their way back. <code>reserve</code>, <code>send</code>, <code>apiCreate</code> and <code>confirmSuccess</code> are complete. <code>confirmSuccess(t)</code> accepts a success for the active token in <code>Busy</code> or <code>Unknown</code>.</p>
+<p>Complete <code>loseGrant</code>, <code>loseReply</code> and <code>timeout</code>, then <code>./check 7.1</code>.</p>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<pre><code class="language-quint">action loseGrant(t) = all {
+  s.ready.contains(t),
+  s&#39; = { ...s, ready: s.ready.exclude(Set(t)) },
+}
+
+action loseReply(t) = all {
+  s.ok.contains(t) or s.failed.contains(t),
+  s&#39; = { ...s, ok: s.ok.exclude(Set(t)), failed: s.failed.exclude(Set(t)) },
+}
+
+action timeout = all {
+  s.phase == Busy,
+  s&#39; = { ...s, phase: Unknown },
+}
+</code></pre>
+<p><strong>Idea.</strong> Each fault removes exactly the state listed in the table above and copies everything else with <code>...s</code>. <code>phase</code>, <code>counter</code> and <code>active</code> are the database row, which survives a crash. <code>inFlight</code> and <code>created</code> are at the provider, which a client-side fault cannot change.</p>
+<p><strong>Common mistakes.</strong> <code>loseReply</code> must leave <code>created</code> unchanged: the resource exists whether or not the reply arrives. <code>timeout</code> must leave <code>inFlight</code> unchanged: the provider can still execute the request after the client stops waiting. The checker tests both.</p>
+<p><strong>What the checker reaches.</strong> The row can end in <code>Unknown</code> with one resource (<code>reserve</code>, <code>send</code>, <code>apiCreate</code>, <code>timeout</code>) and in <code>Unknown</code> with no resource and no request under way (<code>reserve</code>, <code>loseGrant</code>, <code>timeout</code>). The database row is the same in both states. With only these actions, neither state has a transition back to <code>Idle</code>, because no refusal can arrive. Exercise 7.2 adds the refusal.</p>
+</details></section>
+
+
+
+
+
+<section class="exercise"><h3>Exercise 7.2: Definitive failure</h3><p>In the same file, complete <code>apiReject</code> and <code>confirmFailure</code>, then:</p>
+<pre><code class="language-bash">quint verify exercises/07/faults.qnt --backend=tlc --invariant=noDuplicateResource   # expect [ok]
+quint verify exercises/07/faults.qnt --backend=tlc --observation=provisioned        # expect [observed]: the row can still reach Created
+./check 7.2
+</code></pre>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<pre><code class="language-quint">action apiReject(t) = all {
+  s.inFlight.contains(t),
+  s&#39; = { ...s, inFlight: s.inFlight.exclude(Set(t)), failed: s.failed.union(Set(t)) },
+}
+
+action confirmFailure(t) = all {
+  t == s.active, s.failed.contains(t), s.phase.in(Set(Busy, Unknown)),
+  s&#39; = { ...s, phase: Idle, active: 0, failed: s.failed.exclude(Set(t)) },
+}
+</code></pre>
+<p><strong>Idea.</strong> <code>apiReject</code> takes the request out of <code>inFlight</code>, so the provider can no longer execute it, and leaves <code>created</code> unchanged. <code>confirmFailure</code> returns the row to <code>Idle</code> only when the reply for the active token is a refusal. A new <code>reserve</code> with a new token is then safe, because the refused request has no future effect. The refusal is accepted in <code>Unknown</code> as well, since a reply can arrive after the timeout. TLC reports <code>[ok]</code> with 43 distinct states, and the checker reaches <code>Created</code> on the second attempt (<code>counter == 2</code>).</p>
+<p><strong>Why <code>s.failed.contains(t)</code> is required.</strong> Replace the guard with <code>t == s.active, s.phase == Unknown</code>, so that a timeout alone unlocks the row. TLC then reports a violation: reserve and send request 1, <code>timeout</code>, <code>confirmFailure(1)</code> back to <code>Idle</code>, reserve and send request 2, then <code>apiCreate(2)</code> and <code>apiCreate(1)</code>, and <code>created</code> is 2. Request 1 was still in <code>inFlight</code> when the row returned to <code>Idle</code>.</p>
+<p><strong>About <code>t == s.active</code>.</strong> Removing it does not change the TLC result for this model. Each reservation sends one token, and <code>confirmFailure</code> removes that token from <code>failed</code>, so no old refusal is left over. The check matters in a model where a refusal for an old token can still be in <code>failed</code> when a newer request is active.</p>
+</details></section>
+
+
+
+
+
+<div class="quiz"><p><strong>The reply is lost. What happens to <code>created</code>?</strong></p><button type="button">It drops back to zero</button><button type="button" data-ok>It keeps its old value</button><button type="button">It becomes unknown as well</button><p class="why" role="status"><code>created</code> represents the outside world. Losing the reply message does not undo the effect.</p></div>
+
+
+
+
+
+<div class="quiz"><p><strong>Why may no guard read <code>created</code>?</strong></p><button type="button" data-ok>Real code cannot see it</button><button type="button">It changes far too quickly</button><button type="button">Quint forbids all such reads</button><p class="why" role="status">A protocol must not use information that the real application does not have. <code>created</code> exists only for invariants.</p></div>
+
+
+
+
+
+<div class="quiz"><p><strong>Recall: what does the model in 6.2 teach?</strong></p><button type="button">Short models find more bugs</button><button type="button">Resets are safe if careful</button><button type="button" data-ok>Atomic steps can hide bugs</button><p class="why" role="status">Split an action at every point where the real system can be interrupted.</p></div>
+
+
+
+<h2>Read next</h2>
+<p><a href="https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/">Amazon Builders&#39; Library: Making retries safe with idempotent APIs</a></p>
+<p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
+<nav><a href="0006-network.html">← Atomicity: splitting the network call</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0008-maps-quantifiers.html">Maps and quantifiers →</a></nav>
+</main>
+<script src="../assets/course.js"></script>
+</body>
+</html>

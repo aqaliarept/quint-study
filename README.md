@@ -1,6 +1,6 @@
 # Learn Quint by example
 
-A self-contained course in 20 short lessons. You learn Quint on real-world failures (lost messages, frozen and returning machines, vanishing locks, databases that lose commits), and at the end you design and check a cloud provisioning protocol on your own.
+A self-contained course in 25 short lessons. You learn Quint on real-world failures (lost messages, frozen and returning machines, vanishing locks, databases that lose commits), and at the end you design and check a cloud provisioning protocol on your own.
 
 ## Getting started
 
@@ -59,19 +59,19 @@ _Stated by the learner: the course should not present itself as "Quint for provi
 - [Crossplane: managed resources](https://docs.crossplane.io/latest/managed-resources/managed-resources/)
   `external-create-pending` and stopping on unknown results. Use for: the pattern in production.
 - [Amazon Builders' Library: Leader election](https://aws.amazon.com/builders-library/leader-election-in-distributed-systems/) and [Making retries safe](https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/)
-  Use for: lessons 7, 13 and 17.
+  Use for: lessons 9, 17 and 21.
 - [Kubernetes: force-deleting StatefulSet pods](https://kubernetes.io/docs/tasks/run-application/force-delete-stateful-set-pod/) and [API concepts](https://kubernetes.io/docs/reference/using-api/api-concepts/)
-  A deleted pod object does not mean a stopped process. Use for: lesson 7.
+  A deleted pod object does not mean a stopped process. Use for: lesson 9.
 - [PostgreSQL: explicit locking](https://www.postgresql.org/docs/current/explicit-locking.html)
-  Advisory and row locks end with the session. Use for: lesson 10.
+  Advisory and row locks end with the session. Use for: lesson 13.
 - [PostgreSQL: synchronous replication](https://www.postgresql.org/docs/current/warm-standby.html#SYNCHRONOUS-REPLICATION)
-  When a failover can lose committed rows. Use for: lesson 19.
+  When a failover can lose committed rows. Use for: lesson 23.
 - [Neon RFC: generation numbers](https://github.com/neondatabase/neon/blob/main/docs/rfcs/025-generation-numbers.md)
-  Generations that stop a stale owner. Use for: lessons 8 and 18.
+  Generations that stop a stale owner. Use for: lessons 11 and 22.
 - [turbopuffer: control plane](https://turbopuffer.com/blog/control-plane)
-  A leaderless control plane driven by desired state. Use for: lesson 18.
+  A leaderless control plane driven by desired state. Use for: lesson 22.
 - [EC2: idempotency of RunInstances](https://docs.aws.amazon.com/AWSEC2/latest/APIReference/Run_Instance_Idempotency.html)
-  Client tokens make a create safe to retry. Use for: lesson 17.
+  Client tokens make a create safe to retry. Use for: lesson 21.
 
 ### Wisdom (Communities)
 
@@ -82,7 +82,7 @@ _Stated by the learner: the course should not present itself as "Quint for provi
 
 ### Gaps
 
-- No source yet that models, in Quint or TLA+, a database losing commits during failover; lesson 19 builds its own.
+- No source yet that models, in Quint or TLA+, a database losing commits during failover; lesson 23 builds its own.
 
 ## Editing the course
 
