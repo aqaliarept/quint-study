@@ -11,7 +11,7 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 19 of 20</p>
 <h1>Async replication and lost commits</h1>
 <p><em>After this lesson you can state what your database must guarantee.</em></p>
-<p><strong>Assumption.</strong> Every lesson since 10 assumed that a committed transaction stays committed. The protocol&#39;s safety depends on the database. This lesson checks whether that assumption holds.</p>
+<p><strong>Assumption.</strong> Every lesson since 6 assumed that a committed transaction stays committed: lesson 6 relies on the database row surviving every fault. The protocol&#39;s safety depends on the database. This lesson checks whether that assumption holds.</p>
 <p><strong>Problem.</strong> PostgreSQL streaming replication is asynchronous by default. Its manual warns that if the primary crashes, <a href="https://www.postgresql.org/docs/current/warm-standby.html#SYNCHRONOUS-REPLICATION">some committed transactions may not have reached the standby</a>. After failover, the new primary does not have those transactions. For this protocol:</p>
 <ul>
 <li><code>Busy</code> reverts to <code>Idle</code> while the request is still in flight, which allows a duplicate.</li>

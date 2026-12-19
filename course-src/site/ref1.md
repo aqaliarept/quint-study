@@ -13,7 +13,10 @@ quint run f.qnt --step=unsafeStep              # use another step action
 quint run f.qnt --max-steps=50 --seed=0x2f     # longer traces; replay a trace
 quint test fTest.qnt                           # every run named ...Test
 quint verify f.qnt --backend=tlc               # every reachable state (Java 21)
-quint verify f.qnt --backend=tlc --temporal=p  # liveness
+quint verify f.qnt --backend=tlc --invariant=i # check only invariant i
+quint verify f.qnt --backend=tlc --step=unsafeStep --invariant=i   # another step action
+quint verify f.qnt --backend=tlc --temporal=p --no-invariant   # liveness only, skip the invariants
+quint verify f.qnt --backend=tlc --observation=name  # [observed] and a trace, or [not observed]: unreachable
 quint -r f.qnt::moduleName                     # REPL
 ```
 
@@ -21,7 +24,8 @@ quint -r f.qnt::moduleName                     # REPL
 
 | Form | Meaning |
 |---|---|
-| `type Phase = Idle \| Busy` | enum |
+| `type Phase = Idle \| Busy` | enum: a type with exactly these values |
+| `type Reply = Full \| Seat(int)` | sum type: `Seat` carries an `int` |
 | `type S = { n: int, seen: Set[int] }` | record |
 | `var s: S` | state variable |
 | `pure val Max = 3` | constant |
@@ -41,6 +45,10 @@ any { a, b }                           // one of them happens
 nondet t = S.oneOf()                   // scheduler picks; S must not be empty
 s' = { ...s, n: s.n + 1 }              // change one field, keep the rest
 s' = s                                 // do nothing
+```
+
+```quint
+match r { | Seat(n) => n | Full => 0 }  // one branch per case; `_` matches the rest
 ```
 
 ## Logic
@@ -81,9 +89,8 @@ always(p)   eventually(p)   a.weakFair(s)    // temporal only
 | Message or symptom | Usual cause |
 |---|---|
 | `did you mean '=='` | one `=` in a guard |
-| variable not updated in every branch | missing `x' = x` |
+| `Expected [phase] and [phase,uses] to be the same` | an action does not assign every variable: add `uses' = uses` |
 | `Cannot continue in then` | that action is disabled: its guard is false |
 | `[ok]`, but very short traces | the model gets stuck: add observations |
-| TLC reports a deadlock | no action is possible: add `s' = s` to `step` if that is fine |
 | TLC never finishes | infinite states: bound your counters |
 | `UnsupportedClassVersionError` | Java older than 21: rebuild the dev container |

@@ -1,5 +1,5 @@
 // Exercise 8.1: fencing at the storage (Kleppmann's fencing token).
-// 1. Run `quint run exercises/07/fencing.qnt` and watch a stale write land.
+// 1. Run `quint run exercises/08/fencing.qnt` and watch a stale write land.
 // 2. Repair `write` so that the STORAGE rejects old epochs. Storage only knows
 //    `s.highest` and the epoch that arrives with the request. It cannot see
 //    s.epoch or s.leaseOwner. Run: ./check 8.1

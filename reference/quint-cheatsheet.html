@@ -18,7 +18,10 @@ quint run f.qnt --step=unsafeStep              # use another step action
 quint run f.qnt --max-steps=50 --seed=0x2f     # longer traces; replay a trace
 quint test fTest.qnt                           # every run named ...Test
 quint verify f.qnt --backend=tlc               # every reachable state (Java 21)
-quint verify f.qnt --backend=tlc --temporal=p  # liveness
+quint verify f.qnt --backend=tlc --invariant=i # check only invariant i
+quint verify f.qnt --backend=tlc --step=unsafeStep --invariant=i   # another step action
+quint verify f.qnt --backend=tlc --temporal=p --no-invariant   # liveness only, skip the invariants
+quint verify f.qnt --backend=tlc --observation=name  # [observed] and a trace, or [not observed]: unreachable
 quint -r f.qnt::moduleName                     # REPL
 </code></pre>
 <h2>Definitions</h2>
@@ -31,7 +34,11 @@ quint -r f.qnt::moduleName                     # REPL
 </thead>
 <tbody><tr>
 <td><code>type Phase = Idle | Busy</code></td>
-<td>enum</td>
+<td>enum: a type with exactly these values</td>
+</tr>
+<tr>
+<td><code>type Reply = Full | Seat(int)</code></td>
+<td>sum type: <code>Seat</code> carries an <code>int</code></td>
 </tr>
 <tr>
 <td><code>type S = { n: int, seen: Set[int] }</code></td>
@@ -80,6 +87,8 @@ any { a, b }                           // one of them happens
 nondet t = S.oneOf()                   // scheduler picks; S must not be empty
 s&#39; = { ...s, n: s.n + 1 }              // change one field, keep the rest
 s&#39; = s                                 // do nothing
+</code></pre>
+<pre><code class="language-quint">match r { | Seat(n) =&gt; n | Full =&gt; 0 }  // one branch per case; `_` matches the rest
 </code></pre>
 <h2>Logic</h2>
 <p><code>and</code>  <code>or</code>  <code>not(p)</code>  <code>implies</code>  <code>iff</code>  <code>==</code>  <code>!=</code>  <code>and { p, q }</code>  <code>or { p, q }</code>  <code>if (p) a else b</code></p>
@@ -163,8 +172,8 @@ always(p)   eventually(p)   a.weakFair(s)    // temporal only
 <td>one <code>=</code> in a guard</td>
 </tr>
 <tr>
-<td>variable not updated in every branch</td>
-<td>missing <code>x&#39; = x</code></td>
+<td><code>Expected [phase] and [phase,uses] to be the same</code></td>
+<td>an action does not assign every variable: add <code>uses&#39; = uses</code></td>
 </tr>
 <tr>
 <td><code>Cannot continue in then</code></td>
@@ -173,10 +182,6 @@ always(p)   eventually(p)   a.weakFair(s)    // temporal only
 <tr>
 <td><code>[ok]</code>, but very short traces</td>
 <td>the model gets stuck: add observations</td>
-</tr>
-<tr>
-<td>TLC reports a deadlock</td>
-<td>no action is possible: add <code>s&#39; = s</code> to <code>step</code> if that is fine</td>
 </tr>
 <tr>
 <td>TLC never finishes</td>

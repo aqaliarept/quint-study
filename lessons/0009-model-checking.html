@@ -19,6 +19,7 @@
 <pre><code class="language-bash">quint verify exercises/06/faults.qnt --backend=tlc
 </code></pre>
 <p>Look for the line containing <code>distinct states found, 0 states left on queue</code>, and for <code>[ok]</code>. This means TLC visited every reachable state of the model.</p>
+<p><strong>Why counterexamples differ between runs.</strong> TLC explores states in order of their distance from the initial state, so it finds short counterexamples. It does this with several workers in parallel; the output line <code>with 8 workers on 8 cores</code> shows how many. The workers reach states in a different order on each run. The counterexample is therefore short, but not always the shortest, and two runs can print different traces for the same violation. The lessons show each trace as one example. The result, <code>[ok]</code> or <code>[violation]</code>, is the same on every run. After an <code>[ok]</code>, the number of distinct states is the same as well.</p>
 <h2>Limitation: the model must be finite</h2>
 <p>TLC only terminates if the number of states is finite. This is why the exercises have bounds such as <code>s.counter &lt; 3</code> and <code>MaxEpoch = 3</code>. State the bounds with the result, for example: safe for up to three attempts. In practice most design bugs already appear in small models. A check of a small model does not prove that a larger configuration is safe.</p>
 <div class="scroll"><table>
@@ -63,7 +64,10 @@ quint verify exercises/09/needle.qnt --backend=tlc
 
 
 
-<section class="exercise"><h3>Exercise 9.2: Bound the state space</h3><p><code>exercises/09/bounded.qnt</code> has infinitely many states. One guard fixes this. Then <code>./check 9.2</code>, and count the distinct states.</p>
+<section class="exercise"><h3>Exercise 9.2: Bound the state space</h3><p><code>exercises/09/bounded.qnt</code> has infinitely many states. One guard fixes this. Then count the distinct states:</p>
+<pre><code class="language-bash">quint verify exercises/09/bounded.qnt --backend=tlc --invariant=neverAhead   # before the fix: does not finish (Ctrl+C); after: [ok]
+./check 9.2
+</code></pre>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action elect(p) = all {

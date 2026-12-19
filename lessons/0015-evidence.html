@@ -36,8 +36,10 @@
 <section class="exercise"><h3>Exercise 15.1: The operator's checklist</h3><p>See <code>naiveStep</code> fail, then complete the guards in <code>exercises/15/evidence.qnt</code>.</p>
 <pre><code class="language-bash">quint verify exercises/15/evidence.qnt --backend=tlc --invariant=noDuplicateResource --step=naiveStep   # expect [violation]
 quint verify exercises/15/evidence.qnt --backend=tlc --invariant=noDuplicateResource                    # after the guards: [ok]
+quint verify exercises/15/evidence.qnt --backend=tlc --observation=recovered                            # after the guards: [observed]
 ./check 15.1
 </code></pre>
+<p><code>recovered</code> is a state in which the row is <code>Created</code> after more than one attempt. It shows that the guards still allow a safe second attempt.</p>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action seeQuietApi = all {

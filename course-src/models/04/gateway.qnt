@@ -26,7 +26,7 @@ module gateway {
   }
 
   action confirm = all {
-    phase.in(Set(Busy, Unknown)), replied,
+    phase == Busy or phase == Unknown, replied,
     phase' = Created, inFlight' = inFlight, replied' = false, created' = created,
   }
 

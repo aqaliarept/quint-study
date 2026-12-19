@@ -69,6 +69,7 @@ COMMIT                     -- unlock
 <section class="exercise"><h3>Exercise 10.1: Make the lock durable</h3><p>In <code>exercises/10/dblock.qnt</code>, run the first design and observe it fail, then write the second.</p>
 <pre><code class="language-bash">quint verify exercises/10/dblock.qnt --backend=tlc --invariant=noDuplicateResource --step=lockStep   # first design: [violation]
 quint verify exercises/10/dblock.qnt --backend=tlc --invariant=noDuplicateResource                   # durable lock: [ok]
+quint verify exercises/10/dblock.qnt --backend=tlc --observation=provisioned                         # durable lock: [observed], the row can reach Done
 ./check 10.1
 </code></pre>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
@@ -97,7 +98,7 @@ action complete(p) = all {
 
 
 
-<div class="quiz"><p><strong>Lease and <code>Busy</code> differ. Which may expire?</strong></p><button type="button">Both of them</button><button type="button" data-ok>Only the lease</button><button type="button">Only the <code>Busy</code></button><p class="why" role="status">A lease records who should do the work. <code>Busy</code> records that a request may be in progress. The lease expires after a fixed time, whether or not the work is finished. <code>Busy</code> stays set until the outcome of the request is known.</p></div>
+<div class="quiz"><p><strong>Which may end after a fixed time, the lease or <code>Busy</code>?</strong></p><button type="button">Both of them</button><button type="button" data-ok>Only the lease</button><button type="button">Only the <code>Busy</code></button><p class="why" role="status">A lease records who should do the work. <code>Busy</code> records that a request may be in progress. The lease expires after a fixed time, whether or not the work is finished. <code>Busy</code> stays set until the outcome of the request is known.</p></div>
 
 
 

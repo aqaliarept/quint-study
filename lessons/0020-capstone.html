@@ -17,6 +17,12 @@
 <li><strong>One row per resource</strong> (lesson 18). A <code>vm</code> stuck in <code>Unknown</code> must not block the <code>disk</code>.</li>
 </ol>
 <p><code>exercises/20/provisioning.qnt</code> provides the types. You write the rest. Use the exact names and parameters below, because the checker calls them.</p>
+<p>The file uses three operators that are new in this course:</p>
+<ul>
+<li><code>Resources = Set(&quot;vm&quot;, &quot;disk&quot;)</code> uses strings as resource names, and <code>s.rows.get(&quot;vm&quot;)</code> reads the row of one resource. Strings work as map keys like numbers.</li>
+<li><code>Tokens = tuples(Resources, 1.to(MaxAttempt)).map(((r, a)) =&gt; { resource: r, attempt: a })</code> builds every token. <code>tuples(S, T)</code> is the set of all pairs of an element of <code>S</code> and an element of <code>T</code>. <code>S.map(x =&gt; e)</code> applies <code>e</code> to each element and returns the set of results, here one record per pair. A token is therefore a record, and <code>ready</code> and <code>inFlight</code> are sets of records.</li>
+<li><code>S.filter(x =&gt; p)</code> returns the elements of <code>S</code> for which <code>p</code> is true. For example, <code>s.ready.filter(t =&gt; t.resource == &quot;vm&quot;)</code> is the set of ready tokens for the <code>vm</code>.</li>
+</ul>
 <h2>Requirements</h2>
 <div class="scroll"><table>
 <thead>
@@ -102,7 +108,7 @@ quint verify exercises/20/provisioning.qnt --backend=tlc --invariant=&#39;noDupl
 quint verify exercises/20/provisioning.qnt --backend=tlc --invariant=noDuplicateResource --step=unsafeStep     # expect [violation]
 ./check 20.1
 </code></pre>
-<p>Include <code>s&#39; = s</code> in <code>step</code>. Otherwise a finished system has no enabled step and is reported as a deadlock.</p>
+<p>Include <code>s&#39; = s</code> in <code>step</code>, as in the earlier lessons, so that the system may remain in any state. The checks give the same results without it.</p>
 <details><summary>Hint: updating a row inside a map</summary>
 
 <pre><code class="language-quint">{ ...s, rows: s.rows.setBy(r, row =&gt; { ...row, phase: Unknown }) }
@@ -204,7 +210,7 @@ invariant effectBudget = Resources.forall(r =&gt;
 <tr>
 <td>A timeout leads to <code>Unknown</code>, and a late success is accepted as evidence</td>
 <td><code>timeout</code>, <code>isPending</code> accepts <code>Unknown</code></td>
-<td>2, 12, 13</td>
+<td>2, 6, 13</td>
 </tr>
 <tr>
 <td>A confirmed failure releases the row and keeps the attempt number</td>
@@ -235,7 +241,7 @@ invariant effectBudget = Resources.forall(r =&gt;
 
 <h2>Next steps</h2>
 <p>Before implementing the real system, go through the <a href="../reference/design-review.html">design review checklist</a>. It lists every pitfall from this course as a question.</p>
-<p>Then extend the model. These extensions have no checker. Predict the outcome first, then discuss the result with your teacher:</p>
+<p>Then extend the model. These extensions have no checker. Predict the outcome first, then compare it with what TLC reports. If they differ, find the reason in the trace:</p>
 <ul>
 <li><strong>Lost commit replies</strong> (lesson 14): split <code>reserve</code> into committing and hearing about it.</li>
 <li><strong>Manual recovery</strong> (lesson 15): add the evidence steps for each resource.</li>

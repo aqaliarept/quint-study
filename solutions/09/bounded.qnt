@@ -22,7 +22,7 @@ module bounded {
 
   action expire = all { owner != 0, owner' = 0, epoch' = epoch, localEpoch' = localEpoch }
 
-  // `stay` lets the finished model idle, so TLC does not report a deadlock.
+  // `stay` changes nothing: the model may remain in any state (see lesson 7).
   action stay = all { owner' = owner, epoch' = epoch, localEpoch' = localEpoch }
 
   action step = {

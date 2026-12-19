@@ -75,4 +75,5 @@ module faults {
   }
 
   invariant noDuplicateResource = s.created <= 1
+  observation provisioned = s.phase == Created   // the work can be done
 }

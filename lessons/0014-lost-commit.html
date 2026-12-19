@@ -18,7 +18,7 @@
  │  ...connection lost
 </code></pre>
 <p>The pod cannot distinguish this from a connection that broke <em>before</em> the commit. <code>RETURNING counter</code> may already have returned 101, but that number is not valid until the commit is confirmed.</p>
-<p><strong>Rule: no confirmed commit, no request.</strong> Reconnect and read the row. To identify your own reservation, store in it a <code>request_id</code> that you chose <em>before</em> the request.</p>
+<p><strong>Rule.</strong> The pod sends a request only after it knows that its commit succeeded. If the reply to the commit is lost, the pod reconnects and reads the row. To identify your own reservation, store in it a <code>request_id</code> that you chose <em>before</em> the request.</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -71,7 +71,42 @@
 </tr>
 </tbody></table></div>
 <p>Releasing is simpler. If the reply to <code>Busy → Done</code> is lost, the update can be repeated any number of times. It names the exact request and has the same result every time. Retry the database update. Do not resend the HTTP request to the provider.</p>
-<section class="exercise"><h3>Exercise 14.1: Recheck, then send</h3><p>Complete <code>foundMine</code>, <code>foundNotMine</code> and <code>oneEffect</code> in <code>exercises/14/commit.qnt</code>, then <code>./check 14.1</code>. The file also contains two unsafe shortcuts. Run each to see how it fails:</p>
+<p><strong>Retries inside the HTTP client.</strong> Many HTTP client libraries retry a failed request on their own, for example after a connection reset. Such a retry is a second send of the same permission, and the protocol does not see it. Turn these automatic retries off for create requests, unless the provider&#39;s API is idempotent (lesson 17).</p>
+<section class="exercise"><h3>Exercise 14.1: Recheck, then send</h3><p>In <code>exercises/14/commit.qnt</code>, <code>row</code> is the database row: the number of the pod whose request reserved it, or 0 for <code>Idle</code>. The pod number plays the role of the <code>request_id</code>, because each pod has at most one request at a time in this model. <code>memory</code> is what each pod knows, and a restart erases it:</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th><code>memory</code></th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>Nothing</code></td>
+<td>no request yet, or starting over</td>
+</tr>
+<tr>
+<td><code>Asked</code></td>
+<td>the pod sent <code>COMMIT</code> and waits for the reply</td>
+</tr>
+<tr>
+<td><code>Unsure</code></td>
+<td>the reply was lost: the commit may or may not have happened</td>
+</tr>
+<tr>
+<td><code>MaySend</code></td>
+<td>the pod knows that the row is its own and may send</td>
+</tr>
+<tr>
+<td><code>Sent</code></td>
+<td>the pod has sent the request to the provider</td>
+</tr>
+<tr>
+<td><code>Restarted</code></td>
+<td>the pod restarted and remembers nothing</td>
+</tr>
+</tbody></table></div>
+<p><code>commitOk</code>, <code>commitAckLost</code> and <code>commitNeverHappened</code> are the three outcomes of a commit. In the last two the pod ends in <code>Unsure</code>, so it cannot tell them apart. <code>sent</code> counts the requests that all pods have sent, and the guard <code>s.sent &lt; 2</code> in the two send actions allows at most 2. A duplicate needs only 2, and the bound keeps the model finite, so TLC also finishes for the unsafe steps (lesson 9). The bound reads <code>sent</code>, not <code>created</code>, because no guard of the service may read the provider&#39;s state (lesson 5).</p>
+<p>Complete <code>foundMine</code>, <code>foundNotMine</code> and <code>oneEffect</code>, then <code>./check 14.1</code>. The file also contains two unsafe shortcuts. Run each to see how it fails:</p>
 <pre><code class="language-bash">quint verify exercises/14/commit.qnt --backend=tlc --invariant=oneEffect                     # expect [ok]
 quint verify exercises/14/commit.qnt --backend=tlc --invariant=oneEffect --step=hastyStep    # expect [violation]
 quint verify exercises/14/commit.qnt --backend=tlc --invariant=oneEffect --step=resumeStep   # expect [violation]

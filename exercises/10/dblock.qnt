@@ -66,4 +66,5 @@ module dblock {
   }
 
   invariant noDuplicateResource = s.created <= 1
+  observation provisioned = s.row == Done   // the work can be done
 }

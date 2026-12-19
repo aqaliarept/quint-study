@@ -109,6 +109,7 @@ module protocol {
   }
 
   invariant noDuplicateResource = s.created <= 1
+  observation provisioned = s.phase == Created   // the work can be done
 
   // 13.2 (a): resources that exist, plus tokens and requests that could still
   // create one, are together at most 1.

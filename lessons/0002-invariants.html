@@ -12,17 +12,23 @@
 <h1>Invariants: finding a duplicate-create bug</h1>
 <p><em>After this lesson you can find, read and fix a duplicate-resource bug.</em></p>
 <p><strong>Invariant.</strong> An <strong>invariant</strong> is a condition that must be true in <em>every</em> reachable state. It states what &quot;correct&quot; means for the system, independently of how the actions are written.</p>
-<p><strong>Example: a bank account.</strong> The account has one variable, <code>balance</code>. A withdrawal must never take the balance below zero:</p>
-<pre><code class="language-quint">var balance: int
+<p><strong>Example: a bank account.</strong> The account has one variable, <code>balance</code>. It starts at 30, and each withdrawal takes 10. A withdrawal must never take the balance below zero. Save the model as <code>bank.qnt</code>:</p>
+<pre><code class="language-quint">module bank {
+  var balance: int
 
-action withdraw(amount) = all {
-  balance &gt;= amount,                // guard: enough money
-  balance&#39; = balance - amount,
+  action init = all { balance&#39; = 30 }
+
+  action withdraw10 = all {
+    balance &gt;= 10,                // guard: enough money
+    balance&#39; = balance - 10,
+  }
+
+  action step = any { withdraw10 }
+
+  invariant noNegativeBalance = balance &gt;= 0
 }
-
-invariant noNegativeBalance = balance &gt;= 0
 </code></pre>
-<p>The guard in <code>withdraw</code> prevents a negative balance. The invariant states the condition that must hold, whatever the actions do. If the guard is removed, or another action changes <code>balance</code> without a guard, <code>quint run</code> reports the first state where the balance is negative.</p>
+<p>The guard in <code>withdraw10</code> prevents a negative balance. The invariant states the condition that must hold, whatever the actions do. <code>quint run bank.qnt</code> reports <code>[ok]</code>: every trace stops at balance 0, where the guard disables <code>withdraw10</code>. If you delete the guard line, <code>quint run</code> reports <code>[violation]</code> and prints the trace 30, 20, 10, 0, -10, which ends in the first state where the balance is negative.</p>
 <p><strong>In provisioning.</strong> The requirement that matters most is about the external resource: <strong>it is never created twice.</strong> A duplicate costs money and can hold data or addresses that nobody tracks. In exercise 2.1 you write this requirement as an invariant over the provider&#39;s <code>created</code> counter.</p>
 <p><strong>Checking.</strong> <code>quint run</code> simulates thousands of random schedules and checks every <code>invariant</code> in the file. If one fails, it prints a <strong>counterexample</strong>: the exact sequence of states that leads to the violation.</p>
 <p><strong>Exhaustive checking.</strong> <code>quint verify --backend=tlc</code> checks the invariant in every reachable state instead of in random samples. <code>[ok]</code> then means that no reachable state violates it. TLC finishes only when the model has finitely many states. If it runs for more than a few seconds, stop it with Ctrl+C. Lesson 9 explains why this happens and how to bound a model.</p>
@@ -53,14 +59,14 @@ invariant noNegativeBalance = balance &gt;= 0
 <pre><code class="language-bash">quint run exercises/02/retry.qnt
 quint verify exercises/02/retry.qnt --backend=tlc --invariant=noDuplicateResource   # expect [violation]
 </code></pre>
-<p>Both print a counterexample. <code>quint run</code> ends with a <code>--seed</code> value: pass it back to replay the same trace. TLC searches breadth-first, so its counterexample is a shortest one.</p>
+<p>Both print a counterexample. <code>quint run</code> ends with a <code>--seed</code> value: pass it back to replay the same trace. TLC tries short traces before long ones, so its counterexample is short. It is not always the shortest one, and in larger models it can differ between runs. Lesson 9 explains why.</p>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">invariant noDuplicateResource = created &lt;= 1
 </code></pre>
 <p><strong>Idea.</strong> The requirement is about the provider: it never holds two resources. <code>created</code> counts the resources at the provider, so the invariant reads only <code>created</code>. It does not mention <code>phase</code>, because the requirement holds in every phase.</p>
 <p><strong>What the check tests.</strong> The checker adds a step that increments <code>created</code> up to 4 and checks that your invariant is true exactly when <code>created &lt;= 1</code>. <code>created &lt; 2</code> passes. <code>created != 2</code> fails, because it is true for <code>created == 3</code>.</p>
-<p><strong>The counterexample.</strong> TLC reports a trace of 6 states: <code>reserve</code>, <code>createReplyLost</code>, <code>timeout</code>, <code>reserve</code>, <code>createOk</code>, ending with <code>created = 2</code>. It is the trace shown above. TLC numbers states from 1, <code>quint run</code> from 0. A <code>quint run</code> trace can be longer, because the simulator picks actions at random.</p>
+<p><strong>The counterexample.</strong> TLC reports a trace of 6 states (in this small model, repeated runs print the same trace): <code>reserve</code>, <code>createReplyLost</code>, <code>timeout</code>, <code>reserve</code>, <code>createOk</code>, ending with <code>created = 2</code>. It is the trace shown above. TLC numbers states from 1, <code>quint run</code> from 0. A <code>quint run</code> trace can be longer, because the simulator picks actions at random.</p>
 </details></section>
 
 

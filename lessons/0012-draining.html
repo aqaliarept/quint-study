@@ -48,7 +48,7 @@
 </tbody></table></div>
 <p>Cutting off the sender does not cancel requests it already sent.</p>
 <h2>Freeze, drain, activate</h2>
-<p>A gateway can hold the only credentials and change leaders in this order:</p>
+<p>The proxy of exercise 8.2 checked the epoch and then called the API, and a new leader could start between the two steps. A gateway closes this gap in another way. It does not need the API to compare epochs. It changes leaders only when no request of the old leader is pending. The gateway holds the only credentials and changes leaders in this order:</p>
 <ol>
 <li><strong>Freeze</strong>: admit nothing new.</li>
 <li><strong>Drain</strong>: wait until every admitted request has a final outcome.</li>
@@ -58,7 +58,7 @@
 <section class="exercise"><h3>Exercise 12.1: Build the gateway</h3><p>Complete <code>admit</code>, <code>activate</code> and <code>stuck</code> in <code>exercises/12/drain.qnt</code>, then <code>./check 12.1</code>. Then observe the cost:</p>
 <pre><code class="language-bash">quint verify exercises/12/drain.qnt --backend=tlc --invariant=noStaleEffect                         # expect [ok]
 quint verify exercises/12/drain.qnt --backend=tlc --invariant=noStaleEffect --step=impatientStep     # expect [violation]
-quint verify exercises/12/drain.qnt --backend=tlc --invariant=&#39;not(stuck)&#39;                           # expect [violation]: a trace to the stuck state
+quint verify exercises/12/drain.qnt --backend=tlc --observation=stuck                               # expect [observed]: a trace to the stuck state
 </code></pre>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
@@ -78,8 +78,8 @@ observation stuck = and {
 }
 </code></pre>
 <p><strong>Idea.</strong> <code>admit</code> lets only the active epoch through, one request at a time, and only while the gateway is <code>Open</code>. <code>activate</code> checks the gateway&#39;s own books, <code>pending</code>. It does not look at <code>atApi</code>, because the gateway cannot see what the provider is still processing. A request leaves <code>pending</code> only through <code>confirm</code>, which needs its reply. So when <code>activate</code> runs, every admitted request has already taken effect, and every later effect belongs to the new epoch. TLC checks all 219 reachable states and reports <code>[ok]</code> for <code>noStaleEffect</code>.</p>
-<p><strong>What TLC finds for <code>impatientStep</code>.</strong> <code>freeze</code>, <code>activate</code> (epoch 2), <code>admit(2)</code>, <code>freeze</code>, <code>activateAfterTimeout</code> (epoch 3, <code>pending</code> cleared, request 2 still in <code>atApi</code>), <code>admit(3)</code>, <code>effect(3)</code>, <code>effect(2)</code>. The log is <code>[3, 2]</code>: the old request took effect after the new one.</p>
-<p><strong><code>stuck</code>.</strong> The conditions on <code>atApi</code> and <code>replies</code> separate this state from normal draining. While either is non-empty, a reply can still arrive and <code>confirm</code> can empty <code>pending</code>. The test &quot;stuck is precise&quot; in <code>./check 12.1</code> checks this: after <code>admit(1)</code>, <code>freeze</code>, <code>effect(1)</code> the reply is under way and <code>stuck</code> must be false. TLC reaches <code>stuck</code> with <code>admit(1)</code>, <code>effect(1)</code>, <code>loseReply(1)</code>, <code>freeze</code>. From there no action except <code>s&#39; = s</code> is enabled: <code>admit</code> needs <code>Open</code>, <code>activate</code> needs an empty <code>pending</code>, and nothing else can change <code>pending</code>.</p>
+<p><strong>What TLC finds for <code>impatientStep</code>.</strong> For example: <code>admit(1)</code>, <code>freeze</code>, <code>activateAfterTimeout</code> (epoch 2, <code>pending</code> cleared, request 1 still in <code>atApi</code>), <code>admit(2)</code>, <code>effect(2)</code>, <code>effect(1)</code>. The log is <code>[2, 1]</code>: the old request took effect after the new one. Other runs print a longer trace that first moves to epoch 2 with a normal <code>activate</code> and ends with the log <code>[3, 2]</code>. The mechanism is the same.</p>
+<p><strong><code>stuck</code>.</strong> The conditions on <code>atApi</code> and <code>replies</code> separate this state from normal draining. While either is non-empty, a reply can still arrive and <code>confirm</code> can empty <code>pending</code>. The test &quot;stuck is precise&quot; in <code>./check 12.1</code> checks this: after <code>admit(1)</code>, <code>freeze</code>, <code>effect(1)</code> the reply is under way and <code>stuck</code> must be false. TLC reaches <code>stuck</code> in 4 steps, for example <code>admit(1)</code>, <code>freeze</code>, <code>effect(1)</code>, <code>loseReply(1)</code>. Other runs can print another 4-step order. From there no action except <code>s&#39; = s</code> is enabled: <code>admit</code> needs <code>Open</code>, <code>activate</code> needs an empty <code>pending</code>, and nothing else can change <code>pending</code>.</p>
 </details></section>
 
 
@@ -99,6 +99,8 @@ observation stuck = and {
 <li>tolerance of arbitrary delays and crashes.</li>
 </ol>
 <p>This course keeps 1 and 3. Lesson 17 shows how a better API restores most of 2.</p>
+<h2>Outbox and executor</h2>
+<p>The gateway can also be a separate process. The leader does not call the provider. It commits each command to an <strong>outbox</strong> table, and that commit is fenced by its epoch, as in lesson 11. One <strong>executor</strong>, the only process with the provider&#39;s credentials, takes commands from the outbox, sends them, and records <code>Busy</code> or <code>Unknown</code> durably. The decision (by the leader) and the sending (by the executor) are then in different processes, and a change of leader does not affect requests the executor has already sent. The executor still meets lost replies and timeouts, so this design does not make external calls happen exactly once.</p>
 <div class="quiz"><p><strong>The gateway&#39;s caller gets a read timeout. The provider has:</strong></p><button type="button">Dropped that request</button><button type="button">Finished that request</button><button type="button" data-ok>Perhaps either one</button><p class="why" role="status">The request may also be queued or running. No outcome can be excluded.</p></div>
 
 
@@ -111,7 +113,7 @@ observation stuck = and {
 
 
 
-<div class="quiz"><p><strong>Recall: which answer tells a pod to stop leading?</strong></p><button type="button"><code>GatewayBusy</code>, try later</button><button type="button" data-ok><code>StaleLeader</code>, epoch outdated</button><button type="button"><code>NotActivated</code>, register first</button><p class="why" role="status">The pod must also not assign itself a newer epoch.</p></div>
+<div class="quiz"><p><strong>Recall: which answer tells a pod to stop leading?</strong></p><button type="button"><code>RowBusy</code>, try later</button><button type="button" data-ok><code>StaleLeader</code>, epoch outdated</button><button type="button"><code>NotActivated</code>, register first</button><p class="why" role="status">The pod must also not assign itself a newer epoch.</p></div>
 
 
 

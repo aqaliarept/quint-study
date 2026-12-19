@@ -58,7 +58,8 @@
 }
 </code></pre>
 <ul>
-<li><code>x == 1</code> tests the current state. <code>x&#39; = 1</code> sets the value in the next state.</li>
+<li><code>type Phase = Free | Held</code> defines a type with exactly these two values. A typo such as <code>Hled</code> is a compile error. With strings such as <code>&quot;HELD&quot;</code> the typo <code>&quot;HLED&quot;</code> compiles, and a guard that compares with it is never true.</li>
+<li><code>phase == Free</code> tests the current state. <code>phase&#39; = Held</code> sets the value in the next state.</li>
 <li><a href="https://quint.sh/docs/lang#block-conjunctions"><code>all { }</code></a>: every line must hold. If a guard is false, the action is disabled and no state changes.</li>
 <li><a href="https://quint.sh/docs/lang#block-disjunctions"><code>any { }</code></a>: one of the listed actions happens, and the model does not specify which. This is how a model covers every schedule.</li>
 <li>Each action must assign <strong>every</strong> variable. For an unchanged variable, write <code>uses&#39; = uses</code>.</li>

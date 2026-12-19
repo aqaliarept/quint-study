@@ -32,9 +32,59 @@ action step = {
   any { serve(t), /* ... */ }
 }
 </code></pre>
-<p><code>...s</code> copies all other fields, so you do not need to write <code>x&#39; = x</code> for them. <code>...s</code> may also be written last. Both forms work.</p>
+<p><strong>Records.</strong> <code>{ waiting: Set[int], served: Set[int], total: int }</code> is a record type with three named fields. <code>s.waiting</code> reads one field. <code>{ ...s, waiting: ... }</code> builds a new record: <code>...s</code> copies all other fields, so you do not need to write <code>x&#39; = x</code> for them. <code>...s</code> may also be written last. Both forms work.</p>
+<p>When the whole state is one record <code>s</code>, an action can assign it without <code>all { }</code>, for example <code>action init = s&#39; = { waiting: Set(1, 2, 3), served: Set(), total: 0 }</code>.</p>
+<p><strong>Sets.</strong> A <code>Set[int]</code> is a collection of integers without order and without duplicates.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Expression</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>Set()</code></td>
+<td>the empty set</td>
+</tr>
+<tr>
+<td><code>Set(1, 2)</code></td>
+<td>the set of 1 and 2</td>
+</tr>
+<tr>
+<td><code>1.to(3)</code></td>
+<td><code>Set(1, 2, 3)</code></td>
+</tr>
+<tr>
+<td><code>S.contains(x)</code></td>
+<td>true if <code>x</code> is in <code>S</code></td>
+</tr>
+<tr>
+<td><code>x.in(S)</code></td>
+<td>the same as <code>S.contains(x)</code>, for example <code>phase.in(Set(Busy, Unknown))</code></td>
+</tr>
+<tr>
+<td><code>S.union(Set(x))</code></td>
+<td><code>S</code> with <code>x</code> added</td>
+</tr>
+<tr>
+<td><code>S.exclude(Set(x))</code></td>
+<td><code>S</code> without <code>x</code></td>
+</tr>
+<tr>
+<td><code>S.intersect(T)</code></td>
+<td>the elements that are in both <code>S</code> and <code>T</code>. <code>S.intersect(T) == Set()</code> means that they have none in common.</td>
+</tr>
+<tr>
+<td><code>S.size()</code></td>
+<td>the number of elements</td>
+</tr>
+</tbody></table></div>
+<p><strong>Parameters and <code>nondet</code>.</strong> <code>serve(t)</code> is an action with a parameter. The line <code>nondet t = Set(1, 2, 3).oneOf()</code> chooses the value of <code>t</code> for this step. <code>quint run</code> picks a random value in each step. <code>quint verify</code> tries every value, so the check covers each token. The <code>nondet</code> line comes before <code>any</code>, because the value must exist before the actions that use it. All actions in the <code>any</code> receive the same <code>t</code>, and one of them happens.</p>
+<p><strong>Constants.</strong> <code>pure val Tokens = 1.to(3)</code> names a fixed value. It does not depend on the state, and <code>nondet t = Tokens.oneOf()</code> uses it like any other set.</p>
+<p><strong>What our service can read.</strong> <code>created</code> counts the resources that exist at the provider. The real service cannot read this number. It learns about the provider only from replies. So no guard of our service&#39;s actions reads <code>created</code>, and only invariants use it. A guard that reads <code>created</code> would model a service that knows what the provider did without being told. The file comment <code>never used in a guard</code> in lesson 4 states the same rule. Lesson 15 adds one exception: an action that stands for an explicit query to the provider, such as listing its resources, may read what that query returns.</p>
 <h2>Exercises</h2>
-<section class="exercise"><h3>Exercise 5.1: Token transitions</h3><p>Complete <code>send</code>, <code>apiCreate</code> and the <code>singleUse</code> invariant in <code>exercises/05/soup.qnt</code>, then:</p>
+<section class="exercise"><h3>Exercise 5.1: Token transitions</h3><p>In <code>exercises/05/soup.qnt</code> the state is one record. <code>counter</code> is the number of the last token issued. <code>ready</code>, <code>inFlight</code> and <code>ok</code> hold the tokens in each stage, and <code>created</code> counts the resources at the provider. <code>issue</code> adds a new token to <code>ready</code>, up to 3 tokens. <code>step</code> picks a token <code>t</code> and runs <code>issue</code>, <code>send(t)</code> or <code>apiCreate(t)</code>.</p>
+<p>Complete <code>send</code>, <code>apiCreate</code> and the <code>singleUse</code> invariant, then:</p>
 <pre><code class="language-bash">quint verify exercises/05/soup.qnt --backend=tlc --invariant=singleUse   # expect [ok]
 ./check 5.1
 </code></pre>
@@ -64,7 +114,8 @@ invariant singleUse = and {
 
 
 
-<section class="exercise"><h3>Exercise 5.2: Find the bug in an atomic model</h3><p><code>exercises/05/atomic.qnt</code> resets after a timeout and passes its invariant. Before running it, decide whether it is safe. Then split <code>callApi</code> into three actions, as described in the file.</p>
+<section class="exercise"><h3>Exercise 5.2: Find the bug in an atomic model</h3><p><code>exercises/05/atomic.qnt</code> resets after a timeout and passes its invariant. <code>reserve</code> sets the phase to <code>Busy</code> and issues one new token into <code>ready</code>, for at most 2 tokens. <code>timeoutAndReset</code> returns the phase to <code>Idle</code> and empties <code>ready</code>, which cancels the request if it was not sent yet. <code>callApi(t)</code> sends token <code>t</code>, creates the resource and records <code>Created</code>, all in one step.</p>
+<p>Before running it, decide whether it is safe. Then split <code>callApi</code> into three actions, as described in the file.</p>
 <pre><code class="language-bash">quint run exercises/05/atomic.qnt
 quint verify exercises/05/atomic.qnt --backend=tlc --invariant=noDuplicateResource   # before: [ok], after: [violation]
 ./check 5.2
@@ -92,7 +143,7 @@ action step = {
 }
 </code></pre>
 <p><strong>Why the atomic model passes.</strong> <code>callApi</code> increments <code>created</code> and sets <code>phase</code> to <code>Created</code> in the same step. No action leaves <code>Created</code>, so <code>created</code> never exceeds 1. TLC finds 7 distinct states and reports <code>[ok]</code>.</p>
-<p><strong>Why the split model fails.</strong> <code>timeoutAndReset</code> clears only <code>ready</code>. A token that was already sent is in <code>inFlight</code> or <code>ok</code>, and <code>apiCreate</code> for it stays enabled after the reset. TLC&#39;s shortest counterexample has 7 steps: <code>reserve</code>, <code>send(1)</code>, <code>apiCreate(1)</code>, <code>timeoutAndReset</code>, <code>reserve</code>, <code>send(2)</code>, <code>apiCreate(2)</code>, ending with <code>created = 2</code>. <code>apiCreate(1)</code> can also come after the timeout, with the same result. The protocol had this bug from the start. The atomic model could not represent it, because in that model no timeout can happen between sending and creating.</p>
+<p><strong>Why the split model fails.</strong> <code>timeoutAndReset</code> clears only <code>ready</code>. A token that was already sent is in <code>inFlight</code> or <code>ok</code>, and <code>apiCreate</code> for it stays enabled after the reset. TLC prints a counterexample of about 7 steps, for example <code>reserve</code>, <code>send(1)</code>, <code>apiCreate(1)</code>, <code>timeoutAndReset</code>, <code>reserve</code>, <code>send(2)</code>, <code>apiCreate(2)</code>, ending with <code>created = 2</code>. The order differs between runs. <code>apiCreate(1)</code> can also come after the timeout or after the second <code>reserve</code>, and some runs add a <code>confirm(1)</code>. The result is the same: two resources. The protocol had this bug from the start. The atomic model could not represent it, because in that model no timeout can happen between sending and creating.</p>
 <p><strong>What the check tests.</strong> After <code>reserve</code>, the actions <code>send(1)</code>, <code>apiCreate(1)</code> and <code>confirm(1)</code> must be three separate steps with the expected intermediate states. After <code>send(1)</code>, <code>timeoutAndReset</code> must still leave token 1 in <code>inFlight</code>. <code>quint run</code> must find a state with <code>s.created &gt; 1</code>.</p>
 </details></section>
 

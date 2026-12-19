@@ -7,17 +7,17 @@ module gate {
   type Row = { epoch: int, counter: int, phase: Phase }
 
   // What the database answers to "may I send a request?"
-  type Answer = StaleLeader | NotActivated | GatewayBusy | Granted(int)
+  type Answer = StaleLeader | NotActivated | RowBusy | Granted(int)
 
   // 11.1: compare the caller's epoch with the row.
   //   older than the row  -> StaleLeader
   //   newer than the row  -> NotActivated
-  //   equal, row not Idle -> GatewayBusy
+  //   equal, row not Idle -> RowBusy
   //   otherwise           -> Granted(the next counter value)
   pure def answer(row: Row, epoch: int): Answer =
     if (epoch < row.epoch) StaleLeader
     else if (epoch > row.epoch) NotActivated
-    else if (row.phase != Idle) GatewayBusy
+    else if (row.phase != Idle) RowBusy
     else Granted(row.counter + 1)
 
   type State = {

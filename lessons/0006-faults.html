@@ -32,6 +32,7 @@
 <td>nothing; the client only stops waiting</td>
 </tr>
 </tbody></table></div>
+<p>A token in <code>ready</code> is a <strong>grant</strong>: a permission that the database has issued and the process has not used yet. The action for the first row is therefore called <code>loseGrant</code>.</p>
 <p><strong>The database row survives all of these faults.</strong> The protocol relies on this: <code>Busy</code> is <strong>committed before</strong> the request is sent, so it persists after the process, the connection or the lease ends.</p>
 <p><strong>Provider side.</strong> A closed TCP connection or a killed process does not cancel anything at the provider. After a timeout, the request may be lost, queued, running, done or refused. The client cannot tell which.</p>
 <h2>The only safe transition back to Idle</h2>
@@ -60,10 +61,11 @@
 <td>no</td>
 </tr>
 </tbody></table></div>
-<p><strong>Final means final.</strong> A <code>202 Accepted</code> is a reply, but the work is still in progress. Confirm only when the request can have no further effect.</p>
+<p><strong>Which replies confirm.</strong> A <code>202 Accepted</code> is a reply, but the work is still in progress, so it is neither a success nor a refusal. Confirm only when the request can have no further effect.</p>
 <p><strong>Matching replies.</strong> <code>active</code> holds the token the row is waiting for. A late reply to an old request therefore cannot confirm a newer one.</p>
 <h2>Exercises</h2>
-<section class="exercise"><h3>Exercise 6.1: Three faults</h3><p>Complete <code>loseGrant</code>, <code>loseReply</code> and <code>timeout</code> in <code>exercises/06/faults.qnt</code>, then <code>./check 6.1</code>.</p>
+<section class="exercise"><h3>Exercise 6.1: Three faults</h3><p><code>exercises/06/faults.qnt</code> extends the token model of lesson 5. The database row is <code>phase</code>, <code>counter</code> (the last token issued) and <code>active</code> (the token the row waits for). <code>ready</code>, <code>inFlight</code> and <code>ok</code> are the stages from lesson 5, and <code>failed</code> holds refusals on their way back. <code>reserve</code>, <code>send</code>, <code>apiCreate</code> and <code>confirmSuccess</code> are complete. <code>confirmSuccess(t)</code> accepts a success for the active token in <code>Busy</code> or <code>Unknown</code>.</p>
+<p>Complete <code>loseGrant</code>, <code>loseReply</code> and <code>timeout</code>, then <code>./check 6.1</code>.</p>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action loseGrant(t) = all {
@@ -92,6 +94,7 @@ action timeout = all {
 
 <section class="exercise"><h3>Exercise 6.2: Definitive failure</h3><p>In the same file, complete <code>apiReject</code> and <code>confirmFailure</code>, then:</p>
 <pre><code class="language-bash">quint verify exercises/06/faults.qnt --backend=tlc --invariant=noDuplicateResource   # expect [ok]
+quint verify exercises/06/faults.qnt --backend=tlc --observation=provisioned        # expect [observed]: the row can still reach Created
 ./check 6.2
 </code></pre>
 <details><summary>Answer and explanation (open after your own attempt)</summary>

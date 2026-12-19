@@ -11,7 +11,7 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 7 of 20</p>
 <h1>Leases and stale leaders</h1>
 <p><em>After this lesson you can model a leader that has lost its lease but does not know it.</em></p>
-<p><strong>Setup.</strong> The service runs as several replicas. One of them, the leader, does the work. A <strong>lease</strong> is leadership with an expiry time. The leader renews it. If it stops renewing, another replica takes over.</p>
+<p><strong>Setup.</strong> The service runs as several pods in Kubernetes, all with the same code. One of them, the leader, does the work. A <strong>lease</strong> is leadership with an expiry time. The leader renews it. If it stops renewing, another pod takes over.</p>
 <p><strong>Problem.</strong> The old leader may be paused by garbage collection, frozen with its VM, or cut off from the network. It can keep acting after its lease has expired. The Kubernetes client library states that its leader election <a href="https://pkg.go.dev/k8s.io/client-go/tools/leaderelection">&quot;does not guarantee that only one client is acting as a leader (a.k.a. fencing)&quot;</a>. Two leaders acting at the same time is called <strong>split-brain</strong>.</p>
 <p><strong>Model.</strong> The model keeps two separate values:</p>
 <ul>
@@ -19,15 +19,16 @@
 <li><code>localEpoch</code>: the epoch each pod <em>believes</em> is current, a map from pod to number</li>
 </ul>
 <p>A pod with <code>0 &lt; localEpoch &lt; epoch</code> is a <strong>zombie</strong>: a former leader that can still act after losing its lease.</p>
-<pre><code class="language-quint">pure val Nodes = Set(1, 2)
+<pre><code class="language-quint">pure val Pods = Set(1, 2)
 var seen: int -&gt; int                       // a map
 
-seen&#39; = Nodes.mapBy(_ =&gt; 0)                // build: every key gets 0
+seen&#39; = Pods.mapBy(_ =&gt; 0)                 // build: every key gets 0
 seen.get(1)                                // read
 seen&#39; = seen.set(1, 5)                     // update one key
-Nodes.exists(n =&gt; seen.get(n) &gt; 0)         // at least one
-Nodes.forall(n =&gt; seen.get(n) &gt;= 0)        // every one
+Pods.exists(p =&gt; seen.get(p) &gt; 0)          // at least one
+Pods.forall(p =&gt; seen.get(p) &gt;= 0)         // every one
 </code></pre>
+<p>In <code>exercises/07/lease.qnt</code> the state has three fields: <code>leaseOwner</code> (0 means nobody), <code>epoch</code> and <code>localEpoch</code>. <code>MaxEpoch = 3</code> limits the number of elections, so the model has finitely many states.</p>
 <section class="exercise"><h3>Exercise 7.1: Elect and expire without notifying the old leader</h3><p>Complete <code>exercises/07/lease.qnt</code>. The key decision is what <code>expire</code> does <strong>not</strong> change. Then:</p>
 <pre><code class="language-bash">quint verify exercises/07/lease.qnt --backend=tlc --invariant=epochsUnique   # expect [ok]
 ./check 7.1
@@ -62,10 +63,17 @@ invariant epochsUnique = Pods.forall(p =&gt; Pods.forall(q =&gt;
 
 <h2>Checking the Kubernetes API for the old pod</h2>
 <p><strong>Proposal.</strong> Take over only if a direct API read returns 404 for the old pod.</p>
+<p><strong>Pod and process.</strong> A pod is an object in the Kubernetes API, with a name and a UID. The service&#39;s process runs in a container inside the pod. If the container restarts, the pod keeps its name and UID, and only the process is new. To identify one running process exactly, the process can generate a random ID at startup and use it as its owner ID.</p>
 <p><strong>Why it fails.</strong> The Kubernetes API stores pod objects. It does not report whether the container process is still running. When a pod is force-deleted, its object is removed <a href="https://kubernetes.io/docs/tasks/run-application/force-delete-stateful-set-pod/">without waiting for the kubelet to confirm</a> that the process has stopped. A fully consistent read does not change this.</p>
 <p><strong>Cost.</strong> If the process hangs while its object still exists, takeover waits forever. If the API is unreachable, the only safe reaction is not to take over (<strong>fail closed</strong>).</p>
 <p><strong>What works.</strong> Proof that the old machine cannot act, such as a confirmed power-off. This is known as STONITH, &quot;shoot the other node in the head&quot;.</p>
-<section class="exercise"><h3>Exercise 7.2: Pod check versus power-off</h3><p>Complete both takeover guards in <code>exercises/07/podcheck.qnt</code>. Predict which one is safe, then:</p>
+<section class="exercise"><h3>Exercise 7.2: Pod check versus power-off</h3><p><code>exercises/07/podcheck.qnt</code> keeps the lease (<code>owner</code>, <code>last</code>) next to two views of the pods: <code>objects</code> is what the Kubernetes API stores, and <code>acting</code> is the set of processes that really act as leader. <code>confirmedOff</code> holds the machines whose power-off the hypervisor confirmed. Three constructs are new:</p>
+<ul>
+<li><code>def becomeLeader(p) = { ...s, owner: p, last: p, ... }</code> defines a helper that returns a new state. Actions use it as <code>s&#39; = becomeLeader(p)</code>. Unlike a <code>pure val</code>, a <code>def</code> may read the state <code>s</code>.</li>
+<li><code>s.acting.size() &lt;= 1</code> uses <code>size</code> from lesson 5: at most one process acts as leader.</li>
+<li><code>s&#39; = s</code> in <code>step</code> is a step that changes nothing. It lets the system stay in any state, so a <code>quint run</code> trace does not stop when no other action is enabled. The checks in this course give the same results without it: TLC, as used here, does not report a state without an enabled action as an error.</li>
+</ul>
+<p>Complete both takeover guards. Predict which one is safe, then:</p>
 <pre><code class="language-bash">quint verify exercises/07/podcheck.qnt --backend=tlc --invariant=oneActingLeader                      # pod check
 quint verify exercises/07/podcheck.qnt --backend=tlc --invariant=oneActingLeader --step=powerOffStep  # power-off
 ./check 7.2

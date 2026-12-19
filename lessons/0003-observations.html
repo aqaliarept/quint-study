@@ -16,13 +16,100 @@
 <pre><code class="language-quint">invariant   neverTwice = created &lt;= 1        // must hold everywhere
 observation recovered  = retries &gt; 0 and ok  // must be reached somewhere
 </code></pre>
-<p><code>quint run</code> reports how many traces reach each observation. To print one such trace, and fail if none exists:</p>
-<pre><code class="language-bash">quint run file.qnt --observation=recovered
+<p>Two commands check an observation:</p>
+<ul>
+<li><code>quint run</code> samples random traces and counts how many of them reach each observation.</li>
+<li><code>quint verify --backend=tlc --observation=NAME</code> searches every reachable state. It stops at the first state where <code>NAME</code> is true and prints the trace that leads there. If no reachable state has <code>NAME</code>, it says so and exits with code 1.</li>
+</ul>
+<p><strong>Example.</strong> A request that can fail up to twice and can succeed at any attempt. Save it as <code>attempts.qnt</code> in a folder of your choice, and run the commands below in that folder:</p>
+<pre><code class="language-quint">module attempts {
+  var retries: int
+  var ok: bool
+
+  action init = all { retries&#39; = 0, ok&#39; = false }
+
+  action attemptFails = all { not(ok), retries &lt; 2, retries&#39; = retries + 1, ok&#39; = ok }
+  action attemptWorks = all { not(ok), retries&#39; = retries, ok&#39; = true }
+
+  action step = any { attemptFails, attemptWorks }
+
+  invariant atMostTwoRetries = retries &lt;= 2
+  observation recovered = retries &gt; 0 and ok   // succeeded after at least one failure
+}
 </code></pre>
-<p><code>quint verify</code> has no observations. To check exhaustively that a state is reachable, give TLC the opposite condition as the invariant. A violation is then the result you want: TLC prints a trace that reaches the state. <code>[ok]</code> means that no reachable state satisfies it.</p>
-<pre><code class="language-bash">quint verify file.qnt --backend=tlc --invariant=&#39;not(recovered)&#39;   # expect [violation]
+<p><strong>Experiment 1: the model as written.</strong></p>
+<pre><code class="language-bash">quint run attempts.qnt
 </code></pre>
-<p><strong>0.00%</strong> means either the state is unreachable or the traces are too short. Try <code>--max-steps=100</code> before you change the model.</p>
+<pre><code class="language-text">[State 0] { ok: false, retries: 0 }
+[State 1] { ok: false, retries: 1 }
+[State 2] { ok: false, retries: 2 }
+[State 3] { ok: true, retries: 2 }
+[ok] No violation found (24ms at 416667 traces/second).
+Observations:
+recovered was observed in 5001 trace(s) out of 10000 explored (50.01%)
+</code></pre>
+<p>The printed trace and the numbers change from run to run. <code>[ok]</code> is about the invariant <code>atMostTwoRetries</code>: no sampled state broke it. The last line is about the observation: about half of the random traces reached <code>recovered</code>.</p>
+<pre><code class="language-bash">quint verify attempts.qnt --backend=tlc --observation=recovered
+</code></pre>
+<pre><code class="language-text">Error: Invariant q_noObservation0 is violated.
+Error: The behavior up to this point is:
+State 1: &lt;Initial predicate&gt;
+/\ ok = FALSE
+/\ retries = 0
+
+State 2: &lt;attemptFails line 25, col 17 to line 25, col 71 of module attempts&gt;
+/\ ok = FALSE
+/\ retries = 1
+
+State 3: &lt;attemptWorks line 30, col 17 to line 30, col 57 of module attempts&gt;
+/\ ok = TRUE
+/\ retries = 1
+
+6 states generated, 6 distinct states found, 0 states left on queue.
+[observed] Observed recovered, which stopped the run (467ms).
+</code></pre>
+<p>Read the last line first: <code>recovered</code> is reachable. States 1 to 3 are a trace that reaches it: one failed attempt, then a successful one. In this model no shorter trace exists, because <code>recovered</code> needs at least one failure and one success. The two <code>Error</code> lines come from how Quint runs the search. It gives TLC the invariant &quot;<code>recovered</code> is never true&quot;, and TLC reports the state that breaks it. They do not mean that the model has a bug.</p>
+<p><strong>Experiment 2: a guard that blocks recovery.</strong> Change <code>attemptWorks</code> so that only the first attempt can succeed:</p>
+<pre><code class="language-quint">  action attemptWorks = all { not(ok), retries == 0, retries&#39; = retries, ok&#39; = true }
+</code></pre>
+<pre><code class="language-bash">quint run attempts.qnt
+</code></pre>
+<pre><code class="language-text">[State 0] { ok: false, retries: 0 }
+[State 1] { ok: false, retries: 1 }
+[State 2] { ok: false, retries: 2 }
+[warning] No violation found, but no trace reached recovered (22ms at 454545 traces/second).
+Observations:
+recovered was observed in 0 trace(s) out of 10000 explored (0.00%)
+</code></pre>
+<p>The invariant still holds, and none of the 10000 random traces reached <code>recovered</code>. From this alone, <code>recovered</code> may be unreachable, or the traces may be too short to reach it.</p>
+<pre><code class="language-bash">quint verify attempts.qnt --backend=tlc --observation=recovered
+</code></pre>
+<pre><code class="language-text">4 states generated, 4 distinct states found, 0 states left on queue.
+[not observed] No reachable state satisfies recovered (492ms).
+error: Observation not reached
+</code></pre>
+<p>TLC visited all 4 reachable states, and none of them has <code>recovered</code>. This is a definite answer for this model: after a failure, the request can never succeed. The invariant <code>atMostTwoRetries</code> passes in both experiments, so only the observation shows the defect.</p>
+<p><strong>Summary.</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th><code>recovered</code> is reachable</th>
+<th><code>recovered</code> is not found</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>quint run</code></td>
+<td><code>observed in N trace(s)</code> with N &gt; 0</td>
+<td><code>observed in 0 trace(s)</code>: unreachable, or the traces are too short</td>
+</tr>
+<tr>
+<td><code>quint verify --backend=tlc --observation=recovered</code></td>
+<td><code>[observed]</code> and a trace, exit code 0</td>
+<td><code>[not observed] No reachable state satisfies recovered</code>, exit code 1: unreachable</td>
+</tr>
+</tbody></table></div>
+<p>When <code>quint run</code> reports <strong>0.00%</strong>, try <code>--max-steps=100</code>, or run <code>quint verify</code> for a definite answer. Do this before you change the model. <code>quint run --observation=recovered</code> prints one random trace that reaches <code>recovered</code>.</p>
 <h2>Recall</h2>
 <div class="quiz"><p><strong>After a lost reply, which phase is honest?</strong></p><button type="button"><code>Idle</code>, nothing has happened</button><button type="button"><code>Created</code>, it has succeeded</button><button type="button" data-ok><code>Unknown</code>, we cannot tell</button><p class="why" role="status"><code>Unknown</code> is central to the design in this course. It blocks a second create until there is evidence of the outcome.</p></div>
 
@@ -31,7 +118,7 @@ observation recovered  = retries &gt; 0 and ok  // must be reached somewhere
 <h2>Exercises</h2>
 <section class="exercise"><h3>Exercise 3.1: A model that does nothing</h3><p><code>exercises/03/dead.qnt</code> passes its invariant. Write the observation, run it, then find the guard that is never true.</p>
 <pre><code class="language-bash">quint run exercises/03/dead.qnt
-quint verify exercises/03/dead.qnt --backend=tlc --invariant=&#39;not(provisioned)&#39;   # before the fix: [ok], after: [violation]
+quint verify exercises/03/dead.qnt --backend=tlc --observation=provisioned   # before the fix: [not observed]; after: [observed]
 ./check 3.1
 </code></pre>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
@@ -45,8 +132,8 @@ quint verify exercises/03/dead.qnt --backend=tlc --invariant=&#39;not(provisione
 observation provisioned = phase == Created
 </code></pre>
 <p><strong>Idea.</strong> <code>reserve</code> is the only action that enters <code>Busy</code>, and it sets <code>attempts</code> to 1 in the same step. No action leaves <code>Busy</code> except <code>create</code>, so in every state with <code>phase == Busy</code> the value of <code>attempts</code> is 1. The guards <code>phase == Busy</code> and <code>attempts == 0</code> are never true together, and <code>create</code> is never enabled. <code>attempts &gt;= 1</code> also works.</p>
-<p><strong>Before the fix.</strong> <code>quint run</code> prints <code>[warning] No violation found, but no trace reached provisioned</code> and <code>provisioned was observed in 0 trace(s) out of 10000 explored (0.00%)</code>. Every trace has 2 states: <code>init</code> and <code>reserve</code>. TLC with <code>--invariant=&#39;not(provisioned)&#39;</code> reports <code>[ok]</code> after 2 distinct states, which proves that <code>Created</code> is unreachable. <code>noDuplicateResource</code> holds because <code>created</code> stays 0.</p>
-<p><strong>After the fix.</strong> <code>provisioned</code> is observed in 100% of the traces, and TLC reports a violation with the trace <code>init</code>, <code>reserve</code>, <code>create</code>.</p>
+<p><strong>Before the fix.</strong> <code>quint run</code> prints <code>[warning] No violation found, but no trace reached provisioned</code> and <code>provisioned was observed in 0 trace(s) out of 10000 explored (0.00%)</code>. Every trace has 2 states: <code>init</code> and <code>reserve</code>. <code>quint verify --observation=provisioned</code> reports <code>[not observed] No reachable state satisfies provisioned</code> after 2 distinct states, so <code>Created</code> is unreachable. <code>noDuplicateResource</code> holds because <code>created</code> stays 0.</p>
+<p><strong>After the fix.</strong> <code>provisioned</code> is observed in 100% of the traces. <code>quint verify</code> reports <code>[observed] Observed provisioned</code> with the trace <code>init</code>, <code>reserve</code>, <code>create</code>.</p>
 <p><strong>What the check tests.</strong> <code>provisioned</code> must be true exactly when <code>phase == Created</code>, <code>Created</code> must be reachable, and <code>created &lt;= 1</code> must still hold.</p>
 </details></section>
 
@@ -56,7 +143,7 @@ observation provisioned = phase == Created
 
 <section class="exercise"><h3>Exercise 3.2: Turn requirements into observations</h3><p>In <code>exercises/03/stories.qnt</code>, write three observations from the three sentences in the file, then <code>./check 3.2</code>. When it passes, print a trace that ends in an orphaned resource:</p>
 <pre><code class="language-bash">quint run exercises/03/stories.qnt --observation=orphan
-quint verify exercises/03/stories.qnt --backend=tlc --invariant=&#39;not(orphan)&#39;   # expect [violation]
+quint verify exercises/03/stories.qnt --backend=tlc --observation=orphan   # expect [observed]
 </code></pre>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
@@ -70,7 +157,7 @@ observation gaveUpEmpty = phase == Unknown and created == 0
 observation replyLost = phase == Busy and created == 1
 </code></pre>
 <p><strong>Idea.</strong> Each sentence states two facts: what our database records (<code>phase</code>) and what exists at the provider (<code>created</code>). Each fact becomes one condition. &quot;Does not know the outcome&quot; and &quot;gave up&quot; both describe <code>Unknown</code>, the phase after <code>timeout</code>. &quot;Still Busy&quot; is <code>Busy</code>.</p>
-<p><strong>Results.</strong> <code>quint run</code> reaches each observation in about a third of the traces. The orphan trace has 4 states: <code>init</code>, <code>reserve</code>, <code>createReplyLost</code>, <code>timeout</code>. The provider created the resource, the reply was lost, and the timeout moved our database to <code>Unknown</code>. TLC reports the same trace as its counterexample to <code>not(orphan)</code>.</p>
+<p><strong>Results.</strong> <code>quint run</code> reaches each observation in about a third of the traces. The orphan trace has 4 states: <code>init</code>, <code>reserve</code>, <code>createReplyLost</code>, <code>timeout</code>. The provider created the resource, the reply was lost, and the timeout moved our database to <code>Unknown</code>. <code>quint verify --observation=orphan</code> reports <code>[observed]</code> with the same trace.</p>
 <p><strong>What the check tests.</strong> Each observation must be true in exactly the reachable states that the sentence describes, and each must be reachable.</p>
 </details></section>
 

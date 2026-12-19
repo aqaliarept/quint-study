@@ -8,11 +8,12 @@ module commit {
   type State = {
     row: int,               // database: whose request reserved the row, 0 = Idle
     memory: int -> Memory,
+    sent: int,              // requests sent so far, by all pods (only for the bound)
     inFlight: int, created: int,
   }
   var s: State
 
-  action init = s' = { row: 0, memory: Pods.mapBy(_ => Nothing), inFlight: 0, created: 0 }
+  action init = s' = { row: 0, memory: Pods.mapBy(_ => Nothing), sent: 0, inFlight: 0, created: 0 }
 
   def remember(p, m) = s.memory.set(p, m)
 
@@ -45,9 +46,11 @@ module commit {
     false, s' = { ...s, row: s.row }, // TODO
   }
 
+  // Bound: at most 2 requests are ever sent, so TLC finishes even when an
+  // unsafe step sends again and again. A duplicate needs only 2.
   action send(p) = all {
-    s.memory.get(p) == MaySend,
-    s' = { ...s, memory: remember(p, Sent), inFlight: s.inFlight + 1 },
+    s.memory.get(p) == MaySend, s.sent < 2,
+    s' = { ...s, memory: remember(p, Sent), sent: s.sent + 1, inFlight: s.inFlight + 1 },
   }
   action apiCreate = all {
     s.inFlight > 0, s' = { ...s, inFlight: s.inFlight - 1, created: s.created + 1 },
@@ -66,8 +69,8 @@ module commit {
 
   // Tempting 1: "RETURNING gave me a number, so I can send."
   action sendWhileUnsure(p) = all {
-    s.memory.get(p) == Unsure,
-    s' = { ...s, memory: remember(p, Sent), inFlight: s.inFlight + 1 },
+    s.memory.get(p) == Unsure, s.sent < 2,
+    s' = { ...s, memory: remember(p, Sent), sent: s.sent + 1, inFlight: s.inFlight + 1 },
   }
   action hastyStep = { nondet p = Pods.oneOf() any { step, sendWhileUnsure(p) } }
 

@@ -11,7 +11,7 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 11 of 20</p>
 <h1>Epoch and counter checks in the database</h1>
 <p><em>After this lesson you can issue permissions that a stale leader cannot obtain.</em></p>
-<p><strong>Problem.</strong> Every request now needs a permission from the database. This lesson defines what the database checks before it grants one. A <strong>zombie</strong> is an old leader that still believes it leads.</p>
+<p><strong>Problem.</strong> Lesson 8 showed that a stale request can be rejected only by a receiver that compares the epoch in the same step as the effect. The cloud provider cannot compare epochs. The database row can: it already records <code>Busy</code> (lesson 10), and one transaction can compare the epoch and grant the request. So every request now needs a permission from the database. This lesson defines what the database checks before it grants one. A <strong>zombie</strong> is an old leader that still believes it leads.</p>
 <p><strong>First idea: one counter.</strong> Each request increments it in the database and gets a unique number. Two leaders never get the same one. This is not sufficient:</p>
 <div class="trace"><script type="application/json">[{"a":"init","s":{"counter":"100","old leader":"idle","new leader":"idle"},"n":"Both believe they lead."},
 {"a":"old leader asks","s":{"counter":"101","old leader":"has 101"}},
@@ -65,7 +65,7 @@
 <td>register it first</td>
 </tr>
 <tr>
-<td><code>GatewayBusy</code></td>
+<td><code>RowBusy</code></td>
 <td>a request may be in flight</td>
 <td>wait</td>
 </tr>
@@ -88,11 +88,11 @@ match book(3) { | Seat(n) =&gt; n | _ =&gt; 0 }       // 4
 <pre><code class="language-quint">pure def answer(row: Row, epoch: int): Answer =
   if (epoch &lt; row.epoch) StaleLeader
   else if (epoch &gt; row.epoch) NotActivated
-  else if (row.phase != Idle) GatewayBusy
+  else if (row.phase != Idle) RowBusy
   else Granted(row.counter + 1)
 </code></pre>
 <p><strong>Idea.</strong> The two epoch comparisons come first because they decide whether the caller may ask at all. The phase matters only for a caller whose epoch matches the row. <code>Granted</code> carries <code>counter + 1</code>, the number <code>request</code> then writes into the row.</p>
-<p><strong>Why the order matters.</strong> If the <code>Busy</code> check comes first, a stale leader that asks while a request is running gets <code>GatewayBusy</code>. It waits and asks again, and it does not learn that it must stop leading. A new leader in the same situation also gets <code>GatewayBusy</code> and does not register its epoch, so the old leader can still be granted the next request once the row is <code>Idle</code>. The second test of <code>./check 11.1</code> asks with epochs 1 and 3 against a <code>Busy</code> row with epoch 2 and expects <code>StaleLeader</code> and <code>NotActivated</code>.</p>
+<p><strong>Why the order matters.</strong> If the <code>Busy</code> check comes first, a stale leader that asks while a request is running gets <code>RowBusy</code>. It waits and asks again, and it does not learn that it must stop leading. A new leader in the same situation also gets <code>RowBusy</code> and does not register its epoch, so the old leader can still be granted the next request once the row is <code>Idle</code>. The second test of <code>./check 11.1</code> asks with epochs 1 and 3 against a <code>Busy</code> row with epoch 2 and expects <code>StaleLeader</code> and <code>NotActivated</code>.</p>
 </details></section>
 
 
@@ -103,6 +103,7 @@ match book(3) { | Seat(n) =&gt; n | _ =&gt; 0 }       // 4
 <ul>
 <li>Activation changes <code>epoch</code> and <strong>nothing else</strong>. <code>Busy</code> and the counter are kept, because the old request may still be running.</li>
 <li>A pod that receives <code>StaleLeader</code> must never create a higher epoch itself. Only the election issues epochs.</li>
+<li>The outcome of an old request is still recorded after a newer epoch is activated. If epoch 8 is active and the request of epoch 7 finishes, the old leader records the outcome. This step must not compare with the current epoch, or the row of the old request could never leave <code>Busy</code>. A real row stores the epoch and number of the request, and the completion is compared with those. In the model, <code>complete</code> has no epoch check for this reason.</li>
 </ul>
 <section class="exercise"><h3>Exercise 11.2: Activation rules</h3><p>Complete <code>activate</code>, <code>grantInGap</code> and <code>onlyIssuedEpochs</code>, then <code>./check 11.2</code>. Then run the self-promotion variant:</p>
 <pre><code class="language-bash">quint verify exercises/11/gate.qnt --backend=tlc --invariant=onlyIssuedEpochs                         # expect [ok]

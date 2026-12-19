@@ -122,7 +122,7 @@ const X = {
     reach('Done is reachable', 's.row == Done'),
     tlc('the durable version is safe in every state', ['--invariant=noDuplicateResource']) ] },
   '11.1': { file: '11/gate.qnt', checks: [
-    tests('the four answers', 'run aTest = init.expect(and { answer({ epoch: 2, counter: 7, phase: Idle }, 1) == StaleLeader, answer({ epoch: 2, counter: 7, phase: Idle }, 3) == NotActivated, answer({ epoch: 2, counter: 7, phase: Busy }, 2) == GatewayBusy, answer({ epoch: 2, counter: 7, phase: Idle }, 2) == Granted(8) })'),
+    tests('the four answers', 'run aTest = init.expect(and { answer({ epoch: 2, counter: 7, phase: Idle }, 1) == StaleLeader, answer({ epoch: 2, counter: 7, phase: Idle }, 3) == NotActivated, answer({ epoch: 2, counter: 7, phase: Busy }, 2) == RowBusy, answer({ epoch: 2, counter: 7, phase: Idle }, 2) == Granted(8) })'),
     tests('a stale leader hears StaleLeader even while Busy', 'run aTest = init.expect(answer({ epoch: 2, counter: 7, phase: Busy }, 1) == StaleLeader and answer({ epoch: 2, counter: 7, phase: Busy }, 3) == NotActivated)') ] },
   '11.2': { file: '11/gate.qnt', checks: [
     tests('activate registers the epoch and keeps a running request', 'run aTest = init.then(elect(1)).then(activate(1)).then(request(1)).then(expire).then(elect(2)).then(activate(2)).expect(s.row == { epoch: 2, counter: 1, phase: Busy })'),
@@ -216,11 +216,30 @@ const X = {
 
 // --- running ---------------------------------------------------------------
 class Slow extends Error {}
+// quint starts TLC as a child Java process. A timeout kills only quint, and the
+// Java process would keep running on all cores. Each run therefore carries a
+// unique environment variable, which its children inherit; after a timeout every
+// process with that variable is killed. (Ctrl+C still reaches all of them, because
+// they stay in the terminal's process group.)
+let runNo = 0
+function killTagged(tag) {
+  let pids
+  try { pids = fs.readdirSync('/proc').filter(d => /^\d+$/.test(d)) } catch { return }
+  for (const pid of pids) {
+    try {
+      if (fs.readFileSync(`/proc/${pid}/environ`, 'latin1').split('\0').includes(tag)) process.kill(Number(pid), 'SIGKILL')
+    } catch {}
+  }
+}
 const quint = (argv, cwd, timeout = 180000) => {
-  const r = spawnSync('quint', argv, { cwd, timeout, encoding: 'utf8', input: '' })
-  if (r.error?.code === 'ETIMEDOUT' && argv[0] !== 'verify') throw new Slow()
+  const tag = `QUINT_CHECK_RUN=${process.pid}-${++runNo}`
+  const env = { ...process.env, QUINT_CHECK_RUN: tag.split('=')[1] }
+  const r = spawnSync('quint', argv, { cwd, timeout, env, encoding: 'utf8', input: '' })
+  const timedOut = r.error?.code === 'ETIMEDOUT'
+  if (timedOut) killTagged(tag)
+  if (timedOut && argv[0] !== 'verify') throw new Slow()
   if (r.error?.code === 'ENOENT') { console.error('quint is not on your PATH'); process.exit(2) }
-  return { code: r.status, timedOut: r.error?.code === 'ETIMEDOUT', out: (r.stdout ?? '') + (r.stderr ?? '') }
+  return { code: r.status, timedOut, out: (r.stdout ?? '') + (r.stderr ?? '') }
 }
 const clean = s => s.split('\n').filter(l => l.trim() && !/Use --|Further debug|You may increase/.test(l)).slice(0, 12).map(l => '      ' + l).join('\n')
 

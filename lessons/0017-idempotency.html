@@ -22,6 +22,11 @@
 
 
 <h2>Exercises</h2>
+<p><strong>The file.</strong> In <code>exercises/17/idempotent.qnt</code>, a key is a record of the operation name, the epoch and the attempt number. <code>inFlight</code> holds the keys that were sent, and <code>resources</code> holds one entry per key the provider has handled. Two constructs are new:</p>
+<ul>
+<li><code>val key = keyFor(&quot;create-cluster-123&quot;, s.epoch, s.attempt)</code> at module level is a name for a value computed from the state, like a <code>def</code> without parameters (lesson 7). <code>confirm</code> uses it to look up the key of the current attempt.</li>
+<li>In <code>step</code>, <code>all { s.inFlight != Set(), { nondet k = s.inFlight.oneOf() apiCreate(k) } }</code> picks one key that is in flight. <code>oneOf()</code> needs a set with at least one element, so the guard <code>s.inFlight != Set()</code> comes first. The inner braces contain the <code>nondet</code> line and the action that uses <code>k</code>.</li>
+</ul>
 <section class="exercise"><h3>Exercise 17.1: Choose the key fields</h3><p>Fix <code>keyFor</code> in <code>exercises/17/idempotent.qnt</code>, then run <code>./check 17.1</code>.</p>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
@@ -29,7 +34,7 @@
   { operation: operation, epoch: 0, attempt: 0 }
 </code></pre>
 <p><strong>Idea.</strong> The provider deduplicates by comparing keys, so every retry of one business operation must produce the same key. <code>epoch</code> changes on failover and <code>attempt</code> changes on each retry, so both are set to 0. <code>operation</code> identifies the business operation and stays in the key. Two different operations therefore still get two different keys, which the second check tests.</p>
-<p><strong>With <code>attempt</code> in the key.</strong> Each retry sends a key that the provider has not seen. TLC finds <code>send</code>, <code>timeout</code>, <code>retry</code>, then one <code>apiCreate</code> for each of the two keys: two resources. The case with <code>epoch</code> in the key follows in 17.2.</p>
+<p><strong>With <code>attempt</code> in the key.</strong> In 17.2 you write <code>retry</code>, which sends the key of the next attempt. With <code>attempt</code> in the key, that is a key the provider has not seen. Once <code>retry</code> exists, TLC finds <code>send</code>, <code>timeout</code>, <code>retry</code>, then one <code>apiCreate</code> for each of the two keys: two resources. The case with <code>epoch</code> in the key follows in 17.2.</p>
 </details></section>
 
 
@@ -38,7 +43,9 @@
 
 <section class="exercise"><h3>Exercise 17.2: Retry from Unknown</h3><p>Write <code>retry</code>, then run <code>./check 17.2</code>. After it passes, temporarily add <code>epoch</code> back into the key and run TLC to see the failover that breaks it.</p>
 <pre><code class="language-bash">quint verify exercises/17/idempotent.qnt --backend=tlc --invariant=noDuplicateResource   # expect [ok], and [violation] with epoch in the key
+quint verify exercises/17/idempotent.qnt --backend=tlc --observation=recovered           # expect [observed]: a retry ends in Created
 </code></pre>
+<p><code>recovered</code> is the evidence for automatic recovery: a state in which the row is <code>Created</code> after more than one attempt.</p>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action retry = all {
