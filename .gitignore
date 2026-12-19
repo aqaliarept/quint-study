@@ -8,3 +8,6 @@ _apalache-out/
 
 # Dependencies of the page generator
 course-src/site/node_modules/
+
+# Secrets
+git.env
