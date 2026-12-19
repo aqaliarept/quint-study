@@ -18,6 +18,7 @@ pre code { background:none; padding:0; font:inherit }
 .k { color:var(--accent); font-weight:600 } .c { color:var(--soft); font-style:italic }
 .scroll { overflow-x:auto; margin:1.2rem 0 1.6rem } table { border-collapse:collapse; width:100%; font-size:.9em } th,td { text-align:left; vertical-align:top; padding:.45rem .7rem .45rem 0; border-bottom:1px solid var(--line) } th { font:600 14px var(--sans); color:var(--soft) }
 .exercise { border:1px solid var(--line); border-radius:6px; padding:.2rem 1.2rem .6rem; margin:1.4rem 0 }
+.callout { background:var(--wash); border-left:4px solid var(--accent); border-radius:4px; padding:.2rem 1.2rem .5rem; margin:1.4rem 0 } .callout-title { font:600 15px/1.4 var(--sans); color:var(--accent); margin:.7rem 0 .3rem } .callout pre { background:var(--paper) }
 details { margin:.8rem 0 } summary { cursor:pointer; color:var(--accent); font:15px var(--sans) }
 button { font:16px/1.4 var(--serif); color:inherit; background:none; border:1px solid var(--line); border-radius:4px; padding:.5rem .8rem; cursor:pointer }
 button:hover:not(:disabled) { border-color:var(--accent) } button:focus-visible, summary:focus-visible, a:focus-visible { outline:2px solid var(--accent); outline-offset:2px }
@@ -29,11 +30,12 @@ button:disabled { cursor:default; opacity:.45 }
 .trace .bar { display:flex; align-items:center; gap:.6rem; font:15px var(--sans) } .trace .bar span { flex:1 } .trace .act { font:600 16px var(--mono) }
 .trace td { font:14px var(--mono) } .trace .chg { color:var(--accent); font-weight:700 } .trace .err { color:var(--bad); font-weight:700 } .trace .note { min-height:3.2em; margin-bottom:0 }
 ol.course { padding-left:1.6rem } ol.course li { margin:.7rem 0 } ol.course span { color:var(--soft) }
-@media print { body { font-size:11pt } main { max-width:none; padding:0 } nav, .quiz, .trace .bar button { display:none } pre, table, .exercise { break-inside:avoid } }
+@media print { body { font-size:11pt } main { max-width:none; padding:0 } nav, .quiz, .trace .bar button { display:none } pre, table, .exercise, .callout { break-inside:avoid } }
 .fsm { margin:1.4em 0 } .fsm svg { display:block; width:100%; max-width:560px; height:auto }
 .fsm figcaption { font:15px/1.5 var(--sans); color:var(--soft); margin-top:.3em }
 .fsm .n rect { fill:var(--wash); stroke:var(--ink); stroke-width:1.3 } .fsm .n text { fill:var(--ink); font:14px var(--mono) } .fsm .n .sub { fill:var(--soft); font-size:12px }
 .fsm .n.new rect { stroke:var(--accent); stroke-width:2 } .fsm .n.bad rect { stroke:var(--bad); stroke-width:2 }
 .fsm .e { fill:none; stroke:var(--soft); stroke-width:1.5 } .fsm .e.bad, .fsm .e.risk { stroke:var(--bad); stroke-width:2 } .fsm .e.risk { stroke-dasharray:6 4 } .fsm .e.new { stroke:var(--accent); stroke-width:2 }
+.fsm .life { stroke:var(--line); stroke-width:1.5; stroke-dasharray:4 4 } .seq .lbl.side { text-anchor:start; fill:var(--ink) } .seq .lbl.head { font-family:var(--sans); font-weight:600 }
 .fsm .ma { fill:var(--soft) } .fsm .mb { fill:var(--bad) } .fsm .mn { fill:var(--accent) }
 .fsm .lbl { fill:var(--soft); font:12.5px var(--mono); paint-order:stroke; stroke:var(--paper); stroke-width:5px; stroke-linejoin:round } .fsm .lbl.bad, .fsm .lbl.risk { fill:var(--bad) } .fsm .lbl.new { fill:var(--accent) }

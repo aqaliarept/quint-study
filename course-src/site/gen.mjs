@@ -1,5 +1,5 @@
 // Generates index.html, lessons/ and reference/ from NN.md and refN.md. Run: npm install && node gen.mjs
-import fs from 'fs';import {fileURLToPath} from 'url';process.chdir(fileURLToPath(new URL('.', import.meta.url)));import {marked} from 'marked';import {fsm} from './fsm.mjs';
+import fs from 'fs';import {fileURLToPath} from 'url';process.chdir(fileURLToPath(new URL('.', import.meta.url)));import {marked} from 'marked';import {fsm} from './fsm.mjs';import {seq} from './seq.mjs';
 const R=fileURLToPath(new URL('../../', import.meta.url)),esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 const inl=s=>marked.parseInline(s);
 const parse=f=>{const t=fs.readFileSync(f,'utf8'),i=t.indexOf('\n---\n');const m={};for(const l of t.slice(0,i).split('\n')){const k=l.indexOf(': ');m[l.slice(0,k)]=l.slice(k+2)}return{...m,body:t.slice(i+5)}};
@@ -7,8 +7,10 @@ const blocks=[];
 const hold=h=>{blocks.push(h);return `\n\n<div data-b="${blocks.length-1}"></div>\n\n`};
 function body(md){
  md=md.replace(/```quiz\n([\s\S]*?)```/g,(_,q)=>{const L=q.trim().split('\n');let o='<div class="quiz">';for(const l of L){const c=l[0],x=inl(l.slice(l[1]===':'?3:2));o+=c==='Q'?`<p><strong>${x}</strong></p>`:c==='W'?`<p class="why" role="status">${x}</p>`:`<button type="button"${c==='*'?' data-ok':''}>${x}</button>`}return hold(o+'</div>')});
+ md=md.replace(/```seq\n([\s\S]*?)```/g,(_,j)=>{const s=JSON.parse(j);if(s.caption)s.caption=inl(s.caption);return hold(seq(s))});
  md=md.replace(/```fsm\n([\s\S]*?)```/g,(_,j)=>{const s=JSON.parse(j);if(s.caption)s.caption=inl(s.caption);return hold(fsm(s))});
  md=md.replace(/```trace\n([\s\S]*?)```/g,(_,j)=>{JSON.parse(j);return hold(`<div class="trace"><script type="application/json">${j.trim()}</script></div>`)});
+ md=md.replace(/:::note (.*)\n([\s\S]*?)\n:::/g,(_,t,b)=>hold(`<aside class="callout"><p class="callout-title">${inl(t)}</p>${marked.parse(b)}</aside>`));
  md=md.replace(/:::exercise (\S+) (.*)\n([\s\S]*?)\n:::/g,(_,n,t,b)=>hold(`<section class="exercise"><h3>Exercise ${n}: ${t}</h3>${marked.parse(b)}</section>`));
  let h=marked.parse(md);while(/<div data-b="\d+"><\/div>/.test(h))h=h.replace(/<div data-b="(\d+)"><\/div>/g,(_,i)=>blocks[i]);return h.replace(/<table>/g,'<div class="scroll"><table>').replace(/<\/table>/g,'</table></div>')}
 const page=(title,inner)=>`<!DOCTYPE html>

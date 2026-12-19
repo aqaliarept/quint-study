@@ -12,10 +12,83 @@
 <h1>Atomicity: splitting the network call</h1>
 <p><em>After this lesson you can expose a bug that an over-simple model hides.</em></p>
 <p><strong>Atomicity.</strong> An action is <strong>atomic</strong>: nothing can happen in the middle of it. Modeling &quot;send, create and confirm&quot; as one action therefore assumes that no crash, timeout or failover can happen between those steps. In the real system they can, so the merged action hides the races you need to find.</p>
-<p><strong>Fix.</strong> Model every stage of a request explicitly. Each request is a numbered <strong>token</strong>, and the state records which stage it is in:</p>
-<pre><code>ready  →  inFlight  →  ok  →  confirmed in our database
-issued    sent          reply on its way back
+<p><strong>Fix.</strong> Split the request into its stages, and model each move from one stage to the next as a separate action. Other actions, such as a timeout, can then run between two stages.</p>
+<p><strong>Modeling a network request.</strong> Services do this in different ways. In the service that this course models, a create request starts with a database transaction. The database keeps a counter of the requests it has allowed, starting at 0. The transaction marks the row <code>Busy</code>, increases the counter by one, and returns the result. The first request therefore gets number 1. That number is a <strong>token</strong>: the permission to send one create request, used only once. The service sends request 1 to the provider and waits for the reply to request 1. If the service has to try again later, the next transaction increases the counter again, and the second request gets number 2. The same number is stored in the database row, sent with the request, and returned in the provider&#39;s reply. So when a reply arrives, the service can tell which request it answers.</p>
+<figure class="fsm seq"><svg viewBox="0 0 640 342" role="img" aria-label="Token 1 from the database transaction to the confirmation"><defs><marker id="seq0-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="seq0-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="seq0-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="life" d="M120,44 L120,332"/><g class="n"><rect x="72" y="10" width="96" height="34" rx="8"/><text x="120" y="32" text-anchor="middle">Database</text></g><path class="life" d="M320,44 L320,332"/><g class="n"><rect x="272" y="10" width="96" height="34" rx="8"/><text x="320" y="32" text-anchor="middle">Service</text></g><path class="life" d="M520,44 L520,332"/><g class="n"><rect x="472" y="10" width="96" height="34" rx="8"/><text x="520" y="32" text-anchor="middle">Provider</text></g><path class="e " d="M317,92 L124,92" marker-end="url(#seq0-a)"/><text class="lbl " x="220" y="84" text-anchor="middle">mark row Busy, counter + 1</text><path class="e " d="M123,142 L316,142" marker-end="url(#seq0-a)"/><text class="lbl " x="220" y="134" text-anchor="middle">token 1</text><path class="e " d="M323,192 L516,192" marker-end="url(#seq0-a)"/><text class="lbl " x="420" y="184" text-anchor="middle">create, request 1</text><path class="e " d="M517,242 L324,242" marker-end="url(#seq0-a)"/><text class="lbl " x="420" y="234" text-anchor="middle">created, request 1</text><path class="e " d="M317,292 L124,292" marker-end="url(#seq0-a)"/><text class="lbl " x="220" y="284" text-anchor="middle">request 1: row Created</text></svg><figcaption><strong>Token 1 in use.</strong> The database transaction issues the number 1. The service sends it with the create request, and the provider returns it in its reply. The service uses it to record the outcome on the row for request 1.</figcaption></figure>
+
+
+
+<p>In the model a token is just this number, an <code>int</code>, and <code>counter</code> is the database&#39;s counter.</p>
+<p><strong>Where a request is.</strong> The model has three sets of tokens: <code>ready</code>, <code>inFlight</code> and <code>ok</code>. Each set stands for one stage of a request. To record that request 1 is in a stage, the model puts the number 1 into that stage&#39;s set. This is how request 1 moves through the stages:</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>After</th>
+<th><code>ready</code></th>
+<th><code>inFlight</code></th>
+<th><code>ok</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>the database issues token 1</td>
+<td><code>{1}</code></td>
+<td><code>{}</code></td>
+<td><code>{}</code></td>
+</tr>
+<tr>
+<td><code>send(1)</code></td>
+<td><code>{}</code></td>
+<td><code>{1}</code></td>
+<td><code>{}</code></td>
+</tr>
+<tr>
+<td><code>apiCreate(1)</code></td>
+<td><code>{}</code></td>
+<td><code>{}</code></td>
+<td><code>{1}</code></td>
+</tr>
+<tr>
+<td><code>confirm(1)</code></td>
+<td><code>{}</code></td>
+<td><code>{}</code></td>
+<td><code>{}</code></td>
+</tr>
+</tbody></table></div>
+<p><code>send</code> and <code>apiCreate</code> each take the token out of one set and put it into the next. <code>confirm</code> only takes it out of <code>ok</code>, because the request is finished. Until then the token is in exactly one set, so the sets always show the stage of each request.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Set</th>
+<th>The token is here when</th>
+<th>Action that moves it on</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>ready</code></td>
+<td>our database has allowed the request, and it is not sent yet</td>
+<td><code>send</code>: the request goes to the provider</td>
+</tr>
+<tr>
+<td><code>inFlight</code></td>
+<td>the request is on its way to the provider, or the provider is working on it</td>
+<td><code>apiCreate</code>: the provider creates the resource</td>
+</tr>
+<tr>
+<td><code>ok</code></td>
+<td>the resource exists, and the success reply is on its way back to us</td>
+<td><code>confirm</code>: our database records <code>Created</code></td>
+</tr>
+</tbody></table></div>
+<aside class="callout"><p class="callout-title">Common practice, and the simplification in this course</p><p>Published Quint and TLA+ specs of distributed protocols usually model the network as one set of messages, often called a <strong>message soup</strong>. Leslie Lamport&#39;s TLA+ specs of two-phase commit and Paxos work this way. Sending a message adds it to the set, and an action that receives a message requires it to be in the set. Each message has a type, so one set holds requests and replies together:</p>
+<pre><code class="language-quint">type Msg = CreateRequest(int) | CreateOk(int) | CreateFailed(int)
+var msgs: Set[Msg]
 </code></pre>
+<p>This course splits that one set by message type. <code>inFlight</code> holds the create requests, and <code>ok</code> holds the success replies. Lesson 6 adds <code>failed</code> for refusals. <code>ready</code> is not part of the network. It is the state of our own service: a permission it holds and has not used yet. The split needs only sets of numbers, so you can read the models before lesson 11 introduces types like <code>Msg</code>. Both forms describe the same states. When you read other people&#39;s specs, expect the single <code>msgs</code> set.</p>
+<p>There is one more difference. In many published specs a message stays in the set after it is received, which also models a network that delivers a message twice. In this course an action removes the message it receives. So the network in these models can lose a message (lesson 6) but does not duplicate one. Lesson 17 models duplicated requests explicitly.</p>
+</aside>
+
+
+
 <h2>Records and sets</h2>
 <p>A record can hold several sets and a counter:</p>
 <pre><code class="language-quint">type State = { waiting: Set[int], served: Set[int], total: int }
