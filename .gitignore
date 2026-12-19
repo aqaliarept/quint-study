@@ -1,6 +1,3 @@
-# Your own work on the exercises stays local
-exercises/
-
 # Local and OS files
 .claude/settings.local.json
 .exclude/

@@ -1,0 +1,27 @@
+// Exercise 1.2: three mistakes everybody makes once.
+// Use `quint typecheck exercises/01/repair.qnt` and fix one error at a time.
+// The intended behaviour is the same as in 1.1. Run: ./check 1.2
+module repair {
+  type Phase = Idle | Busy | Created
+
+  var phase: Phase
+  var created: int
+
+  action init = all {
+    phase' = Idle,
+    created' = 0,
+  }
+
+  action reserve = all {
+    phase == Idle,
+    phase' = Busy,
+  }
+
+  action create = all {
+    phase = Busy,
+    phase' = Created,
+    created' = created + 1,
+  }
+
+  action step = reserve or create
+}

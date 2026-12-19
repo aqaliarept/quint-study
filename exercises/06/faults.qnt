@@ -1,0 +1,78 @@
+// Exercises 6.1 and 6.2: faults are ordinary actions.
+// Run: ./check 6.1   then   ./check 6.2
+module faults {
+  type Phase = Idle | Busy | Unknown | Created
+  type State = {
+    phase: Phase, counter: int, active: int,
+    ready: Set[int], inFlight: Set[int], ok: Set[int], failed: Set[int],
+    created: int,
+  }
+  var s: State
+
+  pure val Tokens = 1.to(3)
+
+  action init = s' = {
+    phase: Idle, counter: 0, active: 0,
+    ready: Set(), inFlight: Set(), ok: Set(), failed: Set(), created: 0
+  }
+
+  action reserve = all {
+    s.phase == Idle, s.counter < 3,
+    s' = { ...s, phase: Busy, counter: s.counter + 1, active: s.counter + 1,
+           ready: s.ready.union(Set(s.counter + 1)) },
+  }
+  action send(t) = all {
+    s.ready.contains(t),
+    s' = { ...s, ready: s.ready.exclude(Set(t)), inFlight: s.inFlight.union(Set(t)) },
+  }
+  action apiCreate(t) = all {
+    s.inFlight.contains(t),
+    s' = { ...s, inFlight: s.inFlight.exclude(Set(t)), ok: s.ok.union(Set(t)), created: s.created + 1 },
+  }
+  action confirmSuccess(t) = all {
+    t == s.active, s.ok.contains(t), s.phase.in(Set(Busy, Unknown)),
+    s' = { ...s, phase: Created, active: 0, ok: s.ok.exclude(Set(t)) },
+  }
+
+  // --- 6.1: three faults ---
+
+  // The process crashes after the DB commit and before sending:
+  // the ready token disappears. Nothing else changes.
+  action loseGrant(t) = all {
+    false, s' = { ...s, counter: s.counter }, // TODO
+  }
+
+  // The HTTP reply is lost: t disappears from `ok` or from `failed`.
+  action loseReply(t) = all {
+    false, s' = { ...s, counter: s.counter }, // TODO
+  }
+
+  // We stop waiting. Busy becomes Unknown. Nothing else changes.
+  action timeout = all {
+    false, s' = { ...s, counter: s.counter }, // TODO
+  }
+
+  // --- 6.2: definitive failure, the only safe road back to Idle ---
+
+  // The provider refuses request t for good: inFlight -> failed, nothing created.
+  action apiReject(t) = all {
+    false, s' = { ...s, counter: s.counter }, // TODO
+  }
+
+  // We learn that the ACTIVE request was refused, while Busy or Unknown.
+  // Back to Idle, active is 0, t leaves `failed`.
+  action confirmFailure(t) = all {
+    false, s' = { ...s, counter: s.counter }, // TODO
+  }
+
+  action step = {
+    nondet t = Tokens.oneOf()
+    any {
+      reserve, send(t), apiCreate(t), apiReject(t),
+      confirmSuccess(t), confirmFailure(t),
+      loseGrant(t), loseReply(t), timeout,
+    }
+  }
+
+  invariant noDuplicateResource = s.created <= 1
+}

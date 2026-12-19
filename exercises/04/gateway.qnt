@@ -1,0 +1,36 @@
+// The model under test for exercise 4.1. Read it; do not edit it.
+module gateway {
+  type Phase = Idle | Busy | Unknown | Created
+
+  var phase: Phase
+  var inFlight: bool   // a request was sent and may still take effect
+  var replied: bool    // the provider's success reply is waiting for us
+  var created: int     // the outside world: never used in a guard
+
+  action init = all { phase' = Idle, inFlight' = false, replied' = false, created' = 0 }
+
+  action reserve = all {
+    phase == Idle,
+    phase' = Busy, inFlight' = true, replied' = replied, created' = created,
+  }
+
+  action timeout = all {
+    phase == Busy,
+    phase' = Unknown, inFlight' = inFlight, replied' = replied, created' = created,
+  }
+
+  // Slow providers exist: this can happen after the timeout.
+  action apiCreate = all {
+    inFlight,
+    phase' = phase, inFlight' = false, replied' = true, created' = created + 1,
+  }
+
+  action confirm = all {
+    phase.in(Set(Busy, Unknown)), replied,
+    phase' = Created, inFlight' = inFlight, replied' = false, created' = created,
+  }
+
+  action step = any { reserve, timeout, apiCreate, confirm }
+
+  invariant noDuplicateResource = created <= 1
+}

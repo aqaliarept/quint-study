@@ -1,0 +1,40 @@
+// Exercises 2.1 and 2.2: "on timeout, just try again".
+// Run: ./check 2.1   then   ./check 2.2
+module retry {
+  type Phase = Idle | Busy | Unknown | Created
+
+  var phase: Phase    // our database
+  var waiting: bool   // is a request still on its way to the provider?
+  var created: int    // the provider
+
+  action init = all { phase' = Idle, waiting' = false, created' = 0 }
+
+  action reserve = all {
+    phase == Idle,
+    phase' = Busy, waiting' = true, created' = created,
+  }
+
+  // The provider creates the resource and we hear about it.
+  action createOk = all {
+    phase == Busy, waiting,
+    phase' = Created, waiting' = false, created' = created + 1,
+  }
+
+  // The provider creates the resource, but the reply never arrives.
+  action createReplyLost = all {
+    phase == Busy, waiting,
+    phase' = phase, waiting' = false, created' = created + 1,
+  }
+
+  // 2.2: fix this action. Timeouts must still happen, so do not delete it.
+  action timeout = all {
+    phase == Busy,
+    phase' = Idle,
+    waiting' = false, created' = created,
+  }
+
+  action step = any { reserve, createOk, createReplyLost, timeout }
+
+  // 2.1: the provider must never hold two resources.
+  invariant noDuplicateResource = true // TODO
+}
