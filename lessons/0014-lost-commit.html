@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lost COMMIT replies</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+<p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 14 of 20</p>
+<h1>Lost COMMIT replies</h1>
+<p><em>After this lesson you can handle a lost database reply without sending twice.</em></p>
+<p><strong>Problem.</strong> So far, a reservation either succeeded or failed. There is a third case:</p>
+<pre><code>pod                         database
+ │ ── COMMIT ──────────────►  │  committed: Busy, number 101
+ │        ✕ ◄── ok ────────── │
+ │  ...connection lost
+</code></pre>
+<p>The pod cannot distinguish this from a connection that broke <em>before</em> the commit. <code>RETURNING counter</code> may already have returned 101, but that number is not valid until the commit is confirmed.</p>
+<p><strong>Rule: no confirmed commit, no request.</strong> Reconnect and read the row. To identify your own reservation, store in it a <code>request_id</code> that you chose <em>before</em> the request.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>You read</th>
+<th>Then</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>your <code>request_id</code></td>
+<td>the commit succeeded, and you may send</td>
+</tr>
+<tr>
+<td>something else, or <code>Idle</code></td>
+<td>you have no permission; ask again</td>
+</tr>
+<tr>
+<td>nothing, the database is unreachable</td>
+<td>stay blocked</td>
+</tr>
+</tbody></table></div>
+<h2>Unsafe shortcut: resuming from your own row after a restart</h2>
+<p>A pod restarts, finds its own <code>Busy</code> row and wants to continue. Its in-memory state is lost, so it does not know whether it sent before the crash. The row shows that the pod received permission to send. It does not show whether the pod sent the request before the crash. Only a process that knows it has not sent may use the permission. After a restart, treat the row as <code>Unknown</code>.</p>
+<p>If you need retries at the business level, keep the full history:</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>State of <code>request_id</code></th>
+<th>On retry</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>not found</td>
+<td>reserve</td>
+</tr>
+<tr>
+<td>reserved, or in flight</td>
+<td>don&#39;t issue a second permission; wait</td>
+</tr>
+<tr>
+<td>completed</td>
+<td>return the stored result</td>
+</tr>
+<tr>
+<td>refused for good</td>
+<td>may try again</td>
+</tr>
+<tr>
+<td>unknown</td>
+<td>never automatically</td>
+</tr>
+</tbody></table></div>
+<p>Releasing is simpler. If the reply to <code>Busy → Done</code> is lost, the update can be repeated any number of times. It names the exact request and has the same result every time. Retry the database update. Do not resend the HTTP request to the provider.</p>
+<section class="exercise"><h3>Exercise 14.1: Recheck, then send</h3><p>Complete <code>foundMine</code>, <code>foundNotMine</code> and <code>oneEffect</code> in <code>exercises/14/commit.qnt</code>, then <code>./check 14.1</code>. The file also contains two unsafe shortcuts. Run each to see how it fails:</p>
+<pre><code class="language-bash">quint run exercises/14/commit.qnt --step=hastyStep
+quint run exercises/14/commit.qnt --step=resumeStep
+</code></pre>
+</section>
+
+
+
+
+
+<div class="quiz"><p><strong>Why choose <code>request_id</code> before asking?</strong></p><button type="button">To sort the requests</button><button type="button" data-ok>To recognise it later</button><button type="button">To replace the epoch</button><p class="why" role="status">If the database generated the ID, a lost reply would also lose the ID.</p></div>
+
+
+
+
+
+<div class="quiz"><p><strong>HTTP client libraries may retry on their own. Here you should:</strong></p><button type="button" data-ok>Turn those retries off</button><button type="button">Limit them to three</button><button type="button">Add some random delay</button><p class="why" role="status">One permission allows one send. An invisible retry is a second send, unless the API is idempotent.</p></div>
+
+
+
+
+
+<div class="quiz"><p><strong>Recall: <code>effectBudget</code> counts resources plus:</strong></p><button type="button" data-ok>Every possible future create</button><button type="button">Every already rejected request</button><button type="button">Every single leader epoch</button><p class="why" role="status">Tokens in <code>ready</code> and requests in <code>inFlight</code> can each still become a resource.</p></div>
+
+
+
+<h2>Read next</h2>
+<p><a href="https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/">Amazon Builders&#39; Library: Making retries safe with idempotent APIs</a></p>
+<p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
+<nav><a href="0013-protocol.html">← Assembling the full protocol</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0015-evidence.html">Manual recovery from Unknown →</a></nav>
+</main>
+<script src="../assets/course.js"></script>
+</body>
+</html>

@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invariants: finding a duplicate-create bug</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+<p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 2 of 20</p>
+<h1>Invariants: finding a duplicate-create bug</h1>
+<p><em>After this lesson you can find, read and fix a duplicate-resource bug.</em></p>
+<p><strong>Invariant.</strong> An <strong>invariant</strong> is a condition that must be true in <em>every</em> reachable state. It states what &quot;correct&quot; means for the system, independently of how the actions are written.</p>
+<p><strong>Example: a bank account.</strong> The account has one variable, <code>balance</code>. A withdrawal must never take the balance below zero:</p>
+<pre><code class="language-quint">var balance: int
+
+action withdraw(amount) = all {
+  balance &gt;= amount,                // guard: enough money
+  balance&#39; = balance - amount,
+}
+
+invariant noNegativeBalance = balance &gt;= 0
+</code></pre>
+<p>The guard in <code>withdraw</code> prevents a negative balance. The invariant states the condition that must hold, whatever the actions do. If the guard is removed, or another action changes <code>balance</code> without a guard, <code>quint run</code> reports the first state where the balance is negative.</p>
+<p><strong>In provisioning.</strong> The requirement that matters most is about the external resource: <strong>it is never created twice.</strong> A duplicate costs money and can hold data or addresses that nobody tracks. In exercise 2.1 you write this requirement as an invariant over the provider&#39;s <code>created</code> counter.</p>
+<p><strong>Checking.</strong> <code>quint run</code> simulates thousands of random schedules and checks every <code>invariant</code> in the file. If one fails, it prints a <strong>counterexample</strong>: the exact sequence of states that leads to the violation.</p>
+<h2>Recall</h2>
+<div class="quiz"><p><strong>Which line is a guard?</strong></p><button type="button"><code>phase&#39; = Busy</code></button><button type="button" data-ok><code>phase == Busy</code></button><button type="button"><code>phase&#39; = phase</code></button><p class="why" role="status">A guard reads the current state, without a prime.</p></div>
+
+
+
+<h2>A common provisioning bug: retry on timeout</h2>
+<p>A typical rule is &quot;if the request times out, retry it&quot;. The trace below shows what this does when only the <em>reply</em> is lost:</p>
+<div class="trace"><script type="application/json">[{"a":"init","s":{"phase":"Idle","waiting":"false","created":"0"},"n":"Our database, the network, and the provider."},
+{"a":"reserve","s":{"phase":"Busy","waiting":"true"},"n":"We send a create request."},
+{"a":"createReplyLost","s":{"waiting":"false","created":"1"},"n":"The provider made the resource. The reply never arrives."},
+{"a":"timeout","s":{"phase":"Idle"},"n":"From our side this looks exactly like a failure."},
+{"a":"reserve","s":{"phase":"Busy","waiting":"true"},"n":"So we try again."},
+{"a":"createOk","s":{"phase":"Created","waiting":"false","created":"2"},"n":"The second reply arrives. Our database records one resource, but the provider has created two. The first one is orphaned and still billed.","bad":["created"]}]</script></div>
+
+
+
+<p><strong>Reading a counterexample.</strong> A counterexample is a sequence of states that ends in a state where the invariant is false. To find the cause, work backwards from the end. For the trace above:</p>
+<ol>
+<li><strong>Find the variable that is wrong in the last state.</strong> Here it is <code>created = 2</code>: the provider holds two resources.</li>
+<li><strong>Find the steps that changed it.</strong> <code>created</code> went from 0 to 1 in state 2 and from 1 to 2 in state 5. Both are normal provider behavior: the provider created what it was asked to create.</li>
+<li><strong>Find the step that made the second change possible.</strong> State 5 needed a second request. <code>reserve</code> sent it in state 4, and <code>reserve</code> was enabled only because <code>timeout</code> set <code>phase</code> back to <code>Idle</code> in state 3. At that point the first request had already succeeded, but the model treated &quot;no reply&quot; as &quot;not created&quot;. That is the step to fix in exercise 2.2.</li>
+</ol>
+<h2>Exercises</h2>
+<section class="exercise"><h3>Exercise 2.1: Write the invariant</h3><p>In <code>exercises/02/retry.qnt</code>, replace <code>true</code> with the real invariant. Run <code>./check 2.1</code>, then inspect the counterexample:</p>
+<pre><code class="language-bash">quint run exercises/02/retry.qnt
+</code></pre>
+<p>The output ends with a <code>--seed</code> value. Pass it back to <code>quint run</code> to replay the same trace.</p>
+</section>
+
+
+
+
+
+<section class="exercise"><h3>Exercise 2.2: Fix the protocol so the invariant holds</h3><p>Change <code>timeout</code> so the invariant holds. The timeout must still be possible. Then <code>./check 2.2</code>.</p>
+<details><summary>Hint</summary>
+
+<p>After a timeout, the outcome of the request is unknown. Use a phase that records exactly that.</p>
+</details>
+
+<details><summary>Why this fixes it (open after your check passes)</summary>
+
+<p>The fix is one line in <code>timeout</code>: <code>phase&#39; = Idle</code> becomes <code>phase&#39; = Unknown</code>.</p>
+<p><strong>Why the invariant now holds.</strong> Follow <code>created</code> back to the actions that can change it:</p>
+<ol>
+<li><code>created</code> grows only in <code>createOk</code> and <code>createReplyLost</code>. Both require <code>waiting</code>.</li>
+<li><code>waiting</code> becomes true only in <code>reserve</code>, and <code>reserve</code> requires <code>phase == Idle</code>.</li>
+<li><code>phase</code> is <code>Idle</code> only in the initial state. With the fix, no action sets <code>phase</code> back to <code>Idle</code>.</li>
+</ol>
+<p>So <code>reserve</code> can happen at most once, at most one request is ever sent, and <code>created</code> never exceeds 1. The original <code>timeout</code> broke step 3: it returned to <code>Idle</code> even when the request had already succeeded, which enabled a second <code>reserve</code>.</p>
+<p><strong>Why <code>Unknown</code> and not <code>Idle</code>.</strong> A timeout means that no reply arrived. It does not tell you whether the provider created the resource. <code>Idle</code> claims that nothing was created. <code>Unknown</code> stores only what the service actually knows, and no action is allowed to start a new request from it.</p>
+<p><strong>What the fix costs.</strong> No action leaves <code>Unknown</code>, so after a timeout the model stays there forever. The protocol is safe, but it can stop making progress. Lesson 3 shows how to detect this, and lessons 15 and 17 show safe ways out of <code>Unknown</code>.</p>
+<p><strong>A simplification in this model.</strong> <code>timeout</code> sets <code>waiting&#39; = false</code>, so the first request can no longer take effect after the timeout. A real request can arrive at the provider later. Lesson 5 models that case.</p>
+</details></section>
+
+
+
+
+
+<section class="exercise"><h3>Exercise 2.3: Reject broken variants</h3><p>An invariant that is too weak passes every model. In <code>exercises/02/mutants.qnt</code>, write one that holds for the correct protocol and fails for three broken ones. Then <code>./check 2.3</code>. Useful operators: <code>p implies q</code>, and <code>and { p, q }</code>.</p>
+</section>
+
+
+
+
+
+<div class="quiz"><p><strong><code>quint run</code> reports no violation. What do you know?</strong></p><button type="button">The invariant holds for certain</button><button type="button" data-ok>None of the samples failed</button><button type="button">The model contains no bugs</button><p class="why" role="status">Simulation checks samples. It can find a violation of an invariant but cannot prove it holds. Lesson 9 addresses this.</p></div>
+
+
+
+<h2>Read next</h2>
+<p><a href="https://quint.sh/docs/checking-properties">Quint docs: Checking properties</a></p>
+<p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
+<nav><a href="0001-state-machine.html">← Modeling a protocol as a state machine</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0003-observations.html">Observations: checking that the model makes progress →</a></nav>
+</main>
+<script src="../assets/course.js"></script>
+</body>
+</html>

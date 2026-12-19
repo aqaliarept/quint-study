@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Provisioning protocol patterns</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+<p class="kicker"><a href="../index.html">Learn Quint by example</a> · Reference</p><h1>Provisioning protocol patterns</h1><p>The design decisions behind the provisioning protocol, in the order to make them.</p>
+<h2>1. Modeled state and its visibility</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Part</th>
+<th>In the model</th>
+<th>Who can see it</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Leadership</td>
+<td><code>leaseOwner</code>, <code>epoch</code>, <code>localEpoch</code></td>
+<td>each pod sees only its own <code>localEpoch</code></td>
+</tr>
+<tr>
+<td>Database row</td>
+<td><code>phase</code>, <code>counter</code>, <code>active</code></td>
+<td>any pod, inside a transaction</td>
+</tr>
+<tr>
+<td>Network</td>
+<td><code>ready</code>, <code>inFlight</code>, <code>ok</code>, <code>failed</code></td>
+<td>nobody directly</td>
+</tr>
+<tr>
+<td>Outside world</td>
+<td><code>created</code></td>
+<td><strong>invariants only, never a guard</strong></td>
+</tr>
+</tbody></table></div>
+<h2>2. Step granularity</h2>
+<p>One action per thing that happens without interruption. One DB transaction is one action. A DB write plus an HTTP call is two. Sending, taking effect and hearing back are three.</p>
+<h2>3. The phases</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>From</th>
+<th>Event</th>
+<th>To</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>Idle</code></td>
+<td>reserve: epoch matches, transaction commits</td>
+<td><code>Busy</code></td>
+</tr>
+<tr>
+<td><code>Busy</code></td>
+<td>timeout</td>
+<td><code>Unknown</code></td>
+</tr>
+<tr>
+<td><code>Busy</code>, <code>Unknown</code></td>
+<td>confirmed success of the active token</td>
+<td><code>Created</code></td>
+</tr>
+<tr>
+<td><code>Busy</code>, <code>Unknown</code></td>
+<td>confirmed definitive failure of the active token</td>
+<td><code>Idle</code></td>
+</tr>
+<tr>
+<td><code>Unknown</code></td>
+<td>timeout, new leader, new epoch, restart</td>
+<td><strong><code>Unknown</code></strong></td>
+</tr>
+</tbody></table></div>
+<h2>4. What each mechanism protects against</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Mechanism</th>
+<th>Stops</th>
+<th>Does not stop</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Lease</td>
+<td>most duplicate work</td>
+<td>a paused old leader</td>
+</tr>
+<tr>
+<td>Epoch check in the DB</td>
+<td>old leaders getting new permissions</td>
+<td>a request already permitted</td>
+</tr>
+<tr>
+<td>Persistent <code>Busy</code></td>
+<td>a second request while one may be alive</td>
+<td>waiting forever</td>
+</tr>
+<tr>
+<td>Single-use token</td>
+<td>sending one permission twice</td>
+<td>a retry with a new token</td>
+</tr>
+<tr>
+<td>Idempotency key</td>
+<td>one operation taking effect twice</td>
+<td>two different operations in conflict</td>
+</tr>
+</tbody></table></div>
+<h2>5. Properties to write</h2>
+<pre><code class="language-quint">invariant noDuplicateResource = s.created &lt;= 1
+invariant effectBudget = s.created + s.ready.size() + s.inFlight.size() &lt;= 1
+observation blockedAfterFailover = staleLeaderExists and s.phase == Unknown
+</code></pre>
+<p>Then add a known bug (<code>unsafeReset</code>) and check that the tool reports a violation. If it does not, the model or the invariant is too weak.</p>
+<h2>6. Faults checklist</h2>
+<ul>
+<li>crash after commit, before send: <code>ready</code> loses the token</li>
+<li>request is slow: <code>inFlight</code> outlives the timeout and the leader</li>
+<li>reply lost: <code>ok</code> or <code>failed</code> loses the entry</li>
+<li>lease expires: owner cleared, <code>localEpoch</code> unchanged</li>
+<li>not covered by these models: a database that loses commits, or a client that bypasses the protocol</li>
+</ul>
+<h2>7. State the result with its bounds</h2>
+<p>&quot;For <em>N</em> pods, <em>E</em> epochs and <em>A</em> attempts, every reachable state satisfies <em>I</em>, assuming a database that never loses a commit.&quot;</p>
+
+</main>
+<script src="../assets/course.js"></script>
+</body>
+</html>

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assembling the full protocol</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+<p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 13 of 20</p>
+<h1>Assembling the full protocol</h1>
+<p><em>After this lesson you can build the whole protocol and check it in every state.</em></p>
+<p>This lesson introduces no new mechanism. It combines the existing parts:</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Lesson</th>
+<th>Protects against</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Epoch checked in <code>reserve</code></td>
+<td>8, 11</td>
+<td>a zombie getting <em>new</em> permissions</td>
+</tr>
+<tr>
+<td><code>Busy</code> committed before sending</td>
+<td>6, 10</td>
+<td>a second request while one may be in flight</td>
+</tr>
+<tr>
+<td>Single-use token</td>
+<td>5</td>
+<td>sending the same permission twice</td>
+</tr>
+<tr>
+<td><code>Unknown</code> after a timeout</td>
+<td>2, 12</td>
+<td>guessing</td>
+</tr>
+</tbody></table></div>
+<p>Here, election and activation are a single step. The capstone separates them again.</p>
+<p>Crossplane uses the same pattern in production. It records <code>external-create-pending</code> before calling the cloud. If it cannot determine the result, it <a href="https://docs.crossplane.io/latest/managed-resources/managed-resources/">stops and asks a human</a>.</p>
+<h2>Two design decisions</h2>
+<div class="quiz"><p><strong>Should <code>send</code> check the epoch as a guard?</strong></p><button type="button">Yes, it blocks zombies</button><button type="button" data-ok>No, real code cannot</button><button type="button">No, the provider checks</button><p class="why" role="status">A process can check and then be paused before it sends. An atomic check-and-send would model behaviour that real systems do not have. A check in real code is still useful, but only as an optimisation.</p></div>
+
+
+
+
+
+<div class="quiz"><p><strong>A late success arrives in <code>Unknown</code>. The protocol should:</strong></p><button type="button">Ignore it as outdated</button><button type="button">Start a second attempt</button><button type="button" data-ok>Accept it as evidence</button><p class="why" role="status"><code>Unknown</code> means &quot;waiting for evidence&quot;. A late success is that evidence.</p></div>
+
+
+
+<h2>Exercises</h2>
+<section class="exercise"><h3>Exercise 13.1: From memory</h3><p>Complete <code>exercises/13/protocol.qnt</code> without referring to your earlier files. Write one action at a time and run <code>quint run</code> after each. Then <code>./check 13.1</code>. For syntax, use the <a href="../reference/quint-cheatsheet.html">cheat sheet</a>.</p>
+</section>
+
+
+
+
+
+<section class="exercise"><h3>Exercise 13.2: A stronger invariant and an unsafe reset</h3><p>Add <code>effectBudget</code>, <code>blockedAfterFailover</code> and <code>unsafeReset</code> in the same file. Then <code>./check 13.2</code>, and examine the counterexample:</p>
+<pre><code class="language-bash">quint verify exercises/13/protocol.qnt --backend=tlc \
+  --step=unsafeStep --invariant=noDuplicateResource
+</code></pre>
+</section>
+
+
+
+<h2>Analysis of the counterexample</h2>
+<p>Note the number of leaders. The shortest trace:</p>
+<div class="trace"><script type="application/json">[{"a":"init","s":{"epoch":"0","phase":"Idle","ready":"{}","inFlight":"{}","created":"0"},"n":""},
+{"a":"elect(1)","s":{"epoch":"1"},"n":"Pod 1 leads. It will be the only leader in this story."},
+{"a":"reserve(1)","s":{"phase":"Busy","ready":"{1}"}},
+{"a":"send(1)","s":{"ready":"{}","inFlight":"{1}"},"n":"The provider is slow."},
+{"a":"timeout","s":{"phase":"Unknown"},"n":"Still safe: nobody can reserve."},
+{"a":"unsafeReset","s":{"phase":"Idle"},"n":"The lock is released while request 1 is still in flight."},
+{"a":"reserve(1)","s":{"phase":"Busy","ready":"{2}"},"n":"effectBudget is already violated here: one request in flight and one permission ready.","bad":["ready"]},
+{"a":"send(2)","s":{"ready":"{}","inFlight":"{1,2}"}},
+{"a":"apiCreate(1)","s":{"inFlight":"{2}","created":"1"}},
+{"a":"apiCreate(2)","s":{"inFlight":"{}","created":"2"},"n":"Now noDuplicateResource fails as well, three steps later.","bad":["created"]}]</script></div>
+
+
+
+<p>There is <strong>no split-brain</strong>. One healthy leader with a timeout is enough to cause the duplicate. Safety therefore does not depend on leader election. It depends on when <code>Busy</code> is released. <code>effectBudget</code> detects the problem earlier, when the extra <em>permission</em> is issued and before any duplicate is created.</p>
+<h2>Why the phase is an enum</h2>
+<p>The phase could also be a string such as <code>&quot;BUSY&quot;</code>. Then a typo like <code>&quot;BUSSY&quot;</code> compiles, and the guard is never true, with no error. With an enum, the typo is a compile error.</p>
+<div class="quiz"><p><strong>Recall: what does activation do to a <code>Busy</code> row?</strong></p><button type="button">Returns it to <code>Idle</code></button><button type="button">Marks it as <code>Unknown</code></button><button type="button" data-ok>Leaves it as <code>Busy</code></button><p class="why" role="status">A new epoch says nothing about the old request.</p></div>
+
+
+
+<h2>Read next</h2>
+<p><a href="https://docs.crossplane.io/latest/managed-resources/managed-resources/">Crossplane: creation annotations</a></p>
+<p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
+<nav><a href="0012-draining.html">← Draining in-flight requests before a leader change</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0014-lost-commit.html">Lost COMMIT replies →</a></nav>
+</main>
+<script src="../assets/course.js"></script>
+</body>
+</html>

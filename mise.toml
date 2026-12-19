@@ -1,0 +1,10 @@
+[tools]
+node = "20"
+
+# quint CLI — pure-JS npm package, safe via mise's npm backend.
+"npm:@informalsystems/quint" = "latest"
+
+# claude code CLI — aqua backend fetches the upstream release binary,
+# sidestepping the npm postinstall / native-binary dance that breaks
+# `npm:@anthropic-ai/claude-code` under mise.
+claude = "latest"

@@ -1,0 +1,20 @@
+{
+  "name": "Quint Dev",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": "."
+  },
+  "remoteUser": "vscode",
+  "containerEnv": {
+    "APALACHE_DIST": "/home/vscode/apalache"
+  },
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "informal.quint-vscode",
+        "anthropic.claude-code"
+      ]
+    }
+  }
+}

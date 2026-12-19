@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fencing: the receiver rejects stale requests</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+<p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 8 of 20</p>
+<h1>Fencing: the receiver rejects stale requests</h1>
+<p><em>After this lesson you can block stale writes, and identify a check that runs too early.</em></p>
+<p><strong>Idea.</strong> A zombie cannot be stopped reliably, but its requests can be rejected. Give each leadership a strictly increasing number, the epoch. Attach it to every request, and have the <strong>receiver</strong> reject requests with an older epoch. Kleppmann calls this number a <strong>fencing token</strong>.</p>
+<p><strong>Rule.</strong> An operation is accepted only if its epoch is the active one, and the comparison and the effect happen <strong>in one atomic step</strong>.</p>
+<h2>Candidates for a fencing token</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Candidate</th>
+<th>Suitable?</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Pod UID, holder name</td>
+<td>no</td>
+<td>identifies, but has no order</td>
+</tr>
+<tr>
+<td>Renewal time</td>
+<td>no</td>
+<td>clocks disagree</td>
+</tr>
+<tr>
+<td>Kubernetes <code>resourceVersion</code></td>
+<td>no</td>
+<td>it versions one object for conflict detection; an old leader can re-read it and continue</td>
+</tr>
+<tr>
+<td>Lease&#39;s <code>leaseTransitions</code></td>
+<td>risky</td>
+<td>starts again if the Lease is recreated</td>
+</tr>
+<tr>
+<td>Your own persistent epoch</td>
+<td><strong>yes</strong></td>
+<td>if it never decreases or repeats, not even after a restored backup or a rebuilt cluster</td>
+</tr>
+</tbody></table></div>
+<section class="exercise"><h3>Exercise 8.1: Fence the storage</h3><p>Run <code>exercises/08/fencing.qnt</code> and observe a stale write being accepted. Then fix <code>write</code> using only information the storage has, and <code>./check 8.1</code>.</p>
+</section>
+
+
+
+<h2>APIs that do not support epochs</h2>
+<p><strong>Proposal.</strong> Many providers cannot compare tokens. A common workaround is a proxy that checks the epoch and then forwards the call:</p>
+<pre><code>if (lease.isValid(epoch)) { api.execute(request) }
+</code></pre>
+<p><strong>Problem.</strong> Between the check and the call, the proxy can pause and leadership can change. This is a <strong>time of check to time of use</strong> (TOCTOU) race. Checking again just before sending makes the window smaller but never removes it.</p>
+<section class="exercise"><h3>Exercise 8.2: Split the check from the call</h3><p>Split <code>proxy</code> in <code>exercises/08/toctou.qnt</code> into two actions. The invariant that held before will fail.</p>
+<pre><code class="language-bash">quint run exercises/08/toctou.qnt     # before, then after
+./check 8.2
+</code></pre>
+</section>
+
+
+
+<p>Lesson 12 fixes this proxy.</p>
+<div class="quiz"><p><strong>Pod 2 is elected but has not written yet. Pod 1 writes. The storage:</strong></p><button type="button">Rejects it as old</button><button type="button" data-ok>Accepts it as newest</button><button type="button">Blocks it until expiry</button><p class="why" role="status">The storage has only seen epoch 1. A new leader should therefore register its epoch before doing any work. Lesson 11 does this.</p></div>
+
+
+
+
+
+<div class="quiz"><p><strong>A database checks the epoch and writes in one transaction. Is there a gap?</strong></p><button type="button">Yes, before the commit</button><button type="button" data-ok>No, both are atomic</button><button type="button">Yes, after the check</button><p class="why" role="status">If the row holding the epoch is locked in that transaction, the epoch cannot change until the commit. The cost: a long transaction delays the next leader.</p></div>
+
+
+
+
+
+<div class="quiz"><p><strong>Recall: what does a 404 for a pod prove?</strong></p><button type="button">Its process has stopped</button><button type="button">Its machine is off</button><button type="button" data-ok>Its object is gone</button><p class="why" role="status">API objects and running processes are different things.</p></div>
+
+
+
+<h2>Read next</h2>
+<p><a href="https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html">Martin Kleppmann: How to do distributed locking</a></p>
+<p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
+<nav><a href="0007-leases.html">← Leases and stale leaders</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0009-model-checking.html">Model checking: from random traces to all states →</a></nav>
+</main>
+<script src="../assets/course.js"></script>
+</body>
+</html>

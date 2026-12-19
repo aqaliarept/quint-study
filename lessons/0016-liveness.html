@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Liveness properties and fairness</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+<p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 16 of 20</p>
+<h1>Liveness properties and fairness</h1>
+<p><em>After this lesson you can state exactly what the protocol does and doesn't guarantee.</em></p>
+<p><strong>Safety and liveness.</strong> All properties so far were <strong>safety</strong> properties: nothing bad ever happens. Users also need <strong>liveness</strong> properties: something good eventually happens. A counterexample to safety is a single bad state. A counterexample to liveness is an infinite execution in which the good thing never happens.</p>
+<pre><code class="language-quint">temporal safe = always(created &lt;= 1)
+temporal live = eventually(phase == Created)
+</code></pre>
+<p><strong>How to check them.</strong> In this course, only <code>quint verify</code> with the TLC backend checks temporal properties. Pass <code>--temporal=name</code>. Add <code>--no-invariant</code> to skip the invariants in the file.</p>
+<h2>Fairness assumptions</h2>
+<p><strong>Problem.</strong> A model is allowed to take no useful step forever, so most liveness properties fail without further assumptions. To exclude such executions, state an assumption explicitly:</p>
+<pre><code class="language-quint">temporal goal = work.weakFair(x) implies eventually(done)
+</code></pre>
+<p><strong>Weak fairness.</strong> <a href="https://quint.sh/docs/lang#fairness">Weak fairness</a> of <code>work</code> means: if <code>work</code> stays enabled forever, it eventually happens. Fairness is an assumption about the environment, and Quint does not check it. Assume it only for steps you control. Your own timer firing is such a step. A reply from the provider is not.</p>
+<h2>Exercise</h2>
+<section class="exercise"><h3>Exercise 16.1: Two liveness properties and one that fails</h3><p>In <code>exercises/16/liveness.qnt</code>, write <code>settles</code>, <code>hopeful</code> and <code>createdIsFinal</code>, then run <code>./check 16.1</code>. One of them must be false. Inspect the counterexample:</p>
+<pre><code class="language-bash">quint verify exercises/16/liveness.qnt --backend=tlc --temporal=hopeful
+</code></pre>
+<p>The trace ends in <code>Stuttering</code>, which means the system stays in that state forever. Which phase is it in?</p>
+</section>
+
+
+
+<h2>The trade-off</h2>
+<p>You can now check the claim from lesson 12. If the provider offers no recovery support, the protocol always <strong>settles</strong>, but it may settle in <code>Unknown</code>. Automatic recovery by timeout would make the liveness property hold but would break safety, as shown in 13.2.</p>
+<div class="quiz"><p><strong>Which is a liveness property?</strong></p><button type="button">Never two resources</button><button type="button" data-ok>Each request settles</button><button type="button">Epochs never decrease</button><p class="why" role="status">No finite trace can refute &quot;eventually&quot;. The other two are violated at a specific state.</p></div>
+
+
+
+
+
+<div class="quiz"><p><strong>Why not assume fairness for <code>confirm</code>?</strong></p><button type="button">It would break TLC</button><button type="button">It is already implied</button><button type="button" data-ok>Replies can be lost</button><p class="why" role="status">The assumption would prove a guarantee that the provider does not give.</p></div>
+
+
+
+
+
+<div class="quiz"><p><strong>Recall: when is &quot;resource not found&quot; enough to unlock?</strong></p><button type="button">Once someone sees it</button><button type="button" data-ok>After nothing can arrive</button><button type="button">After one more timeout</button><p class="why" role="status">First confirm there is no sender and no request in flight. Then check for the resource.</p></div>
+
+
+
+<h2>Read next</h2>
+<p><a href="https://quint.sh/docs/lang#temporal-operators">Quint language manual: Temporal operators</a></p>
+<p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
+<nav><a href="0015-evidence.html">← Manual recovery from Unknown</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0017-idempotency.html">Recovery with idempotency keys →</a></nav>
+</main>
+<script src="../assets/course.js"></script>
+</body>
+</html>

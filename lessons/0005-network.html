@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atomicity: splitting the network call</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+<p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 5 of 20</p>
+<h1>Atomicity: splitting the network call</h1>
+<p><em>After this lesson you can expose a bug that an over-simple model hides.</em></p>
+<p><strong>Atomicity.</strong> An action is <strong>atomic</strong>: nothing can happen in the middle of it. Modeling &quot;send, create and confirm&quot; as one action therefore assumes that no crash, timeout or failover can happen between those steps. In the real system they can, so the merged action hides the races you need to find.</p>
+<p><strong>Fix.</strong> Model every stage of a request explicitly. Each request is a numbered <strong>token</strong>, and the state records which stage it is in:</p>
+<pre><code>ready  →  inFlight  →  ok  →  confirmed in our database
+issued    sent          reply on its way back
+</code></pre>
+<h2>Records and sets</h2>
+<p>A record can hold several sets and a counter:</p>
+<pre><code class="language-quint">type State = { waiting: Set[int], served: Set[int], total: int }
+var s: State
+
+action serve(t) = all {
+  s.waiting.contains(t),
+  s&#39; = { ...s,                                  // keep everything else
+         waiting: s.waiting.exclude(Set(t)),
+         served:  s.served.union(Set(t)) },
+}
+action step = {
+  nondet t = Set(1, 2, 3).oneOf()               // the scheduler picks t
+  any { serve(t), /* ... */ }
+}
+</code></pre>
+<p><code>...s</code> copies all other fields, so you do not need to write <code>x&#39; = x</code> for them. <code>...s</code> may also be written last. Both forms work.</p>
+<h2>Exercises</h2>
+<section class="exercise"><h3>Exercise 5.1: Token transitions</h3><p>Complete <code>send</code>, <code>apiCreate</code> and the <code>singleUse</code> invariant in <code>exercises/05/soup.qnt</code>, then <code>./check 5.1</code>.</p>
+</section>
+
+
+
+
+
+<section class="exercise"><h3>Exercise 5.2: Find the bug in an atomic model</h3><p><code>exercises/05/atomic.qnt</code> resets after a timeout and passes its invariant. Before running it, decide whether it is safe. Then split <code>callApi</code> into three actions, as described in the file.</p>
+<pre><code class="language-bash">quint run exercises/05/atomic.qnt     # before, then after
+./check 5.2
+</code></pre>
+<details><summary>Expected result</summary>
+
+<p>Cancelling unsent requests does not affect a request that is already in flight. Token 1 is sent, the timeout resets to <code>Idle</code>, token 2 is issued and sent, and both take effect. The protocol had this bug from the start. The atomic model could not represent it.</p>
+</details></section>
+
+
+
+
+
+<div class="quiz"><p><strong>When may two effects share one action?</strong></p><button type="button" data-ok>Nothing can interleave them</button><button type="button">They share one function</button><button type="button">They usually finish quickly</button><p class="why" role="status">A single database transaction qualifies. A database write plus an HTTP call never does.</p></div>
+
+
+
+
+
+<div class="quiz"><p><strong>Recall: where does <code>a.fail()</code> belong in a run?</strong></p><button type="button">First, just before <code>init</code></button><button type="button">Middle, between two steps</button><button type="button" data-ok>Last, ending the chain</button><p class="why" role="status">It assigns no next state, so no further step can follow.</p></div>
+
+
+
+<h2>Read next</h2>
+<p><a href="https://quint.sh/docs/lang#sets">Quint language manual: Sets</a></p>
+<p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
+<nav><a href="0004-scenarios.html">← Runs: writing scenario tests</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0006-faults.html">Modeling faults as actions →</a></nav>
+</main>
+<script src="../assets/course.js"></script>
+</body>
+</html>

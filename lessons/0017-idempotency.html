@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recovery with idempotency keys</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+<p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 17 of 20</p>
+<h1>Recovery with idempotency keys</h1>
+<p><em>After this lesson you can get automatic recovery without losing safety.</em></p>
+<p><strong>Problem.</strong> Lesson 16 showed that with a black-box API, <code>Unknown</code> may last forever. A different lock design does not fix this. The fix is a stronger <strong>contract with the provider</strong>.</p>
+<p><strong>Idempotency keys.</strong> The provider stores each key and creates at most one resource per key. EC2 calls this a <a href="https://docs.aws.amazon.com/AWSEC2/latest/APIReference/Run_Instance_Idempotency.html">client token</a>. In Quint, the contract is one set operation:</p>
+<pre><code class="language-quint">resources: s.resources.union(Set(key))     // adding the same key twice changes nothing
+</code></pre>
+<p><strong>Consequence.</strong> A retry is now safe, <strong>provided it uses the same key</strong>. Correctness depends on what the key is derived from.</p>
+<h2>Predict first</h2>
+<div class="quiz"><p><strong>A new leader retries. Its key contains the leader epoch. Result:</strong></p><button type="button">A deduplicated request</button><button type="button" data-ok>A duplicate resource</button><button type="button">A rejected request</button><p class="why" role="status">The provider treats a different key as a different operation. The key must not depend on the leader epoch or the attempt number.</p></div>
+
+
+
+<h2>Exercises</h2>
+<section class="exercise"><h3>Exercise 17.1: Choose the key fields</h3><p>Fix <code>keyFor</code> in <code>exercises/17/idempotent.qnt</code>, then run <code>./check 17.1</code>.</p>
+</section>
+
+
+
+
+
+<section class="exercise"><h3>Exercise 17.2: Retry from Unknown</h3><p>Write <code>retry</code>, then run <code>./check 17.2</code>. After it passes, temporarily add <code>epoch</code> back into the key and run TLC to see the failover that breaks it.</p>
+<pre><code class="language-bash">quint verify exercises/17/idempotent.qnt --backend=tlc
+</code></pre>
+</section>
+
+
+
+<h2>Limits of the contract</h2>
+<p>Check these details of the provider&#39;s contract before relying on it:</p>
+<ul>
+<li>Keys may be stored only for a limited time, or only within one region or zone.</li>
+<li>EC2 rejects a repeated token with <a href="https://docs.aws.amazon.com/AWSEC2/latest/APIReference/Run_Instance_Idempotency.html">different parameters</a>. Store the parameters with the key instead of recomputing them.</li>
+<li>A key deduplicates <strong>one operation</strong>. It does not order two <em>different</em> operations that conflict, such as &quot;resize to 4&quot; and &quot;resize to 8&quot;.</li>
+</ul>
+<h2>Recovery options by API</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>The provider offers</th>
+<th>After <code>Unknown</code></th>
+</tr>
+</thead>
+<tbody><tr>
+<td>idempotency key</td>
+<td>retry with the same key</td>
+</tr>
+<tr>
+<td>unique resource name</td>
+<td>look it up, verify it is yours, adopt it</td>
+</tr>
+<tr>
+<td>ETag, <code>If-Match</code></td>
+<td>re-read, then recompute the change</td>
+</tr>
+<tr>
+<td>operation ID with a status</td>
+<td>keep polling that operation</td>
+</tr>
+<tr>
+<td>guaranteed cancellation</td>
+<td>cancel, confirm, then retry</td>
+</tr>
+<tr>
+<td>native fencing token</td>
+<td>activate the new epoch</td>
+</tr>
+<tr>
+<td>nothing</td>
+<td>stay <code>Unknown</code> until there is evidence</td>
+</tr>
+</tbody></table></div>
+<p>Implement this choice in each provider&#39;s adapter. A single global timeout policy does not fit all providers.</p>
+<div class="quiz"><p><strong>Recall: what does weak fairness of <code>work</code> assume?</strong></p><button type="button"><code>work</code> happens right away</button><button type="button"><code>work</code> never gets disabled</button><button type="button" data-ok>Enabled forever, it happens</button><p class="why" role="status">It does not say when the step happens. It says nothing about steps that are repeatedly disabled.</p></div>
+
+
+
+<h2>Read next</h2>
+<p><a href="https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/">Amazon Builders&#39; Library: Making retries safe with idempotent APIs</a></p>
+<p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
+<nav><a href="0016-liveness.html">← Liveness properties and fairness</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0018-leaderless.html">Desired state without a leader →</a></nav>
+</main>
+<script src="../assets/course.js"></script>
+</body>
+</html>

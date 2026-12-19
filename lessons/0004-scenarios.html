@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Runs: writing scenario tests</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+<p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 4 of 20</p>
+<h1>Runs: writing scenario tests</h1>
+<p><em>After this lesson you can write three protocol scenarios as tests.</em></p>
+<p>Random simulation finds executions you did not anticipate. A <code>run</code> checks one specific execution you already know, such as a sequence diagram from a design review.</p>
+<pre><code class="language-quint">run lockTest =
+  init
+    .then(acquire)
+    .expect(phase == Held)     // check the state here
+    .then(release)
+    .then(release.fail())      // this step must be impossible
+</code></pre>
+<ul>
+<li><code>.then(a)</code> takes a step. If <code>a</code> is disabled, the test fails.</li>
+<li><code>.expect(p)</code> checks the state just reached.</li>
+<li><code>a.fail()</code> succeeds when <code>a</code> is <strong>disabled</strong>. It sets no next state, so put it last.</li>
+<li><code>quint test</code> only runs definitions whose names end in <code>Test</code>.</li>
+</ul>
+<p>Tests go in a separate file that imports the model:</p>
+<pre><code class="language-quint">module lockTest { import lock.* from &quot;./lock&quot;  /* runs */ }
+</code></pre>
+<h2>Recall</h2>
+<div class="quiz"><p><strong>An observation shows 0.00%. What first?</strong></p><button type="button">Delete the failing observation</button><button type="button" data-ok>Try some longer traces</button><button type="button">Weaken the strictest invariant</button><p class="why" role="status">Short traces may not reach the state. If longer traces also fail, look for a guard that is never true.</p></div>
+
+
+
+<h2>Exercises</h2>
+<section class="exercise"><h3>Exercise 4.1: Three scenario tests</h3><p>Read <code>exercises/04/gateway.qnt</code>, then write the tests in <code>exercises/04/gatewayTest.qnt</code>.</p>
+<pre><code class="language-bash">quint test exercises/04/gatewayTest.qnt
+./check 4.1
+</code></pre>
+<p>The checker also runs your tests against four deliberately broken gateways. A test that passes on all of them does not detect those faults.</p>
+</section>
+
+
+
+
+
+<section class="exercise"><h3>Exercise 4.2: Step through the model in the REPL (no checker)</h3><p>In the REPL you choose which action runs next. Create a resource <em>after</em> the timeout, then confirm it:</p>
+<pre><code class="language-bash">quint -r exercises/04/gateway.qnt::gateway
+</code></pre>
+<p>Type <code>init</code>, then action names one at a time. Type <code>phase</code> or <code>created</code> to inspect the state. An action returns <code>false</code> when it is disabled. Exit with <code>.exit</code>.</p>
+</section>
+
+
+
+
+
+<div class="quiz"><p><strong>Which tool finds a bug nobody imagined?</strong></p><button type="button"><code>quint test</code>, by scenario</button><button type="button" data-ok><code>quint run</code>, by sampling</button><button type="button"><code>quint typecheck</code>, by type</button><p class="why" role="status">A test only checks the scenarios you wrote. Use both: simulation to find new bugs, tests to keep known scenarios checked.</p></div>
+
+
+
+<h2>Read next</h2>
+<p><a href="https://quint.sh/docs/lang#runs">Quint language manual: Runs</a></p>
+<p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
+<nav><a href="0003-observations.html">← Observations: checking that the model makes progress</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0005-network.html">Atomicity: splitting the network call →</a></nav>
+</main>
+<script src="../assets/course.js"></script>
+</body>
+</html>

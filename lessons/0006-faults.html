@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modeling faults as actions</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+<p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 6 of 20</p>
+<h1>Modeling faults as actions</h1>
+<p><em>After this lesson you can add crashes, lost replies and timeouts, and keep the invariants true.</em></p>
+<p><strong>Faults are actions.</strong> Quint has no separate failure mode. A crash is one more action, and <code>any { }</code> can choose it at any point, including the worst one. To model a fault, determine <strong>which state the fault removes</strong>.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Real fault</th>
+<th>State removed</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Crash after the DB commit, before sending</td>
+<td>the token in <code>ready</code></td>
+</tr>
+<tr>
+<td>HTTP reply lost, or crash while waiting</td>
+<td>the entry in <code>ok</code> or <code>failed</code></td>
+</tr>
+<tr>
+<td>Timeout</td>
+<td>nothing; the client only stops waiting</td>
+</tr>
+</tbody></table></div>
+<p><strong>The database row survives all of these faults.</strong> The protocol relies on this: <code>Busy</code> is <strong>committed before</strong> the request is sent, so it persists after the process, the connection or the lease ends.</p>
+<p><strong>Provider side.</strong> A closed TCP connection or a killed process does not cancel anything at the provider. After a timeout, the request may be lost, queued, running, done or refused. The client cannot tell which.</p>
+<h2>The only safe transition back to Idle</h2>
+<p>A timeout gives no information about the request. A definitive refusal from the provider does: the refused request can have no future effect.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Information received</th>
+<th>New phase</th>
+<th>Create again?</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>final success</td>
+<td><code>Created</code></td>
+<td>no need</td>
+</tr>
+<tr>
+<td>definitive refusal</td>
+<td><code>Idle</code></td>
+<td>yes</td>
+</tr>
+<tr>
+<td>nothing</td>
+<td><code>Unknown</code></td>
+<td>no</td>
+</tr>
+</tbody></table></div>
+<p><strong>Final means final.</strong> A <code>202 Accepted</code> is a reply, but the work is still in progress. Confirm only when the request can have no further effect.</p>
+<p><strong>Matching replies.</strong> <code>active</code> holds the token the row is waiting for. A late reply to an old request therefore cannot confirm a newer one.</p>
+<h2>Exercises</h2>
+<section class="exercise"><h3>Exercise 6.1: Three faults</h3><p>Complete <code>loseGrant</code>, <code>loseReply</code> and <code>timeout</code> in <code>exercises/06/faults.qnt</code>, then <code>./check 6.1</code>.</p>
+</section>
+
+
+
+
+
+<section class="exercise"><h3>Exercise 6.2: Definitive failure</h3><p>In the same file, complete <code>apiReject</code> and <code>confirmFailure</code>, then <code>./check 6.2</code>.</p>
+</section>
+
+
+
+
+
+<div class="quiz"><p><strong>The reply is lost. What happens to <code>created</code>?</strong></p><button type="button">It drops back to zero</button><button type="button" data-ok>It keeps its old value</button><button type="button">It becomes unknown as well</button><p class="why" role="status"><code>created</code> represents the outside world. Losing the reply message does not undo the effect.</p></div>
+
+
+
+
+
+<div class="quiz"><p><strong>Why may no guard read <code>created</code>?</strong></p><button type="button" data-ok>Real code cannot see it</button><button type="button">It changes far too quickly</button><button type="button">Quint forbids all such reads</button><p class="why" role="status">A protocol must not use information that the real application does not have. <code>created</code> exists only for invariants.</p></div>
+
+
+
+
+
+<div class="quiz"><p><strong>Recall: what does the model in 5.2 teach?</strong></p><button type="button">Short models find more bugs</button><button type="button">Resets are safe if careful</button><button type="button" data-ok>Atomic steps can hide bugs</button><p class="why" role="status">Split an action at every point where the real system can be interrupted.</p></div>
+
+
+
+<h2>Read next</h2>
+<p><a href="https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/">Amazon Builders&#39; Library: Making retries safe with idempotent APIs</a></p>
+<p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
+<nav><a href="0005-network.html">← Atomicity: splitting the network call</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0007-leases.html">Leases and stale leaders →</a></nav>
+</main>
+<script src="../assets/course.js"></script>
+</body>
+</html>

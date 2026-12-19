@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quint cheat sheet</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+<p class="kicker"><a href="../index.html">Learn Quint by example</a> · Reference</p><h1>Quint cheat sheet</h1><p>Written for Quint 0.35. Full reference: <a href="https://quint.sh/docs/lang">language manual</a>, <a href="https://quint.sh/docs/builtin">built-in operators</a>.</p>
+<h2>Commands</h2>
+<pre><code class="language-bash">quint typecheck f.qnt                          # syntax, types, missing updates
+quint run f.qnt                                # sample traces, check invariants, count observations
+quint run f.qnt --invariant=&#39;x &lt;= 1&#39;           # check any expression
+quint run f.qnt --observation=name             # show one trace that reaches it
+quint run f.qnt --step=unsafeStep              # use another step action
+quint run f.qnt --max-steps=50 --seed=0x2f     # longer traces; replay a trace
+quint test fTest.qnt                           # every run named ...Test
+quint verify f.qnt --backend=tlc               # every reachable state (Java 21)
+quint verify f.qnt --backend=tlc --temporal=p  # liveness
+quint -r f.qnt::moduleName                     # REPL
+</code></pre>
+<h2>Definitions</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Form</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>type Phase = Idle | Busy</code></td>
+<td>enum</td>
+</tr>
+<tr>
+<td><code>type S = { n: int, seen: Set[int] }</code></td>
+<td>record</td>
+</tr>
+<tr>
+<td><code>var s: S</code></td>
+<td>state variable</td>
+</tr>
+<tr>
+<td><code>pure val Max = 3</code></td>
+<td>constant</td>
+</tr>
+<tr>
+<td><code>pure def f(x) = x + 1</code></td>
+<td>function that cannot see the state</td>
+</tr>
+<tr>
+<td><code>val full = s.n == Max</code>, <code>def has(t) = ...</code></td>
+<td>reads the state</td>
+</tr>
+<tr>
+<td><code>action a(t) = all { guard, s&#39; = ... }</code></td>
+<td>changes the state</td>
+</tr>
+<tr>
+<td><code>invariant i = ...</code></td>
+<td>must hold in every state</td>
+</tr>
+<tr>
+<td><code>observation o = ...</code></td>
+<td>should be reached</td>
+</tr>
+<tr>
+<td><code>run xTest = init.then(a)</code></td>
+<td>scenario</td>
+</tr>
+<tr>
+<td><code>temporal p = always(...)</code></td>
+<td>property of whole behaviours</td>
+</tr>
+</tbody></table></div>
+<h2>Actions</h2>
+<pre><code class="language-quint">all { g1, g2, s&#39; = ... }               // all must succeed
+any { a, b }                           // one of them happens
+nondet t = S.oneOf()                   // scheduler picks; S must not be empty
+s&#39; = { ...s, n: s.n + 1 }              // change one field, keep the rest
+s&#39; = s                                 // do nothing
+</code></pre>
+<h2>Logic</h2>
+<p><code>and</code>  <code>or</code>  <code>not(p)</code>  <code>implies</code>  <code>iff</code>  <code>==</code>  <code>!=</code>  <code>and { p, q }</code>  <code>or { p, q }</code>  <code>if (p) a else b</code></p>
+<h2>Sets</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>Set(1, 2)</code>, <code>1.to(3)</code>, <code>Set()</code></td>
+<td>build</td>
+</tr>
+<tr>
+<td><code>S.contains(x)</code>, <code>x.in(S)</code>, <code>S.size()</code></td>
+<td>ask</td>
+</tr>
+<tr>
+<td><code>S.union(T)</code>, <code>S.exclude(T)</code>, <code>S.intersect(T)</code></td>
+<td>combine</td>
+</tr>
+<tr>
+<td><code>S.filter(x =&gt; p)</code>, <code>S.map(x =&gt; e)</code></td>
+<td>transform</td>
+</tr>
+<tr>
+<td><code>S.exists(x =&gt; p)</code>, <code>S.forall(x =&gt; p)</code></td>
+<td>quantify</td>
+</tr>
+<tr>
+<td><code>tuples(S, T)</code></td>
+<td>all pairs</td>
+</tr>
+</tbody></table></div>
+<h2>Maps and lists</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>K.mapBy(k =&gt; 0)</code>, <code>Map(1 -&gt; 5)</code></td>
+<td>build; type is <code>int -&gt; int</code></td>
+</tr>
+<tr>
+<td><code>m.get(k)</code>, <code>m.keys()</code></td>
+<td>read; a missing key is an error</td>
+</tr>
+<tr>
+<td><code>m.set(k, v)</code>, <code>m.setBy(k, old =&gt; old + 1)</code></td>
+<td>update an existing key</td>
+</tr>
+<tr>
+<td><code>m.put(k, v)</code></td>
+<td>add or update</td>
+</tr>
+<tr>
+<td><code>List(1, 2)</code>, <code>l.append(3)</code>, <code>l[0]</code>, <code>l.length()</code>, <code>l.indices()</code></td>
+<td>lists start at 0</td>
+</tr>
+</tbody></table></div>
+<h2>Runs and temporal</h2>
+<pre><code class="language-quint">init.then(a).expect(p).then(b.fail())        // fail() goes last
+3.reps(i =&gt; a)                               // repeat
+always(p)   eventually(p)   a.weakFair(s)    // temporal only
+</code></pre>
+<h2>Common errors</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Message or symptom</th>
+<th>Usual cause</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>did you mean &#39;==&#39;</code></td>
+<td>one <code>=</code> in a guard</td>
+</tr>
+<tr>
+<td>variable not updated in every branch</td>
+<td>missing <code>x&#39; = x</code></td>
+</tr>
+<tr>
+<td><code>Cannot continue in then</code></td>
+<td>that action is disabled: its guard is false</td>
+</tr>
+<tr>
+<td><code>[ok]</code>, but very short traces</td>
+<td>the model gets stuck: add observations</td>
+</tr>
+<tr>
+<td>TLC reports a deadlock</td>
+<td>no action is possible: add <code>s&#39; = s</code> to <code>step</code> if that is fine</td>
+</tr>
+<tr>
+<td>TLC never finishes</td>
+<td>infinite states: bound your counters</td>
+</tr>
+<tr>
+<td><code>UnsupportedClassVersionError</code></td>
+<td>Java older than 21</td>
+</tr>
+</tbody></table></div>
+
+</main>
+<script src="../assets/course.js"></script>
+</body>
+</html>
