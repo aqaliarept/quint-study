@@ -83,3 +83,24 @@ _Stated by the learner: the course should not present itself as "Quint for provi
 ### Gaps
 
 - No source yet that models, in Quint or TLA+, a database losing commits during failover; lesson 19 builds its own.
+
+## Editing the course
+
+The pages and exercise files are generated. Edit the sources in `course-src/`, then rebuild:
+
+| Source | Generates | Command |
+|---|---|---|
+| `course-src/site/NN.md`, `refN.md` | `index.html`, `lessons/`, `reference/` | `cd course-src/site && npm install && node gen.mjs` |
+| `course-src/models/NN/*.qnt` | `solutions/` | `node course-src/models/build.mjs` |
+| `course-src/models/NN/*.qnt` | `solutions/` and `exercises/` | `node course-src/models/build.mjs --exercises` |
+
+In the model sources, lines between `//S` and `//T` are the solution and lines between `//T` and `//E` are the starter. `--exercises` overwrites `exercises/`, including any work in it.
+
+Lesson Markdown supports these blocks besides normal Markdown:
+
+- ```` ```quiz ````: `Q:` question, `-` wrong option, `*` correct option, `W:` explanation. All options of a question must have the same number of words.
+- ```` ```trace ````: a JSON list of steps `{"a": action, "s": changed fields, "n": note, "bad": ["field"]}`.
+- ```` ```fsm ````: a JSON state diagram, described at the top of `course-src/site/fsm.mjs`.
+- `:::exercise N.M Title` … `:::`: an exercise box.
+
+After a change, run `node course-src/site/check-quizzes.cjs` and `./check all --solutions`.

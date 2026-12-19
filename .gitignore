@@ -5,3 +5,6 @@
 
 # Model checker output
 _apalache-out/
+
+# Dependencies of the page generator
+course-src/site/node_modules/

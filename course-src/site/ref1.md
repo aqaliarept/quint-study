@@ -1,0 +1,89 @@
+title: Quint cheat sheet
+---
+Written for Quint 0.35. Full reference: [language manual](https://quint.sh/docs/lang), [built-in operators](https://quint.sh/docs/builtin).
+
+## Commands
+
+```bash
+quint typecheck f.qnt                          # syntax, types, missing updates
+quint run f.qnt                                # sample traces, check invariants, count observations
+quint run f.qnt --invariant='x <= 1'           # check any expression
+quint run f.qnt --observation=name             # show one trace that reaches it
+quint run f.qnt --step=unsafeStep              # use another step action
+quint run f.qnt --max-steps=50 --seed=0x2f     # longer traces; replay a trace
+quint test fTest.qnt                           # every run named ...Test
+quint verify f.qnt --backend=tlc               # every reachable state (Java 21)
+quint verify f.qnt --backend=tlc --temporal=p  # liveness
+quint -r f.qnt::moduleName                     # REPL
+```
+
+## Definitions
+
+| Form | Meaning |
+|---|---|
+| `type Phase = Idle \| Busy` | enum |
+| `type S = { n: int, seen: Set[int] }` | record |
+| `var s: S` | state variable |
+| `pure val Max = 3` | constant |
+| `pure def f(x) = x + 1` | function that cannot see the state |
+| `val full = s.n == Max`, `def has(t) = ...` | reads the state |
+| `action a(t) = all { guard, s' = ... }` | changes the state |
+| `invariant i = ...` | must hold in every state |
+| `observation o = ...` | should be reached |
+| `run xTest = init.then(a)` | scenario |
+| `temporal p = always(...)` | property of whole behaviours |
+
+## Actions
+
+```quint
+all { g1, g2, s' = ... }               // all must succeed
+any { a, b }                           // one of them happens
+nondet t = S.oneOf()                   // scheduler picks; S must not be empty
+s' = { ...s, n: s.n + 1 }              // change one field, keep the rest
+s' = s                                 // do nothing
+```
+
+## Logic
+
+`and`  `or`  `not(p)`  `implies`  `iff`  `==`  `!=`  `and { p, q }`  `or { p, q }`  `if (p) a else b`
+
+## Sets
+
+| | |
+|---|---|
+| `Set(1, 2)`, `1.to(3)`, `Set()` | build |
+| `S.contains(x)`, `x.in(S)`, `S.size()` | ask |
+| `S.union(T)`, `S.exclude(T)`, `S.intersect(T)` | combine |
+| `S.filter(x => p)`, `S.map(x => e)` | transform |
+| `S.exists(x => p)`, `S.forall(x => p)` | quantify |
+| `tuples(S, T)` | all pairs |
+
+## Maps and lists
+
+| | |
+|---|---|
+| `K.mapBy(k => 0)`, `Map(1 -> 5)` | build; type is `int -> int` |
+| `m.get(k)`, `m.keys()` | read; a missing key is an error |
+| `m.set(k, v)`, `m.setBy(k, old => old + 1)` | update an existing key |
+| `m.put(k, v)` | add or update |
+| `List(1, 2)`, `l.append(3)`, `l[0]`, `l.length()`, `l.indices()` | lists start at 0 |
+
+## Runs and temporal
+
+```quint
+init.then(a).expect(p).then(b.fail())        // fail() goes last
+3.reps(i => a)                               // repeat
+always(p)   eventually(p)   a.weakFair(s)    // temporal only
+```
+
+## Common errors
+
+| Message or symptom | Usual cause |
+|---|---|
+| `did you mean '=='` | one `=` in a guard |
+| variable not updated in every branch | missing `x' = x` |
+| `Cannot continue in then` | that action is disabled: its guard is false |
+| `[ok]`, but very short traces | the model gets stuck: add observations |
+| TLC reports a deadlock | no action is possible: add `s' = s` to `step` if that is fine |
+| TLC never finishes | infinite states: bound your counters |
+| `UnsupportedClassVersionError` | Java older than 21: rebuild the dev container |

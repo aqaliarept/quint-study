@@ -1,0 +1,13 @@
+{
+  "name": "learn-quint-site",
+  "private": true,
+  "type": "module",
+  "description": "Generates index.html, lessons/ and reference/ from the Markdown sources in this folder",
+  "scripts": {
+    "build": "node gen.mjs",
+    "check": "node check-quizzes.cjs"
+  },
+  "dependencies": {
+    "marked": "14.1.4"
+  }
+}
