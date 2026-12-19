@@ -217,6 +217,13 @@ invariant overdraftRules = and {
 </tr>
 </tbody></table></div>
 <p><code>created &lt;= 1</code> only detects a second resource. <code>lie</code> and <code>fakeFail</code> create at most one, so both pass. The one-line <code>implies</code> checks only states where the database says <code>Created</code>. <code>fakeFail</code> ends in <code>Failed</code>, which is a final state, so the run never reaches <code>Created</code> and the line is never false. The second line of <code>honest</code> is the one that catches B.</p>
+<p><strong>Other correct answers.</strong> This is not the only invariant that passes. For example:</p>
+<pre><code class="language-quint">invariant honest = and {
+  phase == Created implies created == 1,
+  created == 1 implies phase == Created,
+}
+</code></pre>
+<p>The second line is weaker than <code>phase != Created implies created == 0</code>: on its own it allows a state like <code>phase = Failed, created = 2</code>. It still catches every mutant, because Quint checks the invariant in every state of a run and <code>created</code> grows by one at a time. A run that ends with two or more resources passes through a state with <code>created == 1</code>, where one of the two lines fails. The reference answer states the rule for every phase directly and does not depend on that, which makes it the safer form for your own models.</p>
 <p><strong>Why this is useful.</strong> The correct protocol passes every invariant you could write here, including weak ones. Mutants show whether an invariant is strong enough to detect real bugs. Use this technique on your own models: break one action on purpose and check that an invariant fails.</p>
 </details></section>
 
