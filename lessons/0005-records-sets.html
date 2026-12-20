@@ -72,7 +72,7 @@ action lendBook1 = all {
 </tbody></table></div>
 <p>Two sets are equal, <code>S == T</code>, when they have the same elements, in any order. So <code>S.intersect(T) == Set()</code> means that <code>S</code> and <code>T</code> have no element in common.</p>
 <h2>Records</h2>
-<p>A <strong>record</strong> groups several values under named fields. This type groups the two sets of the library, a counter of loans and a flag for the opening hours:</p>
+<p>A <strong>record</strong> groups several values under named fields. This type groups the two sets of the library, a counter of all loans made since the start, and a flag for the opening hours:</p>
 <pre><code class="language-quint">type State = { open: bool, onShelf: Set[int], lent: Set[int], loans: int }
 var s: State
 </code></pre>
@@ -115,6 +115,7 @@ action step = {
   any { lend(b), giveBack(b) }
 }
 </code></pre>
+<p>The action <code>giveBack(b)</code> removes the book from <code>lent</code> and leaves <code>loans</code> unchanged, because <code>loans</code> counts every loan made so far. The number of books that are lent out right now is <code>s.lent.size()</code>.</p>
 <p>The line <code>nondet b = Set(1, 2, 3).oneOf()</code> chooses the value of <code>b</code> for this step. The command <code>quint run</code> picks a random value in each step. The command <code>quint verify</code> tries every value, so the check covers each book.</p>
 <p>The <code>nondet</code> line comes before <code>any</code>, because the value must exist before the actions that use it. All actions in the <code>any</code> receive the same <code>b</code>, and one of them happens.</p>
 <p><strong>Constants.</strong> A <code>pure val</code> names a fixed value:</p>
