@@ -92,7 +92,7 @@ run noRetryTest = init.then(reserve).then(timeout).then(reserve.fail())
 <section class="exercise"><h3>Exercise 4.2: Step through the model in the REPL (no checker)</h3><p>In the REPL you choose which action runs next. Create a resource <em>after</em> the timeout, then confirm it:</p>
 <pre><code class="language-bash">quint -r exercises/04/gateway.qnt::gateway
 </code></pre>
-<p>Type <code>init</code>, then action names one at a time. Type <code>phase</code> or <code>created</code> to inspect the state. An action returns <code>false</code> when it is disabled. Exit with <code>.exit</code>.</p>
+<p>Type <code>init</code>, then action names one at a time. Type <code>phase</code> or <code>created</code> to inspect the state. After each action the REPL prints its result, as explained in lesson 1: <code>true</code> when the action is enabled and <code>false</code> when it is disabled. Exit with <code>.exit</code>.</p>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <p>Enter <code>init</code>, <code>reserve</code>, <code>timeout</code>, <code>apiCreate</code>, <code>confirm</code>. A <code>reserve</code> after the timeout shows that a retry is blocked. The REPL prints <code>true</code> and the state after each enabled action, with <code>old =&gt; new</code> for each changed variable. Longer records are printed across several lines. They are shown on one line here:</p>
