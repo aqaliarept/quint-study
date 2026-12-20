@@ -99,7 +99,7 @@
 <td>the action you write</td>
 </tr>
 </tbody></table></div>
-<section class="exercise"><h3>Exercise 10.1: Take turns</h3><p>Complete <code>reply(p)</code>: the log is not empty, it holds fewer than 4 messages, and the last message comes from the other person. Then write the invariant <code>turnsAlternate</code>: no two neighbouring messages come from the same person.</p>
+<section class="exercise"><h3>Exercise 10.1: Take turns</h3><p>Complete <code>reply(p)</code>: the log is not empty, it holds fewer than 4 messages, and the last message comes from the other person. Name the length of the log with <code>val</code> inside the action, as in the section on names inside an action. Then write the invariant <code>turnsAlternate</code>: no two neighbouring messages come from the same person.</p>
 <pre><code class="language-bash">quint verify exercises/10/chat.qnt --backend=tlc --invariant=turnsAlternate   # expect [ok]
 quint verify exercises/10/chat.qnt --backend=tlc --observation=longChat       # expect [observed]
 ./check 10.1

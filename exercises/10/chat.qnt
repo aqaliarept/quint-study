@@ -19,13 +19,8 @@ module chat {
 
   // 10.1: p answers. The log must not be empty, may hold at most 4 messages,
   // and the last message must come from the other person.
-  action reply(p) = {
-    val n = s.log.length()
-    all {
-      false, // TODO guard
-      s' = s, // TODO update
-    }
-  }
+  action reply(p) =
+    all { false, s' = s } // TODO: name the log length with val, then guard and update
 
   action step = {
     nondet p = People.oneOf()

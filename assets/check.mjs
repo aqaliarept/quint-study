@@ -59,11 +59,25 @@ const X = {
     gw('a test fails if timeout cancels the request', "phase' = Unknown, inFlight' = inFlight", "phase' = Unknown, inFlight' = false"),
     gw('a test fails if confirm forgets the phase', "phase' = Created", "phase' = phase"),
     gw('a test fails if create makes nothing', "created' = created + 1", "created' = created") ] },
-  '5.1': { file: '05/queue.qnt', checks: [
+  '5.1': { file: '05/spots.qnt', checks: [
+    tests('init frees spots 1 to 3', 'run aTest = init.expect(free == Set(1, 2, 3) and taken == Set())'),
+    tests('parkIn2 moves spot 2, once', 'run aTest = init.then(parkIn2).expect(free == Set(1, 3) and taken == Set(2)).then(parkIn2.fail())'),
+    inv('noSpotTwice means: no spot in both sets', 'noSpotTwice iff free.intersect(taken) == Set()', { step: 'probe', code: "action probe = { nondet a = 1.to(3).powerset().oneOf() nondet b = 1.to(3).powerset().oneOf() all { free' = a, taken' = b } }" }),
+    inv('spot3Free means: spot 3 is free', 'spot3Free iff free.contains(3)', { step: 'probe', code: "action probe = { nondet a = 1.to(3).powerset().oneOf() nondet b = 1.to(3).powerset().oneOf() all { free' = a, taken' = b } }" }),
+    inv('twoTaken means: exactly two spots taken', 'twoTaken iff taken.size() == 2', { step: 'probe', code: "action probe = { nondet a = 1.to(3).powerset().oneOf() nondet b = 1.to(3).powerset().oneOf() all { free' = a, taken' = b } }" }),
+    reach('two spots can be taken', 'twoTaken'),
+    tlc('both invariants hold', ['--invariant=noSpotTwice and spot3Free']) ] },
+  '5.2': { file: '05/garage.qnt', checks: [
+    tests('init writes every field', 'run aTest = init.expect(s == { open: true, free: Set(1, 2, 3), taken: Set(), parked: 0 })'),
+    tests('parkIn1 moves spot 1, counts, and keeps open', 'run aTest = init.then(parkIn1).expect(s == { open: true, free: Set(2, 3), taken: Set(1), parked: 1 })\n run bTest = init.then(close).then(parkIn1.fail())'),
+    reach('a car parks before the garage closes', 's.parked == 1 and not(s.open)') ] },
+  '5.3': { file: '05/queue.qnt', checks: [
+    tests('Tickets is 1 to 3', 'run aTest = init.expect(Tickets == Set(1, 2, 3) and s.waiting == Set(1, 2, 3))'),
     tests('serve moves the ticket and counts', 'run aTest = init.then(serve(2)).expect(s.waiting == Set(1, 3) and s.served == Set(2) and s.total == 1)\n run bTest = init.then(serve(2)).then(serve(2).fail())'),
     inv('everyTicketKept means: every ticket is waiting or served', 'everyTicketKept iff s.waiting.union(s.served) == Tickets', { step: 'probe', code: "action probe = { nondet a = Tickets.powerset().oneOf() nondet b = Tickets.powerset().oneOf() s' = { ...s, waiting: a, served: b } }" }),
+    reach('step serves all three tickets', 's.total == 3'),
     tlc('everyTicketKept holds', ['--invariant=everyTicketKept']) ] },
-  '5.2': { file: '05/queue.qnt', checks: [
+  '5.4': { file: '05/queue.qnt', checks: [
     tests('requeue moves the ticket back and does not count', 'run aTest = init.then(serve(1)).then(requeue(1)).expect(s.waiting == Tickets and s.served == Set() and s.total == 1)\n run bTest = init.then(requeue(1).fail())'),
     reach('step serves a ticket a second time', 'servedAgain'),
     tlc('both invariants hold with requeue', ['--invariant=everyTicketKept and noTicketTwice']) ] },
@@ -93,6 +107,7 @@ const X = {
     reach('second attempt can succeed', 's.phase == Created and s.counter == 2'),
     inv('still safe with retries', 's.created <= 1') ] },
   '8.1': { file: '08/votes.qnt', checks: [
+    tests('init gives every voter 0 and opens the vote', 'run aTest = init.expect(s.ballot == Map(1 -> 0, 2 -> 0, 3 -> 0) and s.open)'),
     tests('castVote records the option, once per voter', 'run aTest = init.then(castVote(1, 2)).expect(s.ballot.get(1) == 2 and hasVoted(1) and not(hasVoted(2)))\n run bTest = init.then(castVote(1, 2)).then(castVote(1, 1).fail())'),
     reach('every voter can vote', 'Voters.forall(v => s.ballot.get(v) != 0)'),
     tlc('ballots hold only known values', ['--invariant=validBallots']) ] },
@@ -101,6 +116,10 @@ const X = {
     inv('unanimous means: one option got every vote', 'unanimous iff (Voters.forall(v => s.ballot.get(v) == 1) or Voters.forall(v => s.ballot.get(v) == 2))', { step: 'probe', code: "action probe = { nondet m = Voters.setOfMaps(Set(0, 1, 2)).oneOf() s' = { ...s, ballot: m } }" }),
     reach('a unanimous vote is reachable', 'unanimous'),
     tlc('the vote closes only when everyone voted', ['--invariant=closedMeansAllVoted']) ] },
+  '8.3': { file: '08/votes.qnt', checks: [
+    tests('fresh is a new open vote with every ballot 0', 'run aTest = init.then(castVote(1, 2)).expect(fresh == { ballot: Map(1 -> 0, 2 -> 0, 3 -> 0), open: true })'),
+    tests('reopen works only on a closed vote, and starts fresh', 'run aTest = init.then(reopen.fail())\n run bTest = init.then(castVote(1, 1)).then(castVote(2, 2)).then(castVote(3, 1)).then(close).then(reopen).expect(s.open and s.ballot == Map(1 -> 0, 2 -> 0, 3 -> 0))'),
+    tlc('with reopen, the vote still closes only when everyone voted', ['--invariant=closedMeansAllVoted and validBallots']) ] },
   '9.1': { file: '09/lease.qnt', checks: [
     tests('elect sets owner, epoch and local epoch', 'run aTest = init.then(elect(1)).expect(s.leaseOwner == 1 and s.epoch == 1 and s.localEpoch == Map(1 -> 1, 2 -> 0))'),
     tests('no election while the lease is held', 'run aTest = init.then(elect(1)).then(elect(2).fail())'),
@@ -144,10 +163,15 @@ const X = {
     reach('Done is reachable', 's.row == Done'),
     tlc('the durable version is safe in every state', ['--invariant=noDuplicateResource']) ] },
   '14.1': { file: '14/tickets.qnt', checks: [
+    tests('book rejects an empty name, even when sold out', 'run aTest = init.expect(book(0, Set(), "") == Rejected("no name") and book(3, Set("ana"), "") == Rejected("no name"))'),
+    tests('book rejects a holder before it checks capacity', 'run aTest = init.expect(book(1, Set("ana"), "ana") == Rejected("has a ticket") and book(3, Set("ana", "bo", "cy"), "ana") == Rejected("has a ticket"))'),
+    tests('book says SoldOut at capacity', 'run aTest = init.expect(book(3, Set("ana", "bo", "cy"), "dee") == SoldOut)'),
+    tests('book gives the next seat number', 'run aTest = init.expect(book(0, Set(), "ana") == Ticket(1) and book(2, Set("ana", "bo"), "cy") == Ticket(3))') ] },
+  '14.2': { file: '14/tickets.qnt', checks: [
     tests('a ticket records the sale', 'run aTest = init.then(buy("ana")).expect(s.sold == 1 and s.holders == Set("ana") and s.last == Ticket(1))'),
     tests('a refusal changes nothing but the reply', 'run aTest = init.then(buy("")).expect(s.sold == 0 and s.holders == Set() and s.last == Rejected("no name"))\n run bTest = init.then(buy("ana")).then(buy("ana")).expect(s.sold == 1 and s.last == Rejected("has a ticket"))\n run cTest = init.then(buy("ana")).then(buy("bo")).then(buy("cy")).then(buy("dee")).expect(s.sold == 3 and s.last == SoldOut and not(s.holders.contains("dee")))'),
     tlc('seats and holders match in every state', ['--invariant=seatsCounted']) ] },
-  '14.2': { file: '14/tickets.qnt', checks: [
+  '14.3': { file: '14/tickets.qnt', checks: [
     tests('lastSeat reads the seat of a Ticket, else 0', 'run aTest = init.expect(lastSeat == 0).then(buy("ana")).expect(lastSeat == 1).then(buy("bo")).expect(lastSeat == 2).then(buy("")).expect(lastSeat == 0)'),
     tests('sameNameTwice means: the last reply is the "has a ticket" refusal', 'run aTest = init.then(buy("ana")).expect(not(sameNameTwice)).then(buy("ana")).expect(sameNameTwice).then(buy("")).expect(not(sameNameTwice))'),
     reach('a second request with the same name is reachable', 'sameNameTwice') ] },

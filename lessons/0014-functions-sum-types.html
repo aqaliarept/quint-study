@@ -89,15 +89,51 @@ action apply(l) = match l {
 </tr>
 <tr>
 <td><code>book(sold, holders, name)</code></td>
-<td>the given function that computes the reply</td>
+<td>the function that computes the reply, written in 14.1</td>
 </tr>
 <tr>
 <td><code>buy(name)</code></td>
-<td>the action you complete in 14.1</td>
+<td>the action that uses the reply, completed in 14.2</td>
 </tr>
 </tbody></table></div>
-<p>The function <code>book</code> rejects an empty name and a name that already holds a ticket. It answers <code>SoldOut</code> when all seats are sold, and otherwise returns <code>Ticket(sold + 1)</code>.</p>
-<section class="exercise"><h3>Exercise 14.1: React to the reply</h3><p>Complete <code>buy(name)</code>. Its first line already computes the reply:</p>
+<p>The three exercises follow the sections of this lesson: write the function, react to its reply, read the reply.</p>
+<section class="exercise"><h3>Exercise 14.1: Write the rules</h3><p>In the starter, <code>type Reply</code> has no case for a refusal. Add the case <code>Rejected</code>, which carries the reason as a string.</p>
+<p>Then write <code>book(sold, holders, name)</code> as a <code>pure def</code>, with the types of the three parameters and of the result. It checks the rules in this order:</p>
+<ol>
+<li>An empty name gets <code>Rejected(&quot;no name&quot;)</code>.</li>
+<li>A name that is already in <code>holders</code> gets <code>Rejected(&quot;has a ticket&quot;)</code>.</li>
+<li>When <code>sold</code> has reached <code>Capacity</code>, the reply is <code>SoldOut</code>.</li>
+<li>Otherwise the reply is <code>Ticket(sold + 1)</code>, the next seat number.</li>
+</ol>
+<pre><code class="language-bash">quint typecheck exercises/14/tickets.qnt
+./check 14.1
+</code></pre>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<pre><code class="language-quint">type Reply = Waiting | SoldOut | Ticket(int) | Rejected(str)
+
+pure def book(sold: int, holders: Set[str], name: str): Reply =
+  if (name == &quot;&quot;) Rejected(&quot;no name&quot;)
+  else if (holders.contains(name)) Rejected(&quot;has a ticket&quot;)
+  else if (sold &gt;= Capacity) SoldOut
+  else Ticket(sold + 1)
+</code></pre>
+<p><strong>Idea.</strong> The chain tests the rules from top to bottom, and the first condition that is true gives the reply. The order matters: when all seats are sold, a buyer who already holds a ticket still gets <code>Rejected(&quot;has a ticket&quot;)</code>, not <code>SoldOut</code>. The function reads no state, so it is a <code>pure def</code>, and its result is a value of the sum type <code>Reply</code>.</p>
+<p><strong>What the check tests.</strong> Calls of <code>book</code> with fixed arguments, one group per rule:</p>
+<ul>
+<li>An empty name is rejected, also when all seats are sold.</li>
+<li>A name in <code>holders</code> is rejected, also when all seats are sold.</li>
+<li>At capacity a new name gets <code>SoldOut</code>.</li>
+<li>Otherwise the reply is <code>Ticket(1)</code> for the first seat and <code>Ticket(3)</code> for the third.</details></li>
+</ul>
+</section>
+
+
+
+
+
+
+<section class="exercise"><h3>Exercise 14.2: React to the reply</h3><p>Complete <code>buy(name)</code>. Its first line already computes the reply:</p>
 <pre><code class="language-quint">val r = book(s.sold, s.holders, name)
 </code></pre>
 <ul>
@@ -106,7 +142,7 @@ action apply(l) = match l {
 <li>In both cases <code>last</code> becomes <code>r</code>.</li>
 </ul>
 <pre><code class="language-bash">quint verify exercises/14/tickets.qnt --backend=tlc --invariant=seatsCounted   # expect [ok]
-./check 14.1
+./check 14.2
 </code></pre>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
@@ -126,9 +162,9 @@ action apply(l) = match l {
 
 
 
-<section class="exercise"><h3>Exercise 14.2: Read the reply</h3><p>Write the module-level <code>val lastSeat</code>: the seat number of the last reply if it is a <code>Ticket</code>, and 0 otherwise. Then write the observation <code>sameNameTwice</code>: the last reply is the refusal <code>Rejected(&quot;has a ticket&quot;)</code>.</p>
+<section class="exercise"><h3>Exercise 14.3: Read the reply</h3><p>Write the module-level <code>val lastSeat</code>: the seat number of the last reply if it is a <code>Ticket</code>, and 0 otherwise. Then write the observation <code>sameNameTwice</code>: the last reply is the refusal <code>Rejected(&quot;has a ticket&quot;)</code>.</p>
 <pre><code class="language-bash">quint verify exercises/14/tickets.qnt --backend=tlc --observation=sameNameTwice   # expect [observed]
-./check 14.2
+./check 14.3
 </code></pre>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 

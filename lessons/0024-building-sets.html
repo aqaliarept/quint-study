@@ -27,10 +27,7 @@ Map(&quot;apple&quot; -&gt; 2, &quot;pear&quot; -&gt; 2)
 </code></pre>
 <h2>Tuples</h2>
 <p>A <strong>tuple</strong> groups a fixed number of values, which may have different types. The tuple <code>(1, &quot;a&quot;)</code> has the type <code>(int, str)</code>.</p>
-<ul>
-<li>The expression <code>t._1</code> is the first element of a tuple <code>t</code>, and <code>t._2</code> is the second.</li>
-<li>The call <code>tuples(S, T)</code> is the set of all pairs with the first element from <code>S</code> and the second from <code>T</code>:</li>
-</ul>
+<p>The call <code>tuples(S, T)</code> is the set of all pairs with the first element from <code>S</code> and the second from <code>T</code>:</p>
 <pre><code class="language-quint">tuples(Set(1, 2), Set(&quot;a&quot;))      // Set((1, &quot;a&quot;), (2, &quot;a&quot;))
 </code></pre>
 <h2><code>map</code> and <code>filter</code> on sets</h2>

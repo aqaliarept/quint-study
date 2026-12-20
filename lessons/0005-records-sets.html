@@ -130,32 +130,181 @@ action step = {
 </code></pre>
 <p>The inner braces hold the <code>nondet</code> line and the action that uses <code>b</code>. The second branch runs only when some book is lent, and the first branch does not depend on it.</p>
 <h2>Exercises</h2>
-<p><strong>The file.</strong> In <code>exercises/05/queue.qnt</code> a service desk has the tickets <code>Tickets = 1.to(3)</code>. The set <code>waiting</code> holds the tickets in the queue, the set <code>served</code> holds the tickets that were served, and the counter <code>total</code> counts how often the desk has served a ticket. At the start all tickets wait.</p>
-<section class="exercise"><h3>Exercise 5.1: Serve a ticket</h3><p>Complete <code>serve(t)</code>: ticket <code>t</code> must be waiting, it moves from <code>waiting</code> to <code>served</code>, and <code>total</code> grows by one. Keep the bound <code>s.total &lt; 5</code> in the guard. Then write the invariant <code>everyTicketKept</code>: every ticket is in <code>waiting</code> or in <code>served</code>.</p>
-<pre><code class="language-bash">quint verify exercises/05/queue.qnt --backend=tlc --invariant=everyTicketKept   # expect [ok]
+<p>The four exercises follow the sections of this lesson. Exercises 5.1 and 5.2 use a car park with three spots. Exercises 5.3 and 5.4 use a service desk with three tickets.</p>
+<section class="exercise"><h3>Exercise 5.1: Sets</h3><p>The file <code>exercises/05/spots.qnt</code> keeps the car park in two plain variables, as in the section on sets.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Name</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>free</code></td>
+<td>the spots nobody uses</td>
+</tr>
+<tr>
+<td><code>taken</code></td>
+<td>the spots with a car</td>
+</tr>
+<tr>
+<td><code>parkIn1</code>, <code>leave1</code></td>
+<td>given actions for spot 1</td>
+</tr>
+</tbody></table></div>
+<p>Complete these five parts:</p>
+<ul>
+<li>The action <code>init</code>: spots 1 to 3 are free, written with <code>1.to(3)</code>, and none is taken.</li>
+<li>The action <code>parkIn2</code>: like <code>parkIn1</code>, for spot 2.</li>
+<li>The invariant <code>noSpotTwice</code>: no spot is free and taken at the same time. Use <code>intersect</code>.</li>
+<li>The invariant <code>spot3Free</code>: spot 3 is free. Use <code>in</code>.</li>
+<li>The observation <code>twoTaken</code>: two spots are taken. Use <code>size</code>.</li>
+</ul>
+<pre><code class="language-bash">quint verify exercises/05/spots.qnt --backend=tlc --invariant=&#39;noSpotTwice and spot3Free&#39;   # expect [ok]
+quint verify exercises/05/spots.qnt --backend=tlc --observation=twoTaken                    # expect [observed]
 ./check 5.1
 </code></pre>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
-<pre><code class="language-quint">action serve(t) = all {
+<pre><code class="language-quint">action init = all {
+  free&#39; = 1.to(3),
+  taken&#39; = Set(),
+}
+
+action parkIn2 = all {
+  free.contains(2),
+  free&#39; = free.exclude(Set(2)),
+  taken&#39; = taken.union(Set(2)),
+}
+
+invariant noSpotTwice = free.intersect(taken) == Set()
+invariant spot3Free = 3.in(free)
+observation twoTaken = taken.size() == 2
+</code></pre>
+<p><strong>Idea.</strong> Each action moves one spot from one set to the other, so a spot is never in both. No action takes spot 3, so it stays free. TLC finds 4 distinct states and reports <code>[ok]</code> for both invariants. For <code>twoTaken</code> it prints a trace of two steps, <code>parkIn1</code> and <code>parkIn2</code>, in either order.</p>
+<p><strong>What the check tests.</strong></p>
+<ul>
+<li>The action <code>init</code> frees spots 1 to 3, and <code>parkIn2</code> moves spot 2 only once.</li>
+<li>A random probe step puts any two subsets of the spots into <code>free</code> and <code>taken</code>, to check that each property says exactly what its sentence says.</li>
+<li>The command <code>quint run</code> must reach <code>twoTaken</code>, and TLC checks both invariants.</details></li>
+</ul>
+</section>
+
+
+
+
+
+<section class="exercise"><h3>Exercise 5.2: Records</h3><p>The file <code>exercises/05/garage.qnt</code> keeps the car park in one record. The action <code>close</code> is given.</p>
+<p>Complete these three parts:</p>
+<ul>
+<li>The type <code>State</code>: four fields. The field <code>open</code> is a <code>bool</code>, the fields <code>free</code> and <code>taken</code> are sets of spot numbers, and <code>parked</code> counts how many times a car has parked.</li>
+<li>The action <code>init</code>: open, spots 1 to 3 free, nothing taken, <code>parked</code> 0. Write every field.</li>
+<li>The action <code>parkIn1</code>: while the car park is open, spot 1 moves from <code>free</code> to <code>taken</code>, and <code>parked</code> grows by one. Use the spread for the field that stays the same.</li>
+</ul>
+<pre><code class="language-bash">quint verify exercises/05/garage.qnt --backend=tlc --invariant=&#39;s.parked &lt;= 1&#39;   # expect [ok]
+./check 5.2
+</code></pre>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<pre><code class="language-quint">type State = { open: bool, free: Set[int], taken: Set[int], parked: int }
+
+action init = s&#39; = { open: true, free: 1.to(3), taken: Set(), parked: 0 }
+
+action parkIn1 = all {
+  s.open, s.free.contains(1),
+  s&#39; = { ...s,
+         free: s.free.exclude(Set(1)),
+         taken: s.taken.union(Set(1)),
+         parked: s.parked + 1 },
+}
+</code></pre>
+<p><strong>Idea.</strong> The record value in <code>init</code> names all four fields. In <code>parkIn1</code> the spread copies <code>open</code>, the only field that parking does not change. Spot 1 can be taken only once, so <code>parked</code> never exceeds 1. TLC finds 4 distinct states and reports <code>[ok]</code>.</p>
+<p><strong>What the check tests.</strong></p>
+<ul>
+<li><p>The action <code>init</code> gives exactly this record:</p>
+<pre><code class="language-quint">{ open: true, free: Set(1, 2, 3), taken: Set(), parked: 0 }
+</code></pre>
+</li>
+<li><p>After <code>parkIn1</code> the record is the following:</p>
+<pre><code class="language-quint">{ open: true, free: Set(2, 3), taken: Set(1), parked: 1 }
+</code></pre>
+</li>
+<li><p>After <code>close</code>, the action <code>parkIn1</code> is disabled.</p>
+</li>
+<li><p>The command <code>quint run</code> must reach a state where a car has parked and the car park is closed.</p>
+</details></li>
+</ul>
+</section>
+
+
+
+
+
+<section class="exercise"><h3>Exercise 5.3: Parameters and nondet</h3><p>The file <code>exercises/05/queue.qnt</code> keeps a service desk in one record.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Name</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>waiting</code></td>
+<td>the tickets in the queue</td>
+</tr>
+<tr>
+<td><code>served</code></td>
+<td>the tickets that were served</td>
+</tr>
+<tr>
+<td><code>total</code></td>
+<td>how many times the desk has served a ticket</td>
+</tr>
+</tbody></table></div>
+<p>Write these four parts:</p>
+<ul>
+<li>The constant <code>Tickets</code>: the tickets 1 to 3.</li>
+<li>The action <code>serve(t)</code>, with its parameter: ticket <code>t</code> must be waiting, and <code>s.total &lt; 5</code>. The ticket moves from <code>waiting</code> to <code>served</code>, and <code>total</code> grows by one.</li>
+<li>The action <code>step</code>: choose a ticket from <code>Tickets</code> with <code>nondet</code>, and serve it.</li>
+<li>The invariant <code>everyTicketKept</code>: every ticket is in <code>waiting</code> or in <code>served</code>.</li>
+</ul>
+<pre><code class="language-bash">quint verify exercises/05/queue.qnt --backend=tlc --invariant=everyTicketKept   # expect [ok]
+./check 5.3
+</code></pre>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<pre><code class="language-quint">pure val Tickets = 1.to(3)
+
+action serve(t) = all {
   s.waiting.contains(t), s.total &lt; 5,
   s&#39; = { ...s, waiting: s.waiting.exclude(Set(t)), served: s.served.union(Set(t)), total: s.total + 1 },
 }
 
+action step = {
+  nondet t = Tickets.oneOf()
+  serve(t)
+}
+
 invariant everyTicketKept = s.waiting.union(s.served) == Tickets
 </code></pre>
-<p><strong>Idea.</strong> The guard requires <code>t</code> in <code>waiting</code>, so a ticket that was served cannot be served again. The update names all three fields, so the spread <code>...s</code> copies nothing here. The invariant <code>everyTicketKept</code> compares the union of both sets with <code>Tickets</code>: a ticket that is lost from both sets makes the union smaller. TLC finds 8 distinct states and reports <code>[ok]</code>.</p>
-<p><strong>What the check tests.</strong> Two scenario tests for <code>serve</code>. A random probe step that puts any two sets into <code>waiting</code> and <code>served</code>, to check that <code>everyTicketKept</code> is true exactly when every ticket is in one of them. TLC checks the invariant on the model.</p>
-</details></section>
+<p><strong>Idea.</strong> The guard requires <code>t</code> in <code>waiting</code>, so a ticket that was served cannot be served again. The update names all three fields, so the spread copies nothing here. The invariant <code>everyTicketKept</code> compares the union of both sets with <code>Tickets</code>: a ticket that is lost from both sets makes the union smaller. TLC finds 8 distinct states and reports <code>[ok]</code>.</p>
+<p><strong>What the check tests.</strong></p>
+<ul>
+<li>The constant <code>Tickets</code> is <code>Set(1, 2, 3)</code>.</li>
+<li>Two scenario tests for <code>serve</code>.</li>
+<li>A random probe step puts any two sets into <code>waiting</code> and <code>served</code>, to check that <code>everyTicketKept</code> is true exactly when every ticket is in one of them.</li>
+<li>The command <code>quint run</code> must reach a state where all three tickets were served, and TLC checks the invariant.</details></li>
+</ul>
+</section>
 
 
 
 
 
-<section class="exercise"><h3>Exercise 5.2: Choose from the state</h3><p>Complete <code>requeue(t)</code>: a served ticket <code>t</code> goes back to <code>waiting</code>, and <code>total</code> does not change. Then change <code>step</code> so that <code>serve</code> takes its ticket from <code>s.waiting</code> and <code>requeue</code> takes its ticket from <code>s.served</code>, each in its own branch.</p>
+<section class="exercise"><h3>Exercise 5.4: Choose from the state</h3><p>Complete <code>requeue(t)</code>: a served ticket <code>t</code> goes back to <code>waiting</code>, and <code>total</code> does not change. Then change <code>step</code> so that <code>serve</code> takes its ticket from <code>s.waiting</code> and <code>requeue</code> takes its ticket from <code>s.served</code>, each in its own branch.</p>
 <pre><code class="language-bash">quint verify exercises/05/queue.qnt --backend=tlc --invariant=&#39;everyTicketKept and noTicketTwice&#39;   # expect [ok]
 quint verify exercises/05/queue.qnt --backend=tlc --observation=servedAgain                         # expect [observed]
-./check 5.2
+./check 5.4
 </code></pre>
 <p>The observation <code>servedAgain</code> is a state with more serves than tickets, so at least one ticket was served twice.</p>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
@@ -170,7 +319,7 @@ action step = any {
   all { s.served != Set(), { nondet t = s.served.oneOf() requeue(t) } },
 }
 </code></pre>
-<p><strong>Idea.</strong> Each branch chooses only among the tickets its action can use, and its guard disables the branch when that set is empty. At the start <code>s.served</code> is empty, so only the first branch can run. The update of <code>requeue</code> does not mention <code>total</code>, so <code>...s</code> keeps it. TLC finds 36 distinct states and reports <code>[ok]</code> for both invariants. For <code>servedAgain</code> it prints a trace of at least 5 steps, for example three <code>serve</code> steps, one <code>requeue</code>, and one more <code>serve</code>.</p>
+<p><strong>Idea.</strong> Each branch chooses only among the tickets its action can use, and its guard disables the branch when that set is empty. At the start <code>s.served</code> is empty, so only the first branch can run. The update of <code>requeue</code> does not mention <code>total</code>, so the spread keeps it. TLC finds 36 distinct states and reports <code>[ok]</code> for both invariants. For <code>servedAgain</code> it prints a trace of at least 5 steps, for example three <code>serve</code> steps, one <code>requeue</code>, and one more <code>serve</code>.</p>
 <p><strong>Another correct answer.</strong> This <code>step</code> also works:</p>
 <pre><code class="language-quint">action step = {
   nondet t = Tickets.oneOf()
@@ -185,7 +334,7 @@ action step = any {
 
 
 
-<div class="quiz"><p><strong>What does <code>{ ...s, total: 1 }</code> produce?</strong></p><button type="button" data-ok><code>s</code> with <code>total</code> set to 1</button><button type="button">A new record holding only <code>total</code></button><button type="button">An error, because <code>total</code> already exists</button><p class="why" role="status"><code>...s</code> copies every field of <code>s</code>. A field written after it replaces the copied value.</p></div>
+<div class="quiz"><p><strong>What does <code>{ ...s, total: 1 }</code> produce?</strong></p><button type="button" data-ok><code>s</code> with <code>total</code> set to 1</button><button type="button">A new record holding only <code>total</code></button><button type="button">An error, because <code>total</code> already exists</button><p class="why" role="status">The spread <code>...s</code> copies every field of <code>s</code>. A field written after it replaces the copied value.</p></div>
 
 
 

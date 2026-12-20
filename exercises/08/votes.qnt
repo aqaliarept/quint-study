@@ -1,6 +1,6 @@
-// Exercises 8.1 and 8.2: maps, definitions and quantifiers.
+// Exercises 8.1 to 8.3: maps, definitions and quantifiers.
 // Three voters choose between two options, then the vote closes.
-// Run: ./check 8.1   then   ./check 8.2
+// Run: ./check 8.1, ./check 8.2, then ./check 8.3
 module votes {
   pure val Voters = Set(1, 2, 3)
   pure val Options = Set(1, 2)
@@ -11,7 +11,11 @@ module votes {
   }
   var s: State
 
-  action init = s' = { ballot: Voters.mapBy(_ => 0), open: true }
+  // 8.1: every voter starts at 0 (use mapBy), and the vote is open.
+  action init = s' = {
+    ballot: Map(), // TODO: Map() is an empty map; replace it
+    open: true,
+  }
 
   // 8.1: true if voter v has voted.
   def hasVoted(v) =
@@ -29,9 +33,20 @@ module votes {
     s' = { ...s, open: false },
   }
 
+  // 8.3: a new vote: every ballot back to 0, and open again.
+  def fresh =
+    s // TODO
+
+  // 8.3: a closed vote can be reopened as a fresh vote.
+  action reopen = all {
+    false, // TODO guard
+    s' = s, // TODO: use fresh
+  }
+
   action step = any {
     { nondet v = Voters.oneOf() nondet o = Options.oneOf() castVote(v, o) },
     close,
+    reopen,
     s' = s,
   }
 

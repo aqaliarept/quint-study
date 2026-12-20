@@ -19,7 +19,8 @@ module chat {
 
   // 10.1: p answers. The log must not be empty, may hold at most 4 messages,
   // and the last message must come from the other person.
-  action reply(p) = {
+  action reply(p) =
+  {
     val n = s.log.length()
     all {
       n > 0, n < 4, s.log[n - 1] != p,

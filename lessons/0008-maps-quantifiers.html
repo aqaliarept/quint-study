@@ -59,22 +59,32 @@ action reopen = s&#39; = opened
 <h2>The step that changes nothing</h2>
 <p>The action <code>s&#39; = s</code> changes nothing. As a branch of <code>step</code> it lets the system stay in any state, so a <code>quint run</code> trace does not stop when no other action is enabled. In the vote, nothing else is enabled after the vote closes. The checks in this course give the same results without it: TLC, as used here, does not report a state without an enabled action as an error.</p>
 <h2>Exercises</h2>
-<p><strong>The file.</strong> In <code>exercises/08/votes.qnt</code> the state has two fields: <code>ballot</code>, the map from voter to option, and <code>open</code>, which is true while the vote accepts ballots. The action <code>step</code> picks a voter and an option with two <code>nondet</code> lines and also contains <code>close</code> and <code>s&#39; = s</code>.</p>
-<section class="exercise"><h3>Exercise 8.1: Cast a vote</h3><p>Complete the definition <code>hasVoted(v)</code> and the action <code>castVote(v, o)</code>: while the vote is open, a voter who has not voted yet records option <code>o</code>.</p>
+<p><strong>The file.</strong> In <code>exercises/08/votes.qnt</code> the state has two fields: <code>ballot</code>, the map from voter to option, and <code>open</code>, which is true while the vote accepts ballots. The action <code>step</code> picks a voter and an option with two <code>nondet</code> lines and also contains <code>close</code>, <code>reopen</code> and <code>s&#39; = s</code>.</p>
+<section class="exercise"><h3>Exercise 8.1: Cast a vote</h3><p>Complete three parts:</p>
+<ul>
+<li>The action <code>init</code>: every voter starts at 0, built with <code>mapBy</code>, and the vote is open.</li>
+<li>The definition <code>hasVoted(v)</code>: true if voter <code>v</code> has voted.</li>
+<li>The action <code>castVote(v, o)</code>: while the vote is open, a voter who has not voted yet records option <code>o</code>.</li>
+</ul>
 <pre><code class="language-bash">quint verify exercises/08/votes.qnt --backend=tlc --invariant=validBallots   # expect [ok]
 ./check 8.1
 </code></pre>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
-<pre><code class="language-quint">def hasVoted(v) = s.ballot.get(v) != 0
+<pre><code class="language-quint">action init = s&#39; = {
+  ballot: Voters.mapBy(_ =&gt; 0),
+  open: true,
+}
+
+def hasVoted(v) = s.ballot.get(v) != 0
 
 action castVote(v, o) = all {
   s.open, not(hasVoted(v)),
   s&#39; = { ...s, ballot: s.ballot.set(v, o) },
 }
 </code></pre>
-<p><strong>Idea.</strong> The call <code>get</code> reads the voter&#39;s current value, and 0 means &quot;not voted&quot;. The call <code>set</code> returns the map with one changed entry, and the spread <code>...s</code> keeps <code>open</code>. The guard <code>not(hasVoted(v))</code> makes each voter vote at most once. TLC finds 54 distinct states and reports <code>[ok]</code> for <code>validBallots</code>. That number includes states where the vote closed early, because <code>close</code> does not check anything yet. 8.2 fixes that.</p>
-<p><strong>What the check tests.</strong> A scenario test: after <code>castVote(1, 2)</code>, voter 1 has option 2 and voter 2 has not voted, and a second vote by voter 1 fails. The command <code>quint run</code> must reach a state where every voter has voted. TLC checks <code>validBallots</code>.</p>
+<p><strong>Idea.</strong> The lambda <code>_ =&gt; 0</code> gives every key of <code>Voters</code> the value 0. The call <code>get</code> reads the voter&#39;s current value, and 0 means &quot;not voted&quot;. The call <code>set</code> returns the map with one changed entry, and the spread <code>...s</code> keeps <code>open</code>. The guard <code>not(hasVoted(v))</code> makes each voter vote at most once. TLC finds 54 distinct states and reports <code>[ok]</code> for <code>validBallots</code>. That number includes states where the vote closed early, because <code>close</code> does not check anything yet. 8.2 fixes that.</p>
+<p><strong>What the check tests.</strong> The action <code>init</code> gives the map <code>Map(1 -&gt; 0, 2 -&gt; 0, 3 -&gt; 0)</code> and an open vote. A scenario test: after <code>castVote(1, 2)</code>, voter 1 has option 2 and voter 2 has not voted, and a second vote by voter 1 fails. The command <code>quint run</code> must reach a state where every voter has voted. TLC checks <code>validBallots</code>.</p>
 </details></section>
 
 
@@ -102,6 +112,37 @@ observation unanimous = Options.exists(o =&gt; Voters.forall(v =&gt; s.ballot.ge
 <p>After the fix TLC finds 35 distinct states and reports <code>[ok]</code>. For <code>unanimous</code> it prints a trace in which all three voters choose the same option.</p>
 <p><strong>What the check tests.</strong> The action <code>close</code> fails while a voter has not voted, and works after all three have voted. A random probe step puts any possible map into <code>ballot</code>, to check that <code>unanimous</code> is true exactly when all voters chose option 1 or all chose option 2. The command <code>quint run</code> must reach <code>unanimous</code>. TLC checks <code>closedMeansAllVoted</code>.</p>
 </details></section>
+
+
+
+
+
+<section class="exercise"><h3>Exercise 8.3: Reopen the vote</h3><p>A closed vote can be reopened as a new vote. Write the definition <code>fresh</code>: the whole state of a new vote, with every ballot back to 0 and the vote open. Then complete <code>reopen</code>: only a closed vote can be reopened, and the next state is <code>fresh</code>.</p>
+<pre><code class="language-bash">quint verify exercises/08/votes.qnt --backend=tlc --invariant=&#39;closedMeansAllVoted and validBallots&#39;   # expect [ok]
+./check 8.3
+</code></pre>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<pre><code class="language-quint">def fresh = { ballot: Voters.mapBy(_ =&gt; 0), open: true }
+
+action reopen = all {
+  not(s.open),
+  s&#39; = fresh,
+}
+</code></pre>
+<p><strong>Idea.</strong> The definition <code>fresh</code> returns a whole state, so <code>reopen</code> assigns it as <code>s&#39; = fresh</code>. It writes every field, so it needs no spread. A reopened vote is the same state as the initial one, so TLC still finds 35 distinct states and reports <code>[ok]</code>.</p>
+<p><strong>What the check tests.</strong></p>
+<ul>
+<li><p>After one vote, <code>fresh</code> is the following record:</p>
+<pre><code class="language-quint">{ ballot: Map(1 -&gt; 0, 2 -&gt; 0, 3 -&gt; 0), open: true }
+</code></pre>
+</li>
+<li><p>The action <code>reopen</code> is disabled while the vote is open. After three votes and <code>close</code>, it gives an open vote with every ballot 0.</p>
+</li>
+<li><p>TLC checks both invariants with <code>reopen</code> in <code>step</code>.</p>
+</details></li>
+</ul>
+</section>
 
 
 
