@@ -8,7 +8,7 @@
 </head>
 <body>
 <main>
-<p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 6 of 25</p>
+<p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 6 of 27</p>
 <h1>Atomicity: splitting the network call</h1>
 <p><em>After this lesson you can expose a bug that an over-simple model hides.</em></p>
 <p><strong>Atomicity.</strong> An action is <strong>atomic</strong>: nothing can happen in the middle of it. Modeling &quot;send, create and confirm&quot; as one action therefore assumes that no crash, timeout or failover can happen between those steps. In the real system they can, so the merged action hides the races you need to find.</p>
@@ -82,14 +82,14 @@
 <pre><code class="language-quint">type Msg = CreateRequest(int) | CreateOk(int) | CreateFailed(int)
 var msgs: Set[Msg]
 </code></pre>
-<p>This course splits that set by message type: <code>inFlight</code> holds the create requests and <code>ok</code> the success replies, and lesson 7 adds <code>failed</code> for refusals. <code>ready</code> is our service&#39;s own state, not part of the network. The split needs only sets of numbers; types like <code>Msg</code> come in lesson 14. Both forms describe the same states.</p>
-<p>Many published specs keep a message after it is received, which also models duplicate delivery. Here the receiving action removes it, so the network can lose a message (lesson 7), and duplicates appear only in <a href="0021-idempotency.html">lesson 21</a>, section <em>Optional: a network that keeps messages</em>.</p>
+<p>This course splits that set by message type: <code>inFlight</code> holds the create requests and <code>ok</code> the success replies, and lesson 7 adds <code>failed</code> for refusals. <code>ready</code> is our service&#39;s own state, not part of the network. The split needs only sets of numbers; types like <code>Msg</code> come in lesson 16. Both forms describe the same states.</p>
+<p>Many published specs keep a message after it is received, which also models duplicate delivery. Here the receiving action removes it, so the network can lose a message (lesson 7), and duplicates appear only in <a href="0023-idempotency.html">lesson 23</a>, section <em>Optional: a network that keeps messages</em>.</p>
 </aside>
 
 
 
 <p>The models in this lesson use records, sets, action parameters and <code>nondet</code> from lesson 5.</p>
-<p><strong>What our service can read.</strong> <code>created</code> counts the resources that exist at the provider. The real service cannot read it; it learns about the provider only from replies. So no guard of our service&#39;s actions reads <code>created</code>, and only invariants use it (the comment <code>never used in a guard</code> in lesson 4 states the same rule). Lesson 19 adds one exception: an action that stands for an explicit query to the provider may read what that query returns.</p>
+<p><strong>What our service can read.</strong> <code>created</code> counts the resources that exist at the provider. The real service cannot read it; it learns about the provider only from replies. So no guard of our service&#39;s actions reads <code>created</code>, and only invariants use it (the comment <code>never used in a guard</code> in lesson 4 states the same rule). Lesson 21 adds one exception: an action that stands for an explicit query to the provider may read what that query returns.</p>
 <h2>Exercises</h2>
 <section class="exercise"><h3>Exercise 6.1: Token transitions</h3><p>In <code>exercises/06/soup.qnt</code> the state is one record.</p>
 <div class="scroll"><table>

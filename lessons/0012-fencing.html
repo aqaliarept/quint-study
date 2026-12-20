@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fencing: the receiver rejects stale requests</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+<p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 12 of 27</p>
+<h1>Fencing: the receiver rejects stale requests</h1>
+<p><em>After this lesson you can block stale writes, and identify a check that runs too early.</em></p>
+<p><strong>Idea.</strong> A zombie cannot be stopped reliably, but its requests can be rejected. Give each leadership a strictly increasing number, the epoch. Attach it to every request, and have the <strong>receiver</strong> reject requests with an older epoch. Kleppmann calls this number a <strong>fencing token</strong>.</p>
+<p><strong>Rule.</strong> An operation is accepted only if its epoch is the active one, and the comparison and the effect happen <strong>in one atomic step</strong>.</p>
+<h2>Candidates for a fencing token</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Candidate</th>
+<th>Suitable?</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Pod UID, holder name</td>
+<td>no</td>
+<td>identifies, but has no order</td>
+</tr>
+<tr>
+<td>Renewal time</td>
+<td>no</td>
+<td>clocks disagree</td>
+</tr>
+<tr>
+<td>Kubernetes <code>resourceVersion</code></td>
+<td>no</td>
+<td>it versions one object for conflict detection; an old leader can re-read it and continue</td>
+</tr>
+<tr>
+<td>Lease&#39;s <code>leaseTransitions</code></td>
+<td>risky</td>
+<td>starts again if the Lease is recreated</td>
+</tr>
+<tr>
+<td>Your own persistent epoch</td>
+<td><strong>yes</strong></td>
+<td>if it never decreases or repeats, not even after a restored backup or a rebuilt cluster</td>
+</tr>
+</tbody></table></div>
+<h2>The model</h2>
+<p>The storage records accepted writes in order, so the model uses a list (lesson 10).</p>
+<p><strong>The files.</strong> The model in <code>exercises/12/</code> is split into modules, as in lesson 11. The lease service and the storage are separate components:</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>File</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>types.qnt</code></td>
+<td>the set <code>Pods</code></td>
+</tr>
+<tr>
+<td><code>lease.qnt</code></td>
+<td>the lease service of lesson 9: <code>leaseOwner</code>, <code>epoch</code>, <code>localEpoch</code>, <code>elect</code> and <code>expire</code></td>
+</tr>
+<tr>
+<td><code>storage.qnt</code></td>
+<td>the storage: <code>highest</code>, the highest epoch it has accepted, and <code>log</code>, the epochs of the accepted writes</td>
+</tr>
+<tr>
+<td><code>fencing.qnt</code></td>
+<td>the model that combines both components, with the invariant</td>
+</tr>
+</tbody></table></div>
+<p>The module <code>storage</code> imports no other module. Its action <code>accept(e)</code> therefore cannot read <code>epoch</code> or <code>leaseOwner</code>: it knows only its own variables and the epoch <code>e</code> that arrives with a write. The module boundary enforces what a real storage can know.</p>
+<p>In <code>fencing.qnt</code>, the action <code>write(p)</code> reads the epoch that pod <code>p</code> believes it holds and passes it to the storage:</p>
+<pre><code class="language-quint">action write(p: int): bool = {
+  val e = L::localEpoch.get(p)
+  all { e &gt; 0, S::accept(e), L::stutter }
+}
+</code></pre>
+<p>The guard <code>log.length() &lt; 4</code> in <code>accept</code> allows at most 4 writes, so the model has finitely many states.</p>
+<p>The invariant <code>noStaleWrite</code> is <code>neverDecreases</code> from lesson 10, applied to the log: the epochs in the log never decrease.</p>
+<section class="exercise"><h3>Exercise 12.1: Fence the storage</h3><p>Run <code>exercises/12/fencing.qnt</code> and observe a stale write being accepted. Then fix <code>accept(e)</code> in <code>exercises/12/storage.qnt</code>.</p>
+<pre><code class="language-bash">quint verify exercises/12/fencing.qnt --backend=tlc --invariant=noStaleWrite   # before: [violation], after: [ok]
+./check 12.1
+</code></pre>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<pre><code class="language-quint">action accept(e: int): bool = all {
+  log.length() &lt; 4,
+  e &gt;= highest,
+  log&#39; = log.append(e),
+  highest&#39; = e,
+}
+</code></pre>
+<p><strong>Before the fix.</strong> TLC reports a trace like this one: <code>elect(2)</code> gives pod 2 epoch 1, <code>expire</code>, <code>elect(1)</code> gives pod 1 epoch 2, pod 1 writes with epoch 2, then pod 2 writes with epoch 1. The log is <code>[2, 1]</code>, and <code>noStaleWrite</code> fails.</p>
+<p><strong>Idea.</strong> The storage remembers the highest epoch it has accepted and rejects any request with a lower one. The comparison and the update of <code>highest</code> happen in the same action, so no other write can come between them. After the fix TLC reports <code>[ok]</code> with 561 distinct states.</p>
+<p><strong>Why <code>&gt;=</code>.</strong> With <code>e &gt; highest</code>, the current leader could write only once per epoch. The checker tests that a leader can write twice.</p>
+<p><strong>Why not <code>e == epoch</code>.</strong> The variables <code>epoch</code> and <code>leaseOwner</code> belong to the lease service, and the module <code>storage</code> cannot read them: the check does not even typecheck. A real storage would need a call to the lease service for that check, and that call has the same gap between check and write that exercise 12.2 shows.</p>
+<p><strong>Limit.</strong> The storage knows only epochs that have reached it. If pod 2 is elected but has not written yet, a write from pod 1 with epoch 1 is still accepted. The quiz below covers this case.</p>
+</details></section>
+
+
+
+<h2>APIs that do not support epochs</h2>
+<p><strong>Proposal.</strong> Many providers cannot compare tokens. A common workaround is a proxy that checks the epoch and then forwards the call:</p>
+<pre><code>if (lease.isValid(epoch)) { api.execute(request) }
+</code></pre>
+<p><strong>Problem.</strong> Between the check and the call, the proxy can pause and leadership can change. This is a <strong>time of check to time of use</strong> (TOCTOU) race. Checking again just before sending makes the window smaller but never removes it.</p>
+<section class="exercise"><h3>Exercise 12.2: Split the check from the call</h3><p>The model in <code>exercises/12/toctou.qnt</code> has only the proxy and the API.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Name</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>active</code></td>
+<td>the current epoch</td>
+</tr>
+<tr>
+<td><code>newLeader</code></td>
+<td>increases <code>active</code>, up to 3</td>
+</tr>
+<tr>
+<td><code>log</code></td>
+<td>the epochs of the requests that reached the API, in order</td>
+</tr>
+<tr>
+<td><code>proxy(e)</code></td>
+<td>checks the epoch and calls the API in one step</td>
+</tr>
+<tr>
+<td><code>checked</code></td>
+<td>in the split version: the requests that passed the check and have not been sent yet</td>
+</tr>
+</tbody></table></div>
+<p>Split <code>proxy</code> into two actions. The invariant that held before will fail.</p>
+<pre><code class="language-bash">quint verify exercises/12/toctou.qnt --backend=tlc --invariant=noStaleEffect   # before: [ok], after: [violation]
+./check 12.2
+</code></pre>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<pre><code class="language-quint">action validate(e) = all {
+  e == s.active, s.log.length() &lt; 4,
+  s&#39; = { ...s, checked: s.checked.union(Set(e)) },
+}
+action execute(e) = all {
+  s.checked.contains(e), s.log.length() &lt; 4,
+  s&#39; = { ...s, checked: s.checked.exclude(Set(e)), log: s.log.append(e) },
+}
+
+action step = {
+  nondet e = Epochs.oneOf()
+  any { newLeader, validate(e), execute(e), s&#39; = s }
+}
+</code></pre>
+<p><strong>Idea.</strong> <code>validate</code> is the <code>lease.isValid(epoch)</code> call and <code>execute</code> is <code>api.execute(request)</code>. Between the two steps, any other action can run. <code>execute</code> does not check <code>e == s.active</code> again, because the provider has no epoch to compare.</p>
+<p><strong>What TLC finds.</strong> Before the split, TLC reports <code>[ok]</code> with 55 distinct states. After the split it reports <code>[violation]</code>. One failing sequence that TLC prints is <code>validate(1)</code>, <code>newLeader</code>, <code>validate(2)</code>, <code>execute(2)</code>, <code>execute(1)</code>. The request from epoch 1 passed its check while epoch 1 was active and reaches the API after a request from epoch 2. The log is <code>[2, 1]</code>. Other runs print a similar sequence with a second <code>newLeader</code>, for example with the log <code>[3, 1]</code>.</p>
+<p><strong>Why another check does not help.</strong> A second <code>validate</code> just before <code>execute</code> is a separate step as well, so <code>newLeader</code> can still run between it and <code>execute</code>. The race is removed only if the receiver checks the epoch in the same step as the effect, as in 12.1, or if no new epoch can start while a checked request is still pending.</p>
+</details></section>
+
+
+
+<p>Lesson 18 fixes this proxy.</p>
+<div class="quiz"><p><strong>Pod 2 is elected but has not written yet. Pod 1 writes. The storage:</strong></p><button type="button">Rejects it as old</button><button type="button" data-ok>Accepts it as newest</button><button type="button">Blocks it until expiry</button><p class="why" role="status">The storage has only seen epoch 1. A new leader should therefore register its epoch before doing any work. Lesson 17 does this.</p></div>
+
+
+
+
+
+<div class="quiz"><p><strong>A database checks the epoch and writes in one transaction. Is there a gap?</strong></p><button type="button">Yes, before the commit</button><button type="button" data-ok>No, both are atomic</button><button type="button">Yes, after the check</button><p class="why" role="status">If the row holding the epoch is locked in that transaction, the epoch cannot change until the commit. The cost: a long transaction delays the next leader.</p></div>
+
+
+
+
+
+<div class="quiz"><p><strong>Recall: what does a 404 for a pod prove?</strong></p><button type="button">Its process has stopped</button><button type="button">Its machine is off</button><button type="button" data-ok>Its object is gone</button><p class="why" role="status">API objects and running processes are different things.</p></div>
+
+
+
+<h2>Read next</h2>
+<p><a href="https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html">Martin Kleppmann: How to do distributed locking</a></p>
+<p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
+<nav><a href="0011-modules.html">← Modules and imports</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0013-constants.html">Constants and instances →</a></nav>
+</main>
+<script src="../assets/course.js"></script>
+</body>
+</html>

@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Functions and sum types</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+<p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 16 of 27</p>
+<h1>Functions and sum types</h1>
+<p><em>After this lesson you can compute replies with functions, give each case of a reply its own data, and react to each case.</em></p>
+<p>This lesson introduces only language. Its model is a box office that sells three seats, so you can concentrate on the constructs. Lesson 17 uses them for the answers a database gives to a leader that asks for permission.</p>
+<h2>Strings</h2>
+<p>The type <code>str</code> is text.</p>
+<ul>
+<li>A string literal is written in double quotes, for example <code>&quot;ana&quot;</code>. The empty string is <code>&quot;&quot;</code>.</li>
+<li>Strings can be compared with <code>==</code> and <code>!=</code>.</li>
+<li>Strings can be elements of sets. The set <code>Set(&quot;ana&quot;, &quot;bo&quot;)</code> has the type <code>Set[str]</code>.</li>
+</ul>
+<p>The models in this course need no other string operations.</p>
+<h2>Functions</h2>
+<p>A <code>pure def</code> with parameters is a <strong>function</strong>: it computes a value from its arguments and may not read the state.</p>
+<pre><code class="language-quint">pure def seatsLeft(sold: int): int = 3 - sold
+</code></pre>
+<p>Each parameter has a type, and the type after <code>)</code> is the type of the result. The call <code>seatsLeft(1)</code> is 2.</p>
+<p>A <code>def</code> (lesson 8) may read the state; a <code>pure def</code> may not. So the result of a <code>pure def</code> depends only on its arguments, and it can be tested on its own.</p>
+<h2><code>if</code> and <code>else</code></h2>
+<p>The expression <code>if (c) a else b</code> has the value <code>a</code> when <code>c</code> is true, and <code>b</code> otherwise. Both branches are required. Chains are written with <code>else if</code>:</p>
+<pre><code class="language-quint">pure def amount(n: int): str =
+  if (n == 0) &quot;none&quot;
+  else if (n &lt; 3) &quot;few&quot;
+  else &quot;many&quot;
+</code></pre>
+<h2>Sum types with data</h2>
+<p>Since lesson 1, types like <code>type Phase = Idle | Busy | Created</code> list the possible values. A case of a sum type can also carry a value:</p>
+<pre><code class="language-quint">type Reply = Waiting | SoldOut | Ticket(int) | Rejected(str)
+</code></pre>
+<ul>
+<li>The reply <code>Ticket(2)</code> carries the seat number 2.</li>
+<li>The reply <code>Rejected(&quot;no name&quot;)</code> carries the reason.</li>
+<li>The replies <code>Waiting</code> and <code>SoldOut</code> carry nothing.</li>
+</ul>
+<p>Two replies are equal when they have the same case and the same data. So <code>Ticket(2) == Ticket(2)</code> is true, and <code>Ticket(2) == Ticket(3)</code> is false.</p>
+<h2><code>match</code></h2>
+<p>A <code>match</code> takes a value apart by its case:</p>
+<pre><code class="language-quint">match r {
+  | Ticket(n) =&gt; n         // n is the seat number inside the Ticket
+  | SoldOut =&gt; -1
+  | _ =&gt; 0                 // every other case
+}
+</code></pre>
+<p>The first case that fits is used. In the case <code>Ticket(n)</code> the name <code>n</code> is bound to the value inside, so it can be used after <code>=&gt;</code>.</p>
+<p>The case <code>_</code> fits every value. A <code>match</code> must cover every case, so either list them all or end with <code>_</code>. A missing case is a type error, reported as <code>Couldn&#39;t unify row and empty</code>.</p>
+<p>The result of each case can also be an action. Then the <code>match</code> is an action, and the case that fits decides what the step does:</p>
+<pre><code class="language-quint">type Light = Off | Dim(int)
+
+action apply(l) = match l {
+  | Dim(n) =&gt; s&#39; = { ...s, brightness: n }
+  | Off =&gt; s&#39; = { ...s, brightness: 0 }
+}
+</code></pre>
+<p>TLC prints <code>Ticket(1)</code> as <code>[Ticket |-&gt; 1]</code>. It prints a case without data, such as <code>Waiting</code>, as <code>[Waiting |-&gt; [tag |-&gt; &quot;UNIT&quot;]]</code>.</p>
+<h2>A name for a value computed from the state</h2>
+<pre><code class="language-quint">val soldOut = s.sold &gt;= 3
+</code></pre>
+<p>A <code>val</code> at module level names a value computed from the current state, like a <code>def</code> without parameters. Invariants, observations and actions can use <code>soldOut</code> like a state variable. Lesson 10 showed <code>val</code> inside an action, where it names a value for the rest of that action.</p>
+<h2>Exercises</h2>
+<p><strong>The file.</strong> In <code>exercises/16/tickets.qnt</code> the box office has 3 seats, and the buyers&#39; names are <code>&quot;ana&quot;</code>, <code>&quot;bo&quot;</code>, <code>&quot;cy&quot;</code>, <code>&quot;dee&quot;</code> and the empty string.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Name</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>sold</code></td>
+<td>seats sold so far</td>
+</tr>
+<tr>
+<td><code>holders</code></td>
+<td>the names that hold a ticket</td>
+</tr>
+<tr>
+<td><code>last</code></td>
+<td>the reply to the last request</td>
+</tr>
+<tr>
+<td><code>book(sold, holders, name)</code></td>
+<td>the function that computes the reply, written in 16.1</td>
+</tr>
+<tr>
+<td><code>buy(name)</code></td>
+<td>the action that uses the reply, completed in 16.2</td>
+</tr>
+</tbody></table></div>
+<p>The three exercises follow the sections of this lesson: write the function, react to its reply, read the reply.</p>
+<section class="exercise"><h3>Exercise 16.1: Write the rules</h3><p>In the starter, <code>type Reply</code> has no case for a refusal. Add the case <code>Rejected</code>, which carries the reason as a string.</p>
+<p>Then write <code>book(sold, holders, name)</code> as a <code>pure def</code>, with the types of the three parameters and of the result. It checks the rules in this order:</p>
+<ol>
+<li>An empty name gets <code>Rejected(&quot;no name&quot;)</code>.</li>
+<li>A name that is already in <code>holders</code> gets <code>Rejected(&quot;has a ticket&quot;)</code>.</li>
+<li>When <code>sold</code> has reached <code>Capacity</code>, the reply is <code>SoldOut</code>.</li>
+<li>Otherwise the reply is <code>Ticket(sold + 1)</code>, the next seat number.</li>
+</ol>
+<pre><code class="language-bash">quint typecheck exercises/16/tickets.qnt
+./check 16.1
+</code></pre>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<pre><code class="language-quint">type Reply = Waiting | SoldOut | Ticket(int) | Rejected(str)
+
+pure def book(sold: int, holders: Set[str], name: str): Reply =
+  if (name == &quot;&quot;) Rejected(&quot;no name&quot;)
+  else if (holders.contains(name)) Rejected(&quot;has a ticket&quot;)
+  else if (sold &gt;= Capacity) SoldOut
+  else Ticket(sold + 1)
+</code></pre>
+<p><strong>Idea.</strong> The chain tests the rules from top to bottom, and the first condition that is true gives the reply. The order matters: when all seats are sold, a buyer who already holds a ticket still gets <code>Rejected(&quot;has a ticket&quot;)</code>, not <code>SoldOut</code>. The function reads no state, so it is a <code>pure def</code>, and its result is a value of the sum type <code>Reply</code>.</p>
+<p><strong>What the check tests.</strong> Calls of <code>book</code> with fixed arguments, one group per rule:</p>
+<ul>
+<li>An empty name is rejected, also when all seats are sold.</li>
+<li>A name in <code>holders</code> is rejected, also when all seats are sold.</li>
+<li>At capacity a new name gets <code>SoldOut</code>.</li>
+<li>Otherwise the reply is <code>Ticket(1)</code> for the first seat and <code>Ticket(3)</code> for the third.</details></li>
+</ul>
+</section>
+
+
+
+
+
+
+<section class="exercise"><h3>Exercise 16.2: React to the reply</h3><p>Complete <code>buy(name)</code>. Its first line already computes the reply:</p>
+<pre><code class="language-quint">val r = book(s.sold, s.holders, name)
+</code></pre>
+<ul>
+<li>For a <code>Ticket(n)</code>, record the sale: <code>sold</code> becomes <code>n</code>, and <code>name</code> joins <code>holders</code>.</li>
+<li>For every other reply, change nothing but <code>last</code>.</li>
+<li>In both cases <code>last</code> becomes <code>r</code>.</li>
+</ul>
+<pre><code class="language-bash">quint verify exercises/16/tickets.qnt --backend=tlc --invariant=seatsCounted   # expect [ok]
+./check 16.2
+</code></pre>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<pre><code class="language-quint">action buy(name) = {
+  val r = book(s.sold, s.holders, name)
+  match r {
+    | Ticket(n) =&gt; s&#39; = { sold: n, holders: s.holders.union(Set(name)), last: r }
+    | _ =&gt; s&#39; = { ...s, last: r }
+  }
+}
+</code></pre>
+<p><strong>Idea.</strong> Each case of the <code>match</code> is an action, so the case that fits decides the next state. The case <code>Ticket(n)</code> binds the seat number, and the update uses it as the new <code>sold</code>. The other three cases have the same effect, so one <code>_</code> covers them. The invariant <code>seatsCounted</code> says that the number of holders equals the number of seats sold. It holds because <code>book</code> never gives a second ticket to the same name. TLC finds 48 distinct states and reports <code>[ok]</code>.</p>
+<p><strong>What the check tests.</strong> A ticket for <code>&quot;ana&quot;</code> records seat 1. An empty name, a second request by <code>&quot;ana&quot;</code>, and a fourth buyer after three sales each change only <code>last</code>. TLC checks <code>seatsCounted</code>.</p>
+</details></section>
+
+
+
+
+
+<section class="exercise"><h3>Exercise 16.3: Read the reply</h3><p>Write the module-level <code>val lastSeat</code>: the seat number of the last reply if it is a <code>Ticket</code>, and 0 otherwise. Then write the observation <code>sameNameTwice</code>: the last reply is the refusal <code>Rejected(&quot;has a ticket&quot;)</code>.</p>
+<pre><code class="language-bash">quint verify exercises/16/tickets.qnt --backend=tlc --observation=sameNameTwice   # expect [observed]
+./check 16.3
+</code></pre>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<pre><code class="language-quint">val lastSeat = match s.last {
+  | Ticket(n) =&gt; n
+  | _ =&gt; 0
+}
+
+observation sameNameTwice = s.last == Rejected(&quot;has a ticket&quot;)
+</code></pre>
+<p><strong>Idea.</strong> The value <code>lastSeat</code> uses <code>match</code> as an expression: each case has a number as its result. The observation <code>sameNameTwice</code> needs no <code>match</code>, because it compares the whole reply, including the string inside, with <code>==</code>. TLC prints a short trace, for example <code>buy(&quot;ana&quot;)</code> and then <code>buy(&quot;ana&quot;)</code> again.</p>
+<p><strong>What the check tests.</strong></p>
+<ul>
+<li>The value <code>lastSeat</code> is 0 at the start, then 1 and 2 after two sales, and 0 again after a refusal.</li>
+<li>The observation <code>sameNameTwice</code> holds only right after the second request by the same name.</li>
+<li>The command <code>quint run</code> must reach <code>sameNameTwice</code>.</details></li>
+</ul>
+</section>
+
+
+
+
+
+<div class="quiz"><p><strong>What is <code>match Rejected(&quot;late&quot;) { | Ticket(n) =&gt; n | _ =&gt; 0 }</code>?</strong></p><button type="button" data-ok>The number 0</button><button type="button">The string &quot;late&quot;</button><button type="button">A type error</button><p class="why" role="status"><code>Rejected(&quot;late&quot;)</code> is not a <code>Ticket</code>, so the case <code>_</code> applies.</p></div>
+
+
+
+
+
+<div class="quiz"><p><strong>Which may read the state <code>s</code>?</strong></p><button type="button" data-ok><code>def</code> and module <code>val</code></button><button type="button">only <code>pure def</code> functions</button><button type="button">only <code>pure val</code> constants</button><p class="why" role="status"><code>pure</code> means that the value depends only on the arguments. <code>def</code> and <code>val</code> may read the state.</p></div>
+
+
+
+<h2>Read next</h2>
+<p><a href="https://quint.sh/docs/lang#sum-types">Quint language manual: Sum types</a></p>
+<p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
+<nav><a href="0015-durable-lock.html">← Durable locks: transaction locks vs committed state</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0017-gatekeeper.html">Epoch and counter checks in the database →</a></nav>
+</main>
+<script src="../assets/course.js"></script>
+</body>
+</html>

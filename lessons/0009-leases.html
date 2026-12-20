@@ -8,7 +8,7 @@
 </head>
 <body>
 <main>
-<p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 9 of 25</p>
+<p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 9 of 27</p>
 <h1>Leases and stale leaders</h1>
 <p><em>After this lesson you can model a leader that has lost its lease but does not know it.</em></p>
 <p><strong>Setup.</strong> The service runs as several pods in Kubernetes, all with the same code. One of them, the leader, does the work. A <strong>lease</strong> is leadership with an expiry time. The leader renews it. If it stops renewing, another pod takes over.</p>
@@ -47,7 +47,7 @@ invariant epochsUnique = Pods.forall(p =&gt; Pods.forall(q =&gt;
   (p != q and s.localEpoch.get(p) &gt; 0) implies s.localEpoch.get(p) != s.localEpoch.get(q)))
 </code></pre>
 <p><strong>Idea.</strong> <code>expire</code> changes only <code>leaseOwner</code>. The lease record lives in the coordination service, and the expiry is a change there. Nothing sends a message to the old leader, so its <code>localEpoch</code> keeps the old value. After <code>elect(1)</code>, <code>expire</code>, <code>elect(2)</code>, pod 1 still has <code>localEpoch == 1</code> while <code>epoch == 2</code>, and <code>staleLeaderExists</code> holds.</p>
-<p><strong>Wrong answer.</strong> If <code>expire</code> also sets the old owner&#39;s <code>localEpoch</code> to 0, the model tells the old leader that it lost the lease. A paused or disconnected process does not receive that information. <code>staleLeaderExists</code> then never holds, and the model loses the stale leader whose writes lesson 11 has to reject.</p>
+<p><strong>Wrong answer.</strong> If <code>expire</code> also sets the old owner&#39;s <code>localEpoch</code> to 0, the model tells the old leader that it lost the lease. A paused or disconnected process does not receive that information. <code>staleLeaderExists</code> then never holds, and the model loses the stale leader whose writes lesson 12 has to reject.</p>
 <p><strong>The invariant.</strong> <code>epochsUnique</code> compares every pair of distinct pods. The condition <code>s.localEpoch.get(p) &gt; 0</code> excludes pods that were never elected, since all of them share the value 0. The invariant holds because <code>elect</code> always assigns <code>s.epoch + 1</code>, a value no pod had before. TLC reports <code>[ok]</code> with 25 distinct states.</p>
 </details></section>
 

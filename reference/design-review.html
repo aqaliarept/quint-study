@@ -21,37 +21,37 @@
 <tbody><tr>
 <td>Can two leaders act at once?</td>
 <td>Assuming the lease prevents it</td>
-<td>7</td>
+<td>9</td>
 </tr>
 <tr>
 <td>How do you know the old leader stopped?</td>
 <td>Trusting a 404, node status or a pod deletion</td>
-<td>7</td>
+<td>9</td>
 </tr>
 <tr>
 <td>What identifies an owner?</td>
 <td>Pod UID: a container can restart inside the same pod</td>
-<td>7</td>
+<td>9</td>
 </tr>
 <tr>
 <td>What happens if the coordinator is unreachable?</td>
 <td>Continuing instead of failing closed</td>
-<td>7</td>
+<td>9</td>
 </tr>
 <tr>
 <td>Where does the epoch come from, and can it ever go back?</td>
 <td>Counters that reset when an object is recreated</td>
-<td>8</td>
+<td>12</td>
 </tr>
 <tr>
 <td>Who may issue a new epoch?</td>
 <td>A pod that promotes itself after <code>StaleLeader</code></td>
-<td>11</td>
+<td>17</td>
 </tr>
 <tr>
 <td>What can the old leader do before activation?</td>
 <td>Assuming election takes effect instantly</td>
-<td>11</td>
+<td>17</td>
 </tr>
 </tbody></table></div>
 <h2>Permission to act</h2>
@@ -66,37 +66,37 @@
 <tbody><tr>
 <td>Are the check and the effect atomic?</td>
 <td>Checking just before sending</td>
-<td>8</td>
+<td>12</td>
 </tr>
 <tr>
 <td>Is <code>Busy</code> committed before the request leaves?</td>
 <td>Holding a transaction open during the call</td>
-<td>10</td>
+<td>15</td>
 </tr>
 <tr>
 <td>Can a stale leader get a <em>new</em> permission?</td>
 <td>A counter without an epoch</td>
-<td>11</td>
+<td>17</td>
 </tr>
 <tr>
 <td>Can one permission be used twice?</td>
 <td>Automatic HTTP retries</td>
-<td>14</td>
+<td>20</td>
 </tr>
 <tr>
 <td>What if the commit reply is lost?</td>
 <td>Trusting <code>RETURNING</code> before the commit is confirmed</td>
-<td>14</td>
+<td>20</td>
 </tr>
 <tr>
 <td>What does a restarted process do with its own row?</td>
 <td>Carrying on as if nothing was sent</td>
-<td>14</td>
+<td>20</td>
 </tr>
 <tr>
 <td>Can anything call the API around the protocol?</td>
 <td>Credentials left in the pods</td>
-<td>12</td>
+<td>18</td>
 </tr>
 </tbody></table></div>
 <h2>Uncertain outcomes</h2>
@@ -111,27 +111,27 @@
 <tbody><tr>
 <td>What happens on a timeout?</td>
 <td>Releasing the lock by timer</td>
-<td>12</td>
+<td>18</td>
 </tr>
 <tr>
 <td>What counts as finished?</td>
 <td>Treating <code>202 Accepted</code> or a closed connection as the end</td>
-<td>6</td>
+<td>7</td>
 </tr>
 <tr>
 <td>May the old leader record its result after a change of leader?</td>
 <td>Comparing with the current epoch, which blocks the row forever</td>
-<td>11</td>
+<td>17</td>
 </tr>
 <tr>
 <td>Who resolves <code>Unknown</code>, and with what evidence?</td>
 <td>&quot;It isn&#39;t there, so let&#39;s retry&quot;</td>
-<td>15</td>
+<td>21</td>
 </tr>
 <tr>
 <td>What is promised to users?</td>
 <td>Promising automatic completion with a black-box API</td>
-<td>16</td>
+<td>22</td>
 </tr>
 </tbody></table></div>
 <h2>Retries and concurrency</h2>
@@ -146,27 +146,27 @@
 <tbody><tr>
 <td>What is in the idempotency key?</td>
 <td>Epoch or attempt number</td>
-<td>17</td>
+<td>23</td>
 </tr>
 <tr>
 <td>How long, where, and for which parameters is the key valid?</td>
 <td>Assuming &quot;forever and everywhere&quot;</td>
-<td>17</td>
+<td>23</td>
 </tr>
 <tr>
 <td>Can two <em>different</em> operations conflict?</td>
 <td>Expecting the key to order them</td>
-<td>17</td>
+<td>23</td>
 </tr>
 <tr>
 <td>Can an old desired state overwrite a newer one?</td>
 <td>&quot;It&#39;s idempotent, so it&#39;s safe&quot;</td>
-<td>18</td>
+<td>24</td>
 </tr>
 <tr>
 <td>What does one stuck operation block?</td>
 <td>A single global lock</td>
-<td>18</td>
+<td>24</td>
 </tr>
 </tbody></table></div>
 <h2>Foundations</h2>
@@ -181,27 +181,27 @@
 <tbody><tr>
 <td>Can failover lose a commit?</td>
 <td>Asynchronous replication</td>
-<td>19</td>
+<td>25</td>
 </tr>
 <tr>
 <td>Can two databases accept writes?</td>
 <td>Failover without fencing the old primary</td>
-<td>19</td>
+<td>25</td>
 </tr>
 <tr>
 <td>What happens after restoring a backup?</td>
 <td>Epochs and counters that repeat</td>
-<td>19</td>
+<td>25</td>
 </tr>
 <tr>
 <td>For which limits was the model checked?</td>
 <td>Saying &quot;proved&quot; without the bounds</td>
-<td>9</td>
+<td>14</td>
 </tr>
 <tr>
 <td>Does the model find the bug if you add it on purpose?</td>
 <td>Trusting a green result from a weak invariant</td>
-<td>2, 13</td>
+<td>2, 19</td>
 </tr>
 <tr>
 <td>Does every action actually happen in the model?</td>

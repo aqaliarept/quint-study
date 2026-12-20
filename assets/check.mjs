@@ -17,6 +17,7 @@ const broken = (name, expr, o = {}) => ({ name, kind: 'run', expr, expect: 'viol
 const reach = (name, expr, o = {}) => ({ name, kind: 'reach', expr, ...o })
 const tests = (name, code, o = {}) => ({ name, kind: 'test', code, ...o })
 const ownTests = (name, o = {}) => ({ name, kind: 'own', ...o })
+const CAP = 'import provisioning(Pods = Set(1, 2), Resources = Set("vm", "disk"), MaxEpoch = 2, MaxAttempt = 2).* from "./provisioning"'
 const tlc = (name, flags, o = {}) => ({ name, kind: 'tlc', flags, expect: 'ok', ...o })
 
 const gw = (name, from, to) => ownTests(name, { patch: { 'gateway.qnt': [from, to] }, expect: 'fail' })
@@ -140,58 +141,87 @@ const X = {
     inv('turnsAlternate means: no two neighbours are equal', 'turnsAlternate iff s.log.indices().forall(i => s.log.indices().forall(j => j == i + 1 implies s.log[i] != s.log[j]))', { step: 'probe', code: "action probe = { nondet l = Set(List(), List(1), List(1, 1), List(1, 2), List(2, 1, 1), List(1, 2, 1), List(2, 2, 1, 2), List(1, 2, 1, 2)).oneOf() s' = { log: l } }" }),
     reach('the chat reaches 4 messages', 'longChat'),
     tlc('turns alternate in every state', ['--invariant=turnsAlternate']) ] },
-  '11.1': { file: '11/fencing.qnt', checks: [
+  '11.1': { file: '11/courier.qnt', checks: [
+    tests('take fills the van up to VanSize', 'run aTest = init.then(take(1)).then(take(2)).expect(van == Set(1, 2)).then(take(3).fail())'),
+    tests('VanSize comes from the module types', 'run aTest = init.then(take(1)).then(take(2).fail())', { patch: { 'types.qnt': ['pure val VanSize = 2', 'pure val VanSize = 1'] } }),
+    tests('deliver moves a parcel out of the van', 'run aTest = init.then(take(1)).then(deliver(1)).expect(van == Set() and delivered == Set(1)).then(deliver(1).fail())') ] },
+  '11.2': { file: '11/system.qnt', checks: [
+    tests('the names of types are exported', 'run aTest = init.expect(Parcels.size() == 3 and VanSize == 2)'),
+    tests('load moves p from the depot into the van', 'run aTest = init.then(load(1)).expect(atDepot == Set(2, 3) and onVan == Set(1) and done == Set())'),
+    tests('drop delivers p and keeps the stock', 'run aTest = init.then(load(1)).then(drop(1)).expect(atDepot == Set(2, 3) and onVan == Set() and done == Set(1))'),
+    broken('everyParcelKept catches a lost parcel', 'everyParcelKept', { patch: { 'depot.qnt': ["stock' = stock.exclude(Set(p)),", "stock' = stock.exclude(Set(p, p + 1)),"] } }),
+    tlc('both invariants hold', ['--invariant=everyParcelKept and vanFits']) ] },
+  '11.3': { file: '11/system.qnt', main: 'systemTest', checks: [
+    ownTests('your tests pass', { names: ['loadTest', 'dropTest'] }),
+    ownTests('your tests fail when the depot keeps a parcel it handed over', { names: ['loadTest', 'dropTest'], expect: 'fail', patch: { 'depot.qnt': ["stock' = stock.exclude(Set(p)),", "stock' = stock,"] } }) ] },
+  '12.1': { file: '12/fencing.qnt', checks: [
     inv('no stale write', 'noStaleWrite'),
     tests('the stale leader is rejected', 'run aTest = init.then(elect(1)).then(expire).then(elect(2)).then(write(2)).then(write(1).fail())'),
-    tests('a leader may write twice', 'run aTest = init.then(elect(1)).then(write(1)).then(write(1)).expect(s.log == List(1, 1))'),
-    tests('storage cannot know about a new leader that has not written', 'run aTest = init.then(elect(1)).then(expire).then(elect(2)).then(write(1)).expect(s.log == List(1))') ] },
-  '11.2': { file: '11/toctou.qnt', checks: [
+    tests('a leader may write twice', 'run aTest = init.then(elect(1)).then(write(1)).then(write(1)).expect(log == List(1, 1))'),
+    tests('storage cannot know about a new leader that has not written', 'run aTest = init.then(elect(1)).then(expire).then(elect(2)).then(write(1)).expect(log == List(1))') ] },
+  '12.2': { file: '12/toctou.qnt', checks: [
     tests('validate and execute are separate steps', 'run aTest = init.then(validate(1)).expect(s.checked == Set(1) and s.log == List()).then(execute(1)).expect(s.checked == Set() and s.log == List(1))'),
     tests('validate rejects an old epoch', 'run aTest = init.then(newLeader).then(validate(1).fail())'),
     tests('nothing is executed without a check', 'run aTest = init.then(execute(1).fail())'),
     broken('the stale effect is now visible', 'noStaleEffect') ] },
-  '12.1': { file: '12/needle.qnt', checks: [
-    tests('culprit really breaks the cluster', 'run aTest = init.then(10.reps(i => upgrade(culprit[i]))).expect(not(clusterSurvives))') ] },
-  '12.2': { file: '12/bounded.qnt', checks: [
-    tlc('TLC visits every state and finishes', ['--invariant=neverAhead'], { timeout: 60000 }),
-    reach('all MaxEpoch generations are still possible', 'epoch == 3') ] },
-  '13.1': { file: '13/dblock.qnt', checks: [
+  '13.1': { file: '13/system.qnt', checks: [
+    tests('with VanSize = 1 the van takes one parcel', 'run aTest = init.then(load(1)).then(load(2).fail())', { imports: 'import system(Parcels = Set(1, 2, 3), VanSize = 1).* from "./system"' }),
+    tests('with VanSize = 3 the van takes three parcels', 'run aTest = init.then(load(1)).then(load(2)).then(load(3)).expect(onVan == Set(1, 2, 3) and atDepot == Set())', { imports: 'import system(Parcels = Set(1, 2, 3), VanSize = 3).* from "./system"' }),
+    tests('the parcels come from the configuration', 'run aTest = init.expect(atDepot == Set(7, 8))', { imports: 'import system(Parcels = Set(7, 8), VanSize = 2).* from "./system"' }) ] },
+  '13.2': { file: '13/configs.qnt', checks: [
+    tlc('p4v2 has parcels 1 to 4 and a van for 2', ['--invariant=Parcels == Set(1, 2, 3, 4) and VanSize == 2'], { main: 'p4v2' }),
+    tlc('p2v2 has parcels 1 and 2 and a van for 2', ['--invariant=Parcels == Set(1, 2) and VanSize == 2'], { main: 'p2v2' }),
+    tlc('neverAllOnVan holds in p4v2', ['--invariant=neverAllOnVan'], { main: 'p4v2' }),
+    tlc('neverAllOnVan fails in p2v2', ['--invariant=neverAllOnVan'], { main: 'p2v2', expect: 'violation' }) ] },
+  '13.3': { file: '13/fleet.qnt', checks: [
+    tests('the bike holds one parcel, the truck three', 'run aTest = init.then(toBike(1)).then(toBike(2).fail())\n run bTest = init.then(toTruck(1)).then(toTruck(2)).then(toTruck(3)).expect(onTruck == Set(1, 2, 3) and onBike == Set() and atDepot == Set())'),
+    tests('each vehicle delivers only its own parcels', 'run aTest = init.then(toBike(1)).then(toTruck(2)).then(truckDelivers(1).fail())\n run bTest = init.then(toBike(1)).then(toTruck(2)).then(bikeDelivers(1)).expect(onBike == Set() and onTruck == Set(2) and done == Set(1))'),
+    tlc('every parcel is kept and the bike never holds two', ['--invariant=everyParcelKept and bikeFits']) ] },
+  '14.1': { file: '14/needle.qnt', checks: [
+    tests('culprit really breaks the cluster of 10 nodes', 'run aTest = init.then(10.reps(i => upgrade(culprit[i]))).expect(not(clusterSurvives))', { imports: 'import needle(Nodes = 1.to(10)).* from "./needle"' }) ] },
+  '14.2': { file: '14/bounded.qnt', checks: [
+    tlc('TLC visits every state and finishes', ['--invariant=neverAhead'], { main: 'bounded3', timeout: 60000 }),
+    reach('all MaxEpoch generations are still possible', 'epoch == 3', { imports: 'import bounded(MaxEpoch = 3).* from "./bounded"' }) ] },
+  '14.3': { file: '14/bounded.qnt', checks: [
+    tlc('bounded4 allows up to four elections', ['--invariant=MaxEpoch == 4 and neverAhead'], { main: 'bounded4', timeout: 60000 }),
+    reach('four elections are reachable', 'epoch == 4', { imports: 'import bounded(MaxEpoch = 4).* from "./bounded"' }) ] },
+  '15.1': { file: '15/dblock.qnt', checks: [
     broken('the transaction lock fails when the session dies', 'noDuplicateResource', { step: 'lockStep' }),
     tests('reserve commits Busy and holds no lock', 'run aTest = init.then(reserve(1)).expect(s.row == Busy and s.lockedBy == 0 and s.maySend == Set(1))'),
     tests('Busy keeps the other pod out', 'run aTest = init.then(reserve(1)).then(reserve(2).fail())'),
     tests('complete needs the reply', 'run aTest = init.then(reserve(1)).then(complete(1).fail())'),
     reach('Done is reachable', 's.row == Done'),
     tlc('the durable version is safe in every state', ['--invariant=noDuplicateResource']) ] },
-  '14.1': { file: '14/tickets.qnt', checks: [
+  '16.1': { file: '16/tickets.qnt', checks: [
     tests('book rejects an empty name, even when sold out', 'run aTest = init.expect(book(0, Set(), "") == Rejected("no name") and book(3, Set("ana"), "") == Rejected("no name"))'),
     tests('book rejects a holder before it checks capacity', 'run aTest = init.expect(book(1, Set("ana"), "ana") == Rejected("has a ticket") and book(3, Set("ana", "bo", "cy"), "ana") == Rejected("has a ticket"))'),
     tests('book says SoldOut at capacity', 'run aTest = init.expect(book(3, Set("ana", "bo", "cy"), "dee") == SoldOut)'),
     tests('book gives the next seat number', 'run aTest = init.expect(book(0, Set(), "ana") == Ticket(1) and book(2, Set("ana", "bo"), "cy") == Ticket(3))') ] },
-  '14.2': { file: '14/tickets.qnt', checks: [
+  '16.2': { file: '16/tickets.qnt', checks: [
     tests('a ticket records the sale', 'run aTest = init.then(buy("ana")).expect(s.sold == 1 and s.holders == Set("ana") and s.last == Ticket(1))'),
     tests('a refusal changes nothing but the reply', 'run aTest = init.then(buy("")).expect(s.sold == 0 and s.holders == Set() and s.last == Rejected("no name"))\n run bTest = init.then(buy("ana")).then(buy("ana")).expect(s.sold == 1 and s.last == Rejected("has a ticket"))\n run cTest = init.then(buy("ana")).then(buy("bo")).then(buy("cy")).then(buy("dee")).expect(s.sold == 3 and s.last == SoldOut and not(s.holders.contains("dee")))'),
     tlc('seats and holders match in every state', ['--invariant=seatsCounted']) ] },
-  '14.3': { file: '14/tickets.qnt', checks: [
+  '16.3': { file: '16/tickets.qnt', checks: [
     tests('lastSeat reads the seat of a Ticket, else 0', 'run aTest = init.expect(lastSeat == 0).then(buy("ana")).expect(lastSeat == 1).then(buy("bo")).expect(lastSeat == 2).then(buy("")).expect(lastSeat == 0)'),
     tests('sameNameTwice means: the last reply is the "has a ticket" refusal', 'run aTest = init.then(buy("ana")).expect(not(sameNameTwice)).then(buy("ana")).expect(sameNameTwice).then(buy("")).expect(not(sameNameTwice))'),
     reach('a second request with the same name is reachable', 'sameNameTwice') ] },
-  '15.1': { file: '15/gate.qnt', checks: [
+  '17.1': { file: '17/gate.qnt', checks: [
     tests('the four answers', 'run aTest = init.expect(and { answer({ epoch: 2, counter: 7, phase: Idle }, 1) == StaleLeader, answer({ epoch: 2, counter: 7, phase: Idle }, 3) == NotActivated, answer({ epoch: 2, counter: 7, phase: Busy }, 2) == RowBusy, answer({ epoch: 2, counter: 7, phase: Idle }, 2) == Granted(8) })'),
     tests('a stale leader hears StaleLeader even while Busy', 'run aTest = init.expect(answer({ epoch: 2, counter: 7, phase: Busy }, 1) == StaleLeader and answer({ epoch: 2, counter: 7, phase: Busy }, 3) == NotActivated)') ] },
-  '15.2': { file: '15/gate.qnt', checks: [
+  '17.2': { file: '17/gate.qnt', checks: [
     tests('activate registers the epoch and keeps a running request', 'run aTest = init.then(elect(1)).then(activate(1)).then(request(1)).then(expire).then(elect(2)).then(activate(2)).expect(s.row == { epoch: 2, counter: 1, phase: Busy })'),
     tests('activate never goes backwards', 'run aTest = init.then(elect(1)).then(expire).then(elect(2)).then(activate(2)).then(activate(1).fail())'),
     tests('grantInGap is precise', 'run aTest = init.then(elect(1)).then(activate(1)).then(expire).then(elect(2)).expect(not(grantInGap)).then(request(1)).expect(grantInGap).then(complete).expect(not(grantInGap))'),
     reach('the gap is real', 'grantInGap'),
     tlc('onlyIssuedEpochs holds in every state', ['--invariant=onlyIssuedEpochs']),
     broken('onlyIssuedEpochs catches a self-promoted pod', 'onlyIssuedEpochs', { step: 'selfPromoteStep' }) ] },
-  '16.1': { file: '16/drain.qnt', checks: [
+  '18.1': { file: '18/drain.qnt', checks: [
     tests('admit: open, current epoch, one at a time', 'run aTest = init.then(admit(1)).then(admit(1).fail())\n run bTest = init.then(admit(2).fail())\n run cTest = init.then(freeze).then(admit(1).fail())'),
     tests('activate waits for the books to be empty', 'run aTest = init.then(admit(1)).then(freeze).then(effect(1)).then(activate.fail())\n run bTest = init.then(admit(1)).then(freeze).then(effect(1)).then(confirm(1)).then(activate).expect(s.mode == Open and s.active == 2)'),
     tests('stuck is precise', 'run aTest = init.then(admit(1)).then(freeze).then(effect(1)).expect(not(stuck)).then(loseReply(1)).expect(stuck)'),
     tlc('draining is safe in every state', ['--invariant=noStaleEffect']),
     tlc('activating after a timeout is not', ['--invariant=noStaleEffect', '--step=impatientStep'], { expect: 'violation' }) ] },
-  '17.1': { file: '17/protocol.qnt', checks: [
+  '19.1': { file: '19/protocol.qnt', checks: [
     tests('reserve persists Busy and issues one token', 'run aTest = init.then(elect(1)).then(reserve(1)).expect(s.phase == Busy and s.counter == 1 and s.active == 1 and s.ready == Set(1))'),
     tests('a pod that was never leader cannot reserve', 'run aTest = init.then(reserve(1).fail())'),
     tests('a stale leader cannot reserve', 'run aTest = init.then(elect(1)).then(expire).then(elect(2)).then(reserve(1).fail())'),
@@ -201,13 +231,17 @@ const X = {
     tests('confirmed failure unlocks', 'run aTest = init.then(elect(1)).then(reserve(1)).then(send(1)).then(apiReject(1)).then(confirmFailure(1)).expect(s.phase == Idle and s.active == 0)'),
     reach('Created after a retry', 's.phase == Created and s.counter > 1'),
     tlc('every reachable state is safe', ['--invariant=noDuplicateResource']) ] },
-  '17.2': { file: '17/protocol.qnt', checks: [
+  '19.2': { file: '19/protocol.qnt', checks: [
     tests('effectBudget counts everything that can create', "run aTest = init.then(all { s' = { ...s, ready: Set(1), inFlight: Set(2) } }).expect(not(effectBudget)).then(all { s' = { ...s, ready: Set(), created: 1 } }).expect(not(effectBudget)).then(all { s' = { ...s, inFlight: Set() } }).expect(effectBudget)"),
     tests('blockedAfterFailover is precise', 'run aTest = init.then(elect(1)).then(reserve(1)).then(timeout).expect(not(blockedAfterFailover)).then(expire).then(elect(2)).expect(blockedAfterFailover)'),
     tests('unsafeReset goes from Unknown to Idle', 'run aTest = init.then(elect(1)).then(reserve(1)).then(timeout).then(unsafeReset).expect(s.phase == Idle and s.active == 0 and s.ready == Set(1))\n run bTest = init.then(unsafeReset.fail())'),
     tlc('effectBudget holds in every reachable state', ['--invariant=effectBudget']),
     tlc('with unsafeReset, TLC finds the duplicate', ['--invariant=noDuplicateResource', '--step=unsafeStep'], { expect: 'violation' }) ] },
-  '18.1': { file: '18/commit.qnt', checks: [
+  '19.3': { file: '19/monitor.qnt', checks: [
+    reach('prev follows the protocol', 'prev.epoch == 1'),
+    tlc('both transition rules hold in every step', ['--invariant=epochNeverDecreases and leavesUnknownOnlyOnFailure']),
+    tlc('with unsafeStep, TLC finds a reset without evidence', ['--invariant=leavesUnknownOnlyOnFailure', '--step=unsafeStep'], { expect: 'violation' }) ] },
+  '20.1': { file: '20/commit.qnt', checks: [
     tests('re-reading recovers a lost acknowledgement', 'run aTest = init.then(ask(1)).then(commitAckLost(1)).then(foundMine(1)).then(send(1)).expect(s.inFlight == 1)'),
     tests('no permission if the commit never happened', 'run aTest = init.then(ask(1)).then(commitNeverHappened(1)).then(foundMine(1).fail())\n run bTest = init.then(ask(1)).then(commitNeverHappened(1)).then(foundNotMine(1)).expect(s.memory.get(1) == Nothing)'),
     tests('only an unsure pod may recheck', 'run aTest = init.then(ask(1)).then(commitOk(1)).then(send(1)).then(foundMine(1).fail())\n run bTest = init.then(ask(1)).then(commitOk(1)).then(restart(1)).then(foundMine(1).fail())'),
@@ -215,71 +249,76 @@ const X = {
     tlc('safe in every state', ['--invariant=oneEffect']),
     tlc('sending while unsure is not safe', ['--invariant=oneEffect', '--step=hastyStep'], { expect: 'violation' }),
     tlc('resuming after a restart is not safe', ['--invariant=oneEffect', '--step=resumeStep'], { expect: 'violation' }) ] },
-  '19.1': { file: '19/evidence.qnt', checks: [
+  '21.1': { file: '21/evidence.qnt', checks: [
     broken('the naive reset creates a duplicate', 'noDuplicateResource', { step: 'naiveStep' }),
     tests('a quiet API means little while the pod may still send', 'run aTest = init.then(reserve).then(timeout).then(seeQuietApi.fail())'),
     tests('the full procedure unlocks the row', 'run aTest = init.then(reserve).then(timeout).then(killPod).then(seeQuietApi).then(carefulReset).expect(s.phase == Idle)'),
     tests('no reset without both pieces of evidence', 'run aTest = init.then(reserve).then(timeout).then(carefulReset.fail())\n run bTest = init.then(reserve).then(timeout).then(killPod).then(carefulReset.fail())'),
     reach('recovery leads to a resource', 's.phase == Created and s.attempts > 1', { steps: 40 }),
     tlc('the careful procedure is safe in every state', ['--invariant=noDuplicateResource']) ] },
-  '20.1': { file: '20/liveness.qnt', checks: [
+  '22.1': { file: '22/liveness.qnt', checks: [
     tlc('settles holds', ['--no-invariant', '--temporal=settles']),
     tlc('settles is not trivially true', ['--no-invariant', '--temporal=settles'], { expect: 'violation', patch: { 'liveness.qnt': ["phase == Busy, phase' = Unknown", "phase == Busy, phase' = Idle"] } }),
     tlc('hopeful is refuted', ['--no-invariant', '--temporal=hopeful'], { expect: 'violation' }),
     tlc('hopeful would hold if confirm were guaranteed', ['--no-invariant', '--temporal=hopeful'], { patch: { 'liveness.qnt': ['any { reserve, timeout }', 'any { reserve, confirm }'] } }),
     tlc('createdIsFinal holds', ['--no-invariant', '--temporal=createdIsFinal']),
     tlc('createdIsFinal notices a reset', ['--no-invariant', '--temporal=createdIsFinal'], { expect: 'violation', patch: { 'liveness.qnt': ["action stay = phase' = phase", "action stay = phase' = Idle"] } }) ] },
-  '21.1': { file: '21/idempotent.qnt', checks: [
+  '23.1': { file: '23/idempotent.qnt', checks: [
     tests('the key is stable across attempts and epochs', 'run aTest = init.expect(keyFor("a", 1, 1) == keyFor("a", 2, 3))'),
     tests('different operations get different keys', 'run aTest = init.expect(keyFor("a", 1, 1) != keyFor("b", 1, 1))') ] },
-  '21.2': { file: '21/idempotent.qnt', checks: [
+  '23.2': { file: '23/idempotent.qnt', checks: [
     tests('retry re-sends and counts', 'run aTest = init.then(send).then(timeout).then(retry).expect(s.phase == Busy and s.attempt == 2 and s.inFlight.contains(key))\n run bTest = init.then(send).then(retry.fail())'),
     reach('automatic recovery after a timeout', 's.phase == Created and s.attempt > 1'),
     reach('recovery by a different leader generation', 's.phase == Created and s.epoch > 1 and s.attempt > 1'),
     tlc('never two resources, whatever is retried', ['--invariant=noDuplicateResource']) ] },
-  '21.3': { file: '21/msgs.qnt', checks: [
+  '23.3': { file: '23/msgs.qnt', checks: [
     tests('a repeated delivery creates nothing', 'run aTest = init.then(send).then(apiCreate(key)).then(apiCreate(key)).expect(s.created == 1 and s.deliveries == 2 and s.keys == Set(key))'),
     tests('two different keys still create two resources', 'run aTest = init.then(apiCreate("a")).then(apiCreate("b")).expect(s.created == 2)'),
     tests('receiving keeps the request on the network', 'run aTest = init.then(send).then(apiCreate(key)).expect(s.msgs == Set(CreateRequest(key), CreateOk(key)))'),
     tlc('never two resources, whatever is delivered again', ['--invariant=noDuplicateResource']),
     tlc('a second delivery is reachable', ['--no-invariant', '--observation=deliveredTwice']) ] },
-  '22.1': { file: '22/desired.qnt', checks: [
+  '24.1': { file: '24/desired.qnt', checks: [
     inv('the provider never goes back', 'neverGoesBack'),
     tests('an old version is rejected', 'run aTest = init.then(readDesired(1)).then(edit).then(readDesired(2)).then(apply(2)).then(apply(1).fail())'),
     tests('repeating the same version is still allowed', 'run aTest = init.then(readDesired(1)).then(apply(1)).then(apply(1)).expect(s.applied == 1)'),
     reach('new versions still arrive', 's.applied == 4', { steps: 40 }) ] },
-  '22.2': { file: '22/leaderless.qnt', checks: [
+  '24.2': { file: '24/leaderless.qnt', checks: [
     tests('only one worker wins the row', 'run aTest = init.then(reserve(1)).expect(s.phase == Busy and s.worker == 1 and s.ready == Set(1)).then(reserve(2).fail())'),
     reach('both workers get work done', 'bothWorked'),
     tlc('safe in every state, without a leader', ['--invariant=effectBudget']) ] },
-  '23.1': { file: '23/failover.qnt', checks: [
+  '25.1': { file: '25/failover.qnt', checks: [
     inv('no duplicate after a failover', 'noDuplicateResource'),
     inv('numbers never go back', 'numbersNeverGoBack'),
     tests('no acknowledgement before replication', 'run aTest = init.then(reserve).then(acknowledge.fail())'),
     tests('acknowledgement after replication', 'run aTest = init.then(reserve).then(replicate).then(acknowledge).expect(s.grants == 1)'),
     reach('work continues after a failover', 's.created == 1 and s.failovers > 0') ] },
-  '24.1': { file: '24/inventory.qnt', checks: [
+  '26.1': { file: '26/inventory.qnt', checks: [
     tests('Orders holds the four orders', 'run aTest = init.expect(Orders == Set({ item: "apple", qty: 1 }, { item: "apple", qty: 2 }, { item: "pear", qty: 1 }, { item: "pear", qty: 2 }))'),
     tests('ship takes the quantity from that item only', 'pure val a2 = { item: "apple", qty: 2 }\n pure val a1 = { item: "apple", qty: 1 }\n run aTest = init.then(order(a2)).then(ship(a2)).expect(s.stock == Map("apple" -> 0, "pear" -> 2) and s.pending == Set())\n run bTest = init.then(order(a2)).then(ship(a2)).then(order(a1)).then(ship(a1).fail())\n run cTest = init.then(ship(a1).fail())'),
     tlc('the stock never goes negative', ['--invariant=stockNeverNegative']) ] },
-  '24.2': { file: '24/inventory.qnt', checks: [
+  '26.2': { file: '26/inventory.qnt', checks: [
     tests('waitingFor keeps only the orders for that item', 'pure val a1 = { item: "apple", qty: 1 }\n pure val p1 = { item: "pear", qty: 1 }\n run aTest = init.then(order(a1)).then(order(p1)).expect(waitingFor("apple") == Set(a1) and waitingFor("pear") == Set(p1))'),
     tests('appleBacklog means: two apple orders wait and no apples are left', 'pure val a1 = { item: "apple", qty: 1 }\n pure val a2 = { item: "apple", qty: 2 }\n run aTest = init.then(order(a2)).then(ship(a2)).then(order(a1)).expect(not(appleBacklog)).then(order(a2)).expect(appleBacklog)\n run bTest = init.then(order(a1)).then(order(a2)).expect(not(appleBacklog))'),
     reach('an apple backlog is reachable', 'appleBacklog') ] },
-  '25.1': { file: '25/provisioning.qnt', checks: [
-    tests('R1 election does not touch the database', 'run aTest = init.then(elect(1)).expect(s.leaseEpoch == 1 and s.localEpoch.get(1) == 1 and s.dbEpoch == 0).then(elect(2).fail())'),
-    tests('R2 activation is required before reserving, and never goes back', 'run aTest = init.then(elect(1)).then(reserve(1, "vm").fail())\n run bTest = init.then(elect(1)).then(expire).then(elect(2)).then(activate(2)).expect(s.dbEpoch == 2).then(activate(1).fail())'),
-    tests('R3 reserve is per resource', 'run aTest = init.then(elect(1)).then(activate(1)).then(reserve(1, "vm")).then(reserve(1, "disk")).expect(s.rows.get("vm") == { phase: Busy, attempt: 1 } and s.ready.size() == 2)\n run bTest = init.then(elect(1)).then(activate(1)).then(reserve(1, "vm")).then(reserve(1, "vm").fail())'),
-    tests('R3 fenced leaders cannot reserve, unfenced ones still can', 'run aTest = init.then(elect(1)).then(activate(1)).then(expire).then(elect(2)).then(reserve(1, "vm")).expect(s.rows.get("vm").phase == Busy)\n run bTest = init.then(elect(1)).then(activate(1)).then(expire).then(elect(2)).then(activate(2)).then(reserve(1, "vm").fail())'),
-    tests('R4 R5 success, also after a timeout', 'pure val t1 = { resource: "vm", attempt: 1 }\n run aTest = init.then(elect(1)).then(activate(1)).then(reserve(1, "vm")).then(send(t1)).then(timeout("vm")).then(apiCreate(t1)).expect(s.created.get("vm") == 1).then(confirmSuccess(t1)).expect(s.rows.get("vm").phase == Created and s.rows.get("disk").phase == Idle)'),
-    tests('R5 confirmed failure allows a second attempt', 'pure val t1 = { resource: "vm", attempt: 1 }\n run aTest = init.then(elect(1)).then(activate(1)).then(reserve(1, "vm")).then(send(t1)).then(apiReject(t1)).then(confirmFailure(t1)).then(reserve(1, "vm")).expect(s.rows.get("vm") == { phase: Busy, attempt: 2 })'),
-    tests('R6 faults', 'pure val t1 = { resource: "vm", attempt: 1 }\n run aTest = init.then(elect(1)).then(activate(1)).then(reserve(1, "vm")).then(loseGrant(t1)).expect(s.ready == Set() and s.rows.get("vm").phase == Busy)\n run bTest = init.then(elect(1)).then(activate(1)).then(reserve(1, "vm")).then(send(t1)).then(apiCreate(t1)).then(loseReply(t1)).expect(s.ok == Set() and s.created.get("vm") == 1)'),
-    reach('step: both resources get created', 'Resources.forall(r => s.rows.get(r).phase == Created)', { steps: 40 }),
-    reach('R8 activationGap is reachable', 'activationGap'),
-    reach('R8 isolatedFailure is reachable', 'isolatedFailure', { steps: 40 }),
-    tests('R7 invariants are strict enough', "run aTest = init.then(all { s' = { ...s, created: s.created.set(\"disk\", 2) } }).expect(not(noDuplicateResource) and not(effectBudget))\n run bTest = init.then(all { s' = { ...s, ready: Set({ resource: \"vm\", attempt: 1 }), inFlight: Set({ resource: \"vm\", attempt: 2 }) } }).expect(noDuplicateResource and not(effectBudget))\n run cTest = init.then(all { s' = { ...s, ready: Set({ resource: \"vm\", attempt: 1 }, { resource: \"disk\", attempt: 1 }) } }).expect(effectBudget)"),
-    tlc('R7 TLC: safe in every reachable state', ['--invariant=noDuplicateResource and effectBudget'], { timeout: 600000 }),
-    tlc('R9 TLC: unsafeStep creates a duplicate', ['--invariant=noDuplicateResource', '--step=unsafeStep'], { expect: 'violation', timeout: 600000 }) ] },
+  '27.1': { file: '27/provisioning.qnt', checks: [
+    tests('R1 election does not touch the database', 'run aTest = init.then(elect(1)).expect(s.leaseEpoch == 1 and s.localEpoch.get(1) == 1 and s.dbEpoch == 0).then(elect(2).fail())', { imports: CAP }),
+    tests('R2 activation is required before reserving, and never goes back', 'run aTest = init.then(elect(1)).then(reserve(1, "vm").fail())\n run bTest = init.then(elect(1)).then(expire).then(elect(2)).then(activate(2)).expect(s.dbEpoch == 2).then(activate(1).fail())', { imports: CAP }),
+    tests('R3 reserve is per resource', 'run aTest = init.then(elect(1)).then(activate(1)).then(reserve(1, "vm")).then(reserve(1, "disk")).expect(s.rows.get("vm") == { phase: Busy, attempt: 1 } and s.ready.size() == 2)\n run bTest = init.then(elect(1)).then(activate(1)).then(reserve(1, "vm")).then(reserve(1, "vm").fail())', { imports: CAP }),
+    tests('R3 fenced leaders cannot reserve, unfenced ones still can', 'run aTest = init.then(elect(1)).then(activate(1)).then(expire).then(elect(2)).then(reserve(1, "vm")).expect(s.rows.get("vm").phase == Busy)\n run bTest = init.then(elect(1)).then(activate(1)).then(expire).then(elect(2)).then(activate(2)).then(reserve(1, "vm").fail())', { imports: CAP }),
+    tests('R4 R5 success, also after a timeout', 'pure val t1 = { resource: "vm", attempt: 1 }\n run aTest = init.then(elect(1)).then(activate(1)).then(reserve(1, "vm")).then(send(t1)).then(timeout("vm")).then(apiCreate(t1)).expect(s.created.get("vm") == 1).then(confirmSuccess(t1)).expect(s.rows.get("vm").phase == Created and s.rows.get("disk").phase == Idle)', { imports: CAP }),
+    tests('R5 confirmed failure allows a second attempt', 'pure val t1 = { resource: "vm", attempt: 1 }\n run aTest = init.then(elect(1)).then(activate(1)).then(reserve(1, "vm")).then(send(t1)).then(apiReject(t1)).then(confirmFailure(t1)).then(reserve(1, "vm")).expect(s.rows.get("vm") == { phase: Busy, attempt: 2 })', { imports: CAP }),
+    tests('R6 faults', 'pure val t1 = { resource: "vm", attempt: 1 }\n run aTest = init.then(elect(1)).then(activate(1)).then(reserve(1, "vm")).then(loseGrant(t1)).expect(s.ready == Set() and s.rows.get("vm").phase == Busy)\n run bTest = init.then(elect(1)).then(activate(1)).then(reserve(1, "vm")).then(send(t1)).then(apiCreate(t1)).then(loseReply(t1)).expect(s.ok == Set() and s.created.get("vm") == 1)', { imports: CAP }),
+    reach('step: both resources get created', 'Resources.forall(r => s.rows.get(r).phase == Created)', { imports: CAP, steps: 40 }),
+    reach('R8 activationGap is reachable', 'activationGap', { imports: CAP }),
+    reach('R8 isolatedFailure is reachable', 'isolatedFailure', { imports: CAP, steps: 40 }),
+    tests('R7 invariants are strict enough', "run aTest = init.then(all { s' = { ...s, created: s.created.set(\"disk\", 2) } }).expect(not(noDuplicateResource) and not(effectBudget))\n run bTest = init.then(all { s' = { ...s, ready: Set({ resource: \"vm\", attempt: 1 }), inFlight: Set({ resource: \"vm\", attempt: 2 }) } }).expect(noDuplicateResource and not(effectBudget))\n run cTest = init.then(all { s' = { ...s, ready: Set({ resource: \"vm\", attempt: 1 }, { resource: \"disk\", attempt: 1 }) } }).expect(effectBudget)", { imports: CAP }),
+    tlc('R7 TLC: safe in every reachable state', ['--invariant=noDuplicateResource and effectBudget'], { main: 'p2r2', timeout: 600000 }),
+    tlc('R9 TLC: unsafeStep creates a duplicate', ['--invariant=noDuplicateResource', '--step=unsafeStep'], { main: 'p2r2', expect: 'violation', timeout: 600000 }) ,
+    tlc('R10 p2r1 has one resource and is safe', ['--invariant=Resources == Set("vm") and noDuplicateResource and effectBudget'], { main: 'p2r1', timeout: 600000 }) ] },
+  '27.2': { file: '27/monitor.qnt', checks: [
+    reach('prev follows the protocol', 'prev.leaseEpoch == 1'),
+    tlc('R11 R12 TLC: both rules hold in every step', ['--invariant=createdIsFinal and leavesUnknownOnlyOnFailure'], { timeout: 600000 }),
+    tlc('R12 TLC: unsafeStep resets a row without evidence', ['--invariant=leavesUnknownOnlyOnFailure', '--step=unsafeStep'], { expect: 'violation', timeout: 600000 }) ] },
 }
 
 // --- running ---------------------------------------------------------------
@@ -326,7 +365,7 @@ function runCheck(ex, c) {
   try {
     const src = path.join(root, base, path.dirname(ex.file))
     fs.cpSync(src, dir, { recursive: true })
-    const file = path.basename(ex.file), mod = ex.main ?? file.replace('.qnt', '')
+    const file = path.basename(ex.file), mod = c.main ?? ex.main ?? file.replace('.qnt', '')
     for (const [f, [from, to]] of Object.entries(c.patch ?? {})) {
       const p = path.join(dir, f), text = fs.readFileSync(p, 'utf8')
       if (!text.includes(from)) return { ok: false, why: `The checker looks for this text in ${f} and it is gone:\n      ${from}` }
@@ -340,7 +379,7 @@ function runCheck(ex, c) {
     const step = c.step ?? 'step'
     const inline = /[^\w]/.test(step)
     const grader = code => fs.writeFileSync(path.join(dir, 'grader.qnt'),
-      `module grader {\n import ${mod}.* from "./${mod === file.replace('.qnt', '') ? mod : file.replace('.qnt', '')}"\n ${code ?? ''}\n ${inline ? `action gradeStep = ${step}` : ''}\n}\n`)
+      `module grader {\n ${c.imports ?? `import ${mod}.* from "./${mod === file.replace('.qnt', '') ? mod : file.replace('.qnt', '')}"`}\n ${code ?? ''}\n ${inline ? `action gradeStep = ${step}` : ''}\n}\n`)
     const stepFlag = `--step=${inline ? 'gradeStep' : step}`, initFlag = `--init=${c.init ?? 'init'}`
 
     if (c.kind === 'test') {
@@ -389,7 +428,7 @@ for (const id of ids) {
   console.log(`\n${id}  ${base}/${ex.file}`)
   for (const c of ex.checks) {
     const r = runCheck(ex, c)
-    if (r.skip) { skipped++; console.log(`  - ${c.name} (skipped: needs Java 21, see lesson 12)`); continue }
+    if (r.skip) { skipped++; console.log(`  - ${c.name} (skipped: needs Java 21, see lesson 14)`); continue }
     console.log(`  ${r.ok ? '✓' : '✗'} ${c.name}`)
     if (!r.ok) { failed++; if (r.why) console.log(r.why); if (r.fatal) break }
   }

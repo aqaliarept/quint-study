@@ -1,6 +1,6 @@
 # Learn Quint by example
 
-A self-contained course in 25 short lessons. You learn Quint on real-world failures (lost messages, frozen and returning machines, vanishing locks, databases that lose commits), and at the end you design and check a cloud provisioning protocol on your own.
+A self-contained course in 27 short lessons. You learn Quint on real-world failures (lost messages, frozen and returning machines, vanishing locks, databases that lose commits), and at the end you design and check a cloud provisioning protocol on your own.
 
 ## Getting started
 
@@ -20,8 +20,6 @@ Reference pages are in `reference/`: a Quint cheat sheet, protocol patterns, and
 
 ### Why
 Learn Quint on real-world examples (lost messages, frozen and returning machines, vanishing locks, databases that lose commits), and finish by building a complex system on my own: a cloud provisioning protocol whose safety a tool has checked before it is built.
-
-_Stated by the learner: the course should not present itself as "Quint for provisioning". Provisioning is the running example and the final project._
 
 ### Success looks like
 - Model a real system in Quint from requirements, without a template
@@ -52,6 +50,12 @@ _Stated by the learner: the course should not present itself as "Quint for provi
   Use for: TLC versus Apalache.
 - [Quint agent skills](https://github.com/quint-co/quint/tree/main/skills)
   Official modelling and review guides, installed in `.claude/skills/`. Use for: reviewing the learner's specs (`quint-modeling`, review flow).
+- [Quint docs: Use cases](https://quint.sh/docs/use-cases)
+  Real projects with their Quint specifications. Use for: how large specifications are split into modules (lessons 11 and 13).
+- [Malachite consensus specification](https://github.com/circlefin/malachite/tree/main/specs/consensus/quint) and [ChonkyBFT specification](https://github.com/matter-labs/era-consensus/tree/main/spec/protocol-spec)
+  Shared types, logic as pure functions, configuration modules per size, a state monitor, separate test modules. Use for: the module structure from lesson 11 on.
+- [Two-phase commit with modules](https://github.com/informalsystems/quint/blob/main/examples/classic/distributed/TwoPhaseCommit/two_phase_commit_modules.qnt)
+  One module per role, combined with stutter actions. Use for: lesson 11.
 - [Martin Kleppmann: How to do distributed locking](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)
   Source of the fencing-token argument. Use for: why a lease is not enough.
 - [client-go leaderelection](https://pkg.go.dev/k8s.io/client-go/tools/leaderelection)
@@ -59,19 +63,19 @@ _Stated by the learner: the course should not present itself as "Quint for provi
 - [Crossplane: managed resources](https://docs.crossplane.io/latest/managed-resources/managed-resources/)
   `external-create-pending` and stopping on unknown results. Use for: the pattern in production.
 - [Amazon Builders' Library: Leader election](https://aws.amazon.com/builders-library/leader-election-in-distributed-systems/) and [Making retries safe](https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/)
-  Use for: lessons 9, 17 and 21.
+  Use for: lessons 9, 19 and 23.
 - [Kubernetes: force-deleting StatefulSet pods](https://kubernetes.io/docs/tasks/run-application/force-delete-stateful-set-pod/) and [API concepts](https://kubernetes.io/docs/reference/using-api/api-concepts/)
   A deleted pod object does not mean a stopped process. Use for: lesson 9.
 - [PostgreSQL: explicit locking](https://www.postgresql.org/docs/current/explicit-locking.html)
-  Advisory and row locks end with the session. Use for: lesson 13.
+  Advisory and row locks end with the session. Use for: lesson 15.
 - [PostgreSQL: synchronous replication](https://www.postgresql.org/docs/current/warm-standby.html#SYNCHRONOUS-REPLICATION)
-  When a failover can lose committed rows. Use for: lesson 23.
+  When a failover can lose committed rows. Use for: lesson 25.
 - [Neon RFC: generation numbers](https://github.com/neondatabase/neon/blob/main/docs/rfcs/025-generation-numbers.md)
-  Generations that stop a stale owner. Use for: lessons 11 and 22.
+  Generations that stop a stale owner. Use for: lessons 12 and 24.
 - [turbopuffer: control plane](https://turbopuffer.com/blog/control-plane)
-  A leaderless control plane driven by desired state. Use for: lesson 22.
+  A leaderless control plane driven by desired state. Use for: lesson 24.
 - [EC2: idempotency of RunInstances](https://docs.aws.amazon.com/AWSEC2/latest/APIReference/Run_Instance_Idempotency.html)
-  Client tokens make a create safe to retry. Use for: lesson 21.
+  Client tokens make a create safe to retry. Use for: lesson 23.
 
 ### Wisdom (Communities)
 
@@ -82,7 +86,7 @@ _Stated by the learner: the course should not present itself as "Quint for provi
 
 ### Gaps
 
-- No source yet that models, in Quint or TLA+, a database losing commits during failover; lesson 23 builds its own.
+- No source yet that models, in Quint or TLA+, a database losing commits during failover; lesson 25 builds its own.
 
 ## Editing the course
 
