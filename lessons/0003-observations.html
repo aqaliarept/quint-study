@@ -108,9 +108,58 @@ error: Observation not reached
 <td><code>[observed]</code> and a trace, exit code 0</td>
 <td><code>[not observed] No reachable state satisfies recovered</code>, exit code 1: unreachable</td>
 </tr>
+<tr>
+<td><code>quint verify --backend=tlc --search-observations</code></td>
+<td><code>recovered was observed</code>, after <code>[ok]</code> for the invariants</td>
+<td><code>recovered was not observed</code> and a warning, exit code 0</td>
+</tr>
 </tbody></table></div>
 <p>When <code>quint run</code> reports <strong>0.00%</strong>, try <code>--max-steps=100</code>, or run <code>quint verify</code> for a definite answer. Do this before you change the model. <code>quint run --observation=recovered</code> prints one random trace that reaches <code>recovered</code>.</p>
+<h2>Invariants during the search</h2>
+<p>The command <code>quint verify --backend=tlc --observation=recovered</code> checks more than the observation. In every state it visits, TLC also checks the invariants of the file. It stops at the first state that either breaks an invariant or satisfies <code>recovered</code>:</p>
+<ul>
+<li>A result of <code>[violation]</code> with a trace: an invariant fails in a state that TLC visited before it found <code>recovered</code>.</li>
+<li>A result of <code>[observed]</code> with a trace: <code>recovered</code> is reachable, and no invariant failed in the states that TLC visited until then.</li>
+</ul>
+<p>An <code>[observed]</code> result does not show that the invariants hold in every reachable state, because TLC stopped early. The option <code>--no-invariant</code> turns the invariants off, and TLC then searches for the observation alone.</p>
+<p><strong>Both checks, completely.</strong> The option <code>--search-observations</code> checks the invariants and every observation of the file. The output below is shortened to the result lines:</p>
+<pre><code class="language-bash">quint verify attempts.qnt --backend=tlc --search-observations
+</code></pre>
+<pre><code class="language-text">6 states generated, 6 distinct states found, 0 states left on queue.
+[ok] No violation found (575ms).
+[TLC] Searching for observations: recovered
+6 states generated, 6 distinct states found, 0 states left on queue.
+Observations:
+recovered was observed
+</code></pre>
+<ul>
+<li>First, TLC checks every invariant in every reachable state. The <code>[ok]</code> line reports this check. If an invariant fails, the command reports <code>[violation]</code> and searches for no observation.</li>
+<li>Then it runs one search for each observation of the file and lists each one as observed or not observed.</li>
+<li>An observation that is not reached produces a warning, <code>No reachable state satisfies</code>, but the exit code stays 0. Read the list at the end.</li>
+</ul>
+<h2>Several observations</h2>
+<p>There are three ways to ask about more than one observation:</p>
+<ul>
+<li><p>The command <code>quint run</code> counts every observation of the file in the same run, as in experiment 1.</p>
+</li>
+<li><p>The option <code>--search-observations</code> searches for each observation of the file separately and reports each one.</p>
+</li>
+<li><p>The option <code>--observation</code> can be given several times. TLC then stops at the first state that satisfies <strong>any</strong> of them, and the line that starts with <code>[observed]</code> names the one it reached:</p>
+<pre><code class="language-bash">quint verify attempts.qnt --backend=tlc --observation=recovered --observation=&#39;retries == 2&#39;
+</code></pre>
+<pre><code class="language-text">[observed] Observed retries == 2, which stopped the run (628ms).
+</code></pre>
+<p>Another run can stop at <code>recovered</code> instead, because both states are two steps from the start. The command reports <code>[not observed]</code> with all the names, and exits with code 1, only when none of them is reachable. So this form checks that at least one of the observations is reachable. To check each of them, use <code>--search-observations</code>.</p>
+</li>
+</ul>
+<p>The value of <code>--observation</code> can be the name of an observation or an expression, as <code>&#39;retries == 2&#39;</code> above.</p>
 <h2>Recall</h2>
+<div class="quiz"><p><strong><code>quint verify --observation=recovered</code> prints <code>[observed]</code>. What does this show about the invariants?</strong></p><button type="button" data-ok>They held in visited states</button><button type="button">They hold in every state</button><button type="button">Nothing, they were not checked</button><p class="why" role="status">TLC checks the invariants in every state it visits, but it stops at the first state with <code>recovered</code>. To check the invariants in all reachable states as well, use <code>--search-observations</code>.</p></div>
+
+
+
+
+
 <div class="quiz"><p><strong>After a lost reply, which phase is honest?</strong></p><button type="button"><code>Idle</code>, nothing has happened</button><button type="button"><code>Created</code>, it has succeeded</button><button type="button" data-ok><code>Unknown</code>, we cannot tell</button><p class="why" role="status"><code>Unknown</code> is central to the design in this course. It blocks a second create until there is evidence of the outcome.</p></div>
 
 
@@ -151,6 +200,7 @@ provisioned was observed in 0 trace(s) out of 10000 explored (0.00%)
 <section class="exercise"><h3>Exercise 3.2: Turn requirements into observations</h3><p>In <code>exercises/03/stories.qnt</code>, write three observations from the three sentences in the file, then <code>./check 3.2</code>. When it passes, print a trace that ends in an orphaned resource:</p>
 <pre><code class="language-bash">quint run exercises/03/stories.qnt --observation=orphan
 quint verify exercises/03/stories.qnt --backend=tlc --observation=orphan   # expect [observed]
+quint verify exercises/03/stories.qnt --backend=tlc --search-observations  # expect [ok], then all three observed
 </code></pre>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
