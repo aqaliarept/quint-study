@@ -11,30 +11,64 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 7 of 27</p>
 <h1>Modeling faults as actions</h1>
 <p><em>After this lesson you can add crashes, lost replies and timeouts, and keep the invariants true.</em></p>
-<p><strong>Faults are actions.</strong> Quint has no separate failure mode. A crash is one more action, and <code>any { }</code> can choose it at any point, including the worst one. To model a fault, determine <strong>which state the fault removes</strong>.</p>
+<p><strong>Faults are actions.</strong> Quint has no separate failure mode. A crash is one more action, and <code>any { }</code> can choose it at any point, including the worst one.</p>
+<p><strong>Where each part of the state lives.</strong> In the real system, each part of the model&#39;s state is kept in one place. Two parts are new in this lesson: <code>active</code>, the token that the row waits for, and <code>failed</code>, the refusals on their way back.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Part of the state</th>
+<th>Where it is kept in the real system</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>phase</code>, <code>counter</code>, <code>active</code></td>
+<td>the database row</td>
+</tr>
+<tr>
+<td><code>ready</code></td>
+<td>the memory of the service process: tokens that the database issued and the process has not sent yet</td>
+</tr>
+<tr>
+<td><code>inFlight</code></td>
+<td>the network and the provider: requests on their way to the provider, and requests that it is working on</td>
+</tr>
+<tr>
+<td><code>created</code></td>
+<td>the provider: the resources that it made</td>
+</tr>
+<tr>
+<td><code>ok</code>, <code>failed</code></td>
+<td>the network and the memory of the service process: replies on their way back, and replies not read yet</td>
+</tr>
+</tbody></table></div>
+<p><strong>What a fault does.</strong> A real fault destroys what is kept in one place and leaves the other places as they are. The action for a fault does the same: it removes that part of the state and copies the rest with <code>...s</code>. So to model a fault, find the place that it destroys:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
 <th>Real fault</th>
-<th>State removed</th>
+<th>What it destroys</th>
+<th>Action</th>
 </tr>
 </thead>
 <tbody><tr>
-<td>Crash after the DB commit, before sending</td>
-<td>the token in <code>ready</code></td>
+<td>The process crashes after the database commit and before it sends the request</td>
+<td>the process memory, so the token in <code>ready</code></td>
+<td><code>loseGrant</code></td>
 </tr>
 <tr>
-<td>HTTP reply lost, or crash while waiting</td>
-<td>the entry in <code>ok</code> or <code>failed</code></td>
+<td>The reply is lost in the network, or the process crashes while it waits</td>
+<td>the reply in <code>ok</code> or <code>failed</code></td>
+<td><code>loseReply</code></td>
 </tr>
 <tr>
-<td>Timeout</td>
-<td>nothing; the client only stops waiting</td>
+<td>The service times out</td>
+<td>nothing; the service only stops waiting, and the provider may still work on the request</td>
+<td><code>timeout</code></td>
 </tr>
 </tbody></table></div>
-<p>A token in <code>ready</code> is a <strong>grant</strong>: a permission that the database has issued and the process has not used yet. The action for the first row is therefore called <code>loseGrant</code>.</p>
+<p>A token in <code>ready</code> is a <strong>grant</strong>: a permission that the database has issued and the process has not used yet. This is where the name <code>loseGrant</code> comes from. The action <code>timeout</code> removes nothing. It sets the phase of the row to <code>Unknown</code>, because the service no longer knows the outcome.</p>
 <p><strong>The database row survives all of these faults.</strong> The protocol relies on this: <code>Busy</code> is <strong>committed before</strong> the request is sent, so it persists after the process, the connection or the lease ends.</p>
-<p><strong>Provider side.</strong> A closed TCP connection or a killed process does not cancel anything at the provider. After a timeout, the request may be lost, queued, running, done or refused. The client cannot tell which.</p>
+<p><strong>Provider side.</strong> A closed TCP connection or a killed process does not cancel anything at the provider. After a timeout, the request may be lost, queued, running, done or refused. The service cannot tell which.</p>
 <h2>The only safe transition back to Idle</h2>
 <p>A timeout gives no information about the request. A definitive refusal from the provider does: the refused request can have no future effect.</p>
 <div class="scroll"><table>
@@ -116,8 +150,8 @@ action timeout = all {
   s&#39; = { ...s, phase: Unknown },
 }
 </code></pre>
-<p><strong>Idea.</strong> Each fault removes exactly the state listed in the table above and copies everything else with <code>...s</code>. <code>phase</code>, <code>counter</code> and <code>active</code> are the database row, which survives a crash. <code>inFlight</code> and <code>created</code> are at the provider, which a client-side fault cannot change.</p>
-<p><strong>Common mistakes.</strong> <code>loseReply</code> must leave <code>created</code> unchanged: the resource exists whether or not the reply arrives. <code>timeout</code> must leave <code>inFlight</code> unchanged: the provider can still execute the request after the client stops waiting. The checker tests both.</p>
+<p><strong>Idea.</strong> Each fault removes exactly the state listed in the table of faults and copies everything else with <code>...s</code>. <code>phase</code>, <code>counter</code> and <code>active</code> are the database row, which survives a crash. <code>inFlight</code> and <code>created</code> are at the provider, which a fault in the service cannot change.</p>
+<p><strong>Common mistakes.</strong> <code>loseReply</code> must leave <code>created</code> unchanged: the resource exists whether or not the reply arrives. <code>timeout</code> must leave <code>inFlight</code> unchanged: the provider can still execute the request after the service stops waiting. The checker tests both.</p>
 <p><strong>What the checker reaches.</strong> The row can end in <code>Unknown</code> in two different situations:</p>
 <div class="scroll"><table>
 <thead>
