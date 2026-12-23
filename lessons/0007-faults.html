@@ -103,6 +103,10 @@
 <p>So <code>confirmFailure</code> is the only way back to <code>Idle</code>. A timeout is not, because it tells the service nothing about the request. A reply that arrives after the timeout still counts: both confirm actions accept the phases <code>Busy</code> and <code>Unknown</code>. Without any reply, a row in <code>Unknown</code> stays there. Lessons 21 and 23 show two ways to resolve it.</p>
 <p><strong>Which replies are final.</strong> A <code>202 Accepted</code> is a reply, but the provider is still working on the request. It is neither a success nor a refusal, so it confirms nothing. A reply is final only when the request can have no further effect.</p>
 <p><strong>Which request a reply answers.</strong> The field <code>active</code> holds the token of the request that the row waits for. Both confirm actions require <code>t == s.active</code>, so a late reply to an older request cannot change the row.</p>
+<p><strong>Two fields, one fact.</strong> The row is waiting for a request when its phase is <code>Busy</code> or <code>Unknown</code>, and also when <code>active</code> is not 0. The model keeps both: <code>phase</code> also tells <code>Busy</code> from <code>Unknown</code>, and <code>active</code> also tells which token the row waits for. The confirm actions check both, and the invariant <code>activeMeansWaiting</code> checks that the two never disagree:</p>
+<pre><code class="language-quint">invariant activeMeansWaiting = (s.active != 0) iff s.phase.in(Set(Busy, Unknown))
+</code></pre>
+<p>Every action that changes the phase into or out of <code>Busy</code> and <code>Unknown</code> must also set or clear <code>active</code>. A <code>confirmFailure</code> that returns to <code>Idle</code> and keeps <code>active</code> breaks this invariant.</p>
 <h2>Exercises</h2>
 <section class="exercise"><h3>Exercise 7.1: Three faults</h3><p>The model in <code>exercises/07/faults.qnt</code> extends the token model of lesson 6.</p>
 <div class="scroll"><table>
@@ -183,8 +187,8 @@ action timeout = all {
 
 
 <section class="exercise"><h3>Exercise 7.2: Definitive failure</h3><p>In the same file, complete <code>apiReject</code> and <code>confirmFailure</code>, then:</p>
-<pre><code class="language-bash">quint verify exercises/07/faults.qnt --backend=tlc --invariant=noDuplicateResource   # expect [ok]
-quint verify exercises/07/faults.qnt --backend=tlc --observation=provisioned        # expect [observed]: the row can still reach Created
+<pre><code class="language-bash">quint verify exercises/07/faults.qnt --backend=tlc --invariant=&#39;noDuplicateResource and activeMeansWaiting&#39;   # expect [ok]
+quint verify exercises/07/faults.qnt --backend=tlc --observation=provisioned   # expect [observed]: the row can still reach Created
 ./check 7.2
 </code></pre>
 <details><summary>Answer and explanation (open after your own attempt)</summary>

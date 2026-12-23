@@ -75,5 +75,7 @@ module faults {
   }
 
   invariant noDuplicateResource = s.created <= 1
+  // The row waits for a request exactly when it holds the request's token.
+  invariant activeMeansWaiting = (s.active != 0) iff s.phase.in(Set(Busy, Unknown))
   observation provisioned = s.phase == Created   // the work can be done
 }

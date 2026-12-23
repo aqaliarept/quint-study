@@ -107,7 +107,8 @@ const X = {
     tests('no unlock without a refusal', 'run aTest = init.then(reserve).then(timeout).then(confirmFailure(1).fail())'),
     tests('an old refusal unlocks nothing', 'run aTest = init.then(s\' = { ...s, phase: Created, counter: 1, active: 1, failed: Set(1), created: 1 }).then(confirmFailure(1).fail())\n run bTest = init.then(s\' = { ...s, phase: Busy, counter: 2, active: 2, failed: Set(1) }).then(confirmFailure(1).fail())'),
     reach('second attempt can succeed', 's.phase == Created and s.counter == 2'),
-    inv('still safe with retries', 's.created <= 1') ] },
+    inv('still safe with retries', 's.created <= 1'),
+    tlc('phase and active agree', ['--invariant=activeMeansWaiting']) ] },
   '8.1': { file: '08/votes.qnt', checks: [
     tests('init gives every voter 0 and opens the vote', 'run aTest = init.expect(s.ballot == Map(1 -> 0, 2 -> 0, 3 -> 0) and s.open)'),
     tests('castVote records the option, once per voter', 'run aTest = init.then(castVote(1, 2)).expect(s.ballot.get(1) == 2 and hasVoted(1) and not(hasVoted(2)))\n run bTest = init.then(castVote(1, 2)).then(castVote(1, 1).fail())'),
