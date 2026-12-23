@@ -69,34 +69,40 @@
 <p>A token in <code>ready</code> is a <strong>grant</strong>: a permission that the database has issued and the process has not used yet. This is where the name <code>loseGrant</code> comes from. The action <code>timeout</code> removes nothing. It sets the phase of the row to <code>Unknown</code>, because the service no longer knows the outcome.</p>
 <p><strong>The database row survives all of these faults.</strong> The protocol relies on this: <code>Busy</code> is <strong>committed before</strong> the request is sent, so it persists after the process, the connection or the lease ends.</p>
 <p><strong>Provider side.</strong> A closed TCP connection or a killed process does not cancel anything at the provider. After a timeout, the request may be lost, queued, running, done or refused. The service cannot tell which.</p>
-<h2>The only safe transition back to Idle</h2>
-<p>A timeout gives no information about the request. A definitive refusal from the provider does: the refused request can have no future effect.</p>
+<h2>Leaving Busy and Unknown</h2>
+<p><strong>The problem.</strong> While the row is <code>Busy</code> or <code>Unknown</code>, the service must not send another create request. The first request may still create the resource, and a second request would create a duplicate. The question of this section is which information allows the row to leave these two phases.</p>
+<p><strong>The rule.</strong> The row changes only when the service learns the final outcome of its request:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
-<th>Information received</th>
+<th>What the service learns</th>
+<th>Action</th>
 <th>New phase</th>
-<th>Create again?</th>
+<th>May the service create again?</th>
 </tr>
 </thead>
 <tbody><tr>
-<td>final success</td>
+<td>a success reply</td>
+<td><code>confirmSuccess</code></td>
 <td><code>Created</code></td>
-<td>no need</td>
+<td>no, the resource exists</td>
 </tr>
 <tr>
-<td>definitive refusal</td>
+<td>a definitive refusal</td>
+<td><code>confirmFailure</code></td>
 <td><code>Idle</code></td>
-<td>yes</td>
+<td>yes, a refused request can never create the resource</td>
 </tr>
 <tr>
-<td>nothing</td>
+<td>nothing before the timeout</td>
+<td><code>timeout</code></td>
 <td><code>Unknown</code></td>
-<td>no</td>
+<td>no, the request may still create the resource</td>
 </tr>
 </tbody></table></div>
-<p><strong>Which replies confirm.</strong> A <code>202 Accepted</code> is a reply, but the work is still in progress, so it is neither a success nor a refusal. Confirm only when the request can have no further effect.</p>
-<p><strong>Matching replies.</strong> <code>active</code> holds the token the row is waiting for. A late reply to an old request therefore cannot confirm a newer one.</p>
+<p>So <code>confirmFailure</code> is the only way back to <code>Idle</code>. A timeout is not, because it tells the service nothing about the request. A reply that arrives after the timeout still counts: both confirm actions accept the phases <code>Busy</code> and <code>Unknown</code>. Without any reply, a row in <code>Unknown</code> stays there. Lessons 21 and 23 show two ways to resolve it.</p>
+<p><strong>Which replies are final.</strong> A <code>202 Accepted</code> is a reply, but the provider is still working on the request. It is neither a success nor a refusal, so it confirms nothing. A reply is final only when the request can have no further effect.</p>
+<p><strong>Which request a reply answers.</strong> The field <code>active</code> holds the token of the request that the row waits for. Both confirm actions require <code>t == s.active</code>, so a late reply to an older request cannot change the row.</p>
 <h2>Exercises</h2>
 <section class="exercise"><h3>Exercise 7.1: Three faults</h3><p>The model in <code>exercises/07/faults.qnt</code> extends the token model of lesson 6.</p>
 <div class="scroll"><table>
@@ -206,7 +212,7 @@ action confirmFailure(t) = all {
 <li><code>apiCreate(2)</code> and <code>apiCreate(1)</code>: <code>created</code> is 2</li>
 </ol>
 <p>Request 1 was still in <code>inFlight</code> when the row returned to <code>Idle</code>.</p>
-<p><strong>About <code>t == s.active</code>.</strong> Removing it does not change the TLC result for this model. Each reservation sends one token, and <code>confirmFailure</code> removes that token from <code>failed</code>, so no old refusal is left over. The check matters in a model where a refusal for an old token can still be in <code>failed</code> when a newer request is active.</p>
+<p><strong>About the guards.</strong> In this model, <code>s.failed.contains(t)</code> alone already implies the other two guards. Each reservation sends one token, the row waits until that token is confirmed, and <code>confirmFailure</code> removes it from <code>failed</code>, so no old refusal is left over. TLC therefore gives the same result without <code>t == s.active</code> and without the phase check. The guards matter in a model where a refusal for an old token can still be in <code>failed</code>, for example after the row was released by hand. The check <code>an old refusal unlocks nothing</code> tests this directly: it starts from two states that this model never reaches, each with a refusal for token 1 in <code>failed</code>. In the first, the row is <code>Created</code> and <code>active</code> is still 1, so only the phase check disables <code>confirmFailure(1)</code>. In the second, the row waits for token 2, so only <code>t == s.active</code> disables it.</p>
 </details></section>
 
 
