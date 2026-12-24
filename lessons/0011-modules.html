@@ -11,7 +11,7 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 11 of 27</p>
 <h1>Modules and imports</h1>
 <p><em>After this lesson you can split a model into modules, combine components that own variables, and keep tests in their own module.</em></p>
-<p>This lesson introduces only language. So far every model was one module in one file. Real Quint projects split a model into several modules: a module for shared types, one module per component, separate modules for tests. The Malachite consensus specification, for example, keeps its types, its protocol logic, its state machine and its tests in separate files. From lesson 12 on, the course models are split in the same way.</p>
+<p>This lesson introduces only language. A <dfn id="term-module">module</dfn> is a named group of definitions. It is written with the keyword <code>module</code>, a name, and the definitions between braces. So far every model was one module in one file. Real Quint projects split a model into several modules: a module for shared types, one module per component, separate modules for tests. The Malachite consensus specification, for example, keeps its types, its protocol logic, its state machine and its tests in separate files. From lesson 12 on, the course models are split in the same way.</p>
 <p>The examples use a small delivery model with three parcels, a depot and a courier with a van. It is not one of the provisioning models.</p>
 <h2>A module per file</h2>
 <p>A file usually holds one module with the same name as the file. The file <code>types.qnt</code> holds the module <code>types</code>:</p>
@@ -20,9 +20,9 @@
   pure val VanSize = 2              // how many parcels fit in the van
 }
 </code></pre>
-<p>The commands <code>quint run</code>, <code>quint test</code> and <code>quint verify</code> use the module that has the name of the file. If no module has that name, Quint stops with the error <code>QNT405</code>: the main module was not found. The option <code>--main</code> names the module to use instead.</p>
+<p>The commands <code>quint run</code>, <code>quint test</code> and <code>quint verify</code> use the module that has the name of the file. This module is the <dfn id="term-main-module">main module</dfn>. If no module has that name, Quint stops with the error <code>QNT405</code>: the main module was not found. The option <code>--main</code> names the module to use instead.</p>
 <h2>Importing every name</h2>
-<p>The depot needs <code>Parcels</code>. Its file imports every name of the module <code>types</code> from the file <code>types.qnt</code>:</p>
+<p>The depot needs <code>Parcels</code>. An <dfn id="term-import">import</dfn> makes the definitions of another module usable in this one. Its file imports every name of the module <code>types</code> from the file <code>types.qnt</code>:</p>
 <pre><code class="language-quint">module depot {
   import types.* from &quot;./types&quot;
 
@@ -40,7 +40,7 @@
 </code></pre>
 <p>The path after <code>from</code> is relative to the importing file and has no <code>.qnt</code> ending. After the import, <code>Parcels</code> can be used as if it were defined in <code>depot</code>.</p>
 <h2>Importing one name</h2>
-<p>An import can also name a single definition:</p>
+<p>An import can also name a single definition. This is a <dfn id="term-selective-import">selective import</dfn>:</p>
 <pre><code class="language-quint">import types.VanSize from &quot;./types&quot;
 </code></pre>
 <p>Only <code>VanSize</code> is then visible. A selective import shows at a glance which names a module depends on.</p>
@@ -69,7 +69,8 @@
 </code></pre>
 <p>In the action <code>load</code>, both components act in the same step: the depot hands the parcel over, and the van takes it. Either of them can block the step, because <code>all</code> needs every part to be true.</p>
 <h2>Import a module with variables in one place</h2>
-<p>A module with variables must be imported along one path only. Suppose the courier also imports the depot to read <code>D::stock</code>, and the system imports both.</p>
+<p>A module with variables must be imported along one path only.</p>
+<aside class="example"><p class="example-title">Example: The depot imported along two paths</p><p>Suppose the courier also imports the depot to read <code>D::stock</code>, and the system imports both.</p>
 <ul>
 <li><p>The command <code>quint typecheck</code> accepts the model.</p>
 </li>
@@ -80,7 +81,12 @@
 </code></pre>
 </li>
 </ul>
-<p>The model given to TLC has three copies of the variable, one for each import path: <code>D_stock</code>, <code>C_D_stock</code> and <code>D_C_D_stock</code>. Only one of them is assigned in a step. The rule for the course models:</p>
+<p>The model given to TLC has three copies of the variable, one for each import path: <code>D_stock</code>, <code>C_D_stock</code> and <code>D_C_D_stock</code>. Only one of them is assigned in a step.</p>
+</aside>
+
+
+
+<p>The rule for the course models:</p>
 <ul>
 <li>A module without variables, such as <code>types</code>, may be imported by any module.</li>
 <li>A module with variables is imported only by the module that combines the components.</li>
@@ -138,7 +144,7 @@ export types.*
 <td>17</td>
 </tr>
 <tr>
-<td>a monitor module that keeps the previous state</td>
+<td>a <dfn id="term-monitor">monitor module</dfn> that keeps the previous state, so that invariants can compare two states</td>
 <td>the module <code>state_monitor</code> of ChonkyBFT</td>
 <td>19</td>
 </tr>
@@ -150,16 +156,26 @@ export types.*
 </tbody></table></div>
 <h2>Exercises</h2>
 <p>The files in <code>exercises/11/</code> hold the delivery model of this lesson. The modules <code>types</code> and <code>depot</code> are complete.</p>
-<section class="exercise"><h3>Exercise 11.1: Import one name</h3><p>In <code>exercises/11/courier.qnt</code>, complete three parts:</p>
+<section class="exercise"><h3>Exercise 11.1: Import one name</h3><ol>
+<li><p>Open <code>exercises/11/courier.qnt</code> and complete three parts:</p>
 <ul>
 <li>The import of <code>VanSize</code> alone from the module <code>types</code>.</li>
 <li>The action <code>take(p)</code>: the van takes parcel <code>p</code> while it holds fewer than <code>VanSize</code> parcels.</li>
 <li>The action <code>deliver(p)</code>: parcel <code>p</code> leaves the van and is delivered.</li>
 </ul>
 <p>Each action assigns both variables of the courier.</p>
+</li>
+<li><p>Typecheck the file:</p>
 <pre><code class="language-bash">quint typecheck exercises/11/courier.qnt
-./check 11.1
 </code></pre>
+<p><strong>Expected:</strong> no output. If it prints <code>Error [QNT404]: Name &#39;VanSize&#39; not found</code>, the import line is missing or names the wrong module.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 11.1
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">import types.VanSize from &quot;./types&quot;
@@ -189,7 +205,8 @@ action deliver(p: int): bool = all {
 
 
 
-<section class="exercise"><h3>Exercise 11.2: Combine the components</h3><p>In <code>exercises/11/system.qnt</code>, complete these parts:</p>
+<section class="exercise"><h3>Exercise 11.2: Combine the components</h3><ol>
+<li><p>Open <code>exercises/11/system.qnt</code> and complete these parts:</p>
 <ul>
 <li>The line that passes the names of <code>types</code> on to modules that import <code>system</code>.</li>
 <li>The import of <code>courier</code> under the name <code>C</code>.</li>
@@ -199,9 +216,18 @@ action deliver(p: int): bool = all {
 <li>The values <code>onVan</code> and <code>done</code>: the parcels in the van and the delivered parcels.</li>
 <li>The invariant <code>everyParcelKept</code>: every parcel is at the depot, in the van, or delivered.</li>
 </ul>
-<pre><code class="language-bash">quint verify exercises/11/system.qnt --backend=tlc --invariant=&#39;everyParcelKept and vanFits&#39;   # expect [ok]
-./check 11.2
+</li>
+<li><p>Check both invariants in every reachable state:</p>
+<pre><code class="language-bash">quint verify exercises/11/system.qnt --backend=tlc --invariant=&#39;everyParcelKept and vanFits&#39;
 </code></pre>
+<p><strong>Expected:</strong> <code>26 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 11.2
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">import types.* from &quot;./types&quot;
@@ -244,14 +270,27 @@ invariant everyParcelKept = atDepot.union(onVan).union(done) == Parcels
 
 
 
-<section class="exercise"><h3>Exercise 11.3: Tests in a second module</h3><p>At the end of <code>exercises/11/system.qnt</code> is the module <code>systemTest</code>. Import <code>system</code> into it, and write two tests:</p>
+<section class="exercise"><h3>Exercise 11.3: Tests in a second module</h3><p>At the end of <code>exercises/11/system.qnt</code> is the module <code>systemTest</code>.</p>
+<ol>
+<li><p>Import <code>system</code> into the module <code>systemTest</code>.</p>
+</li>
+<li><p>Write two tests:</p>
 <ul>
 <li>The test <code>loadTest</code>: after <code>load(1)</code>, parcel 1 is in the van and parcels 2 and 3 are at the depot. After <code>load(2)</code>, the action <code>load(3)</code> is disabled.</li>
 <li>The test <code>dropTest</code>: after <code>load(1)</code> and <code>drop(1)</code>, the van is empty, parcel 1 is delivered, and every parcel of <code>Parcels</code> is still in one of the three places.</li>
 </ul>
+</li>
+<li><p>Run the tests of the module <code>systemTest</code>:</p>
 <pre><code class="language-bash">quint test exercises/11/system.qnt --main=systemTest
-./check 11.3
 </code></pre>
+<p><strong>Expected:</strong> <code>ok loadTest passed 1 test(s)</code>, <code>ok dropTest passed 1 test(s)</code>, then <code>2 passing</code>. Before you write the tests, the command prints <code>error: no tests matched</code>. Without <code>--main=systemTest</code>, Quint uses the module <code>system</code>, which has no tests.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 11.3
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">module systemTest {
@@ -286,15 +325,16 @@ invariant everyParcelKept = atDepot.union(onVan).union(done) == Parcels
 
 
 
-<div class="quiz"><p><strong>Why does <code>drop(p)</code> contain <code>D::stutter</code>?</strong></p><button type="button" data-ok>Each step has to assign <code>stock</code></button><button type="button">The depot must approve the drop</button><button type="button">It makes the step run slower</button><p class="why" role="status">The module <code>system</code> has the variables of both components, and each step must assign all of them. The action <code>D::stutter</code> keeps <code>stock</code> unchanged in a step in which only the courier acts.</p></div>
+<div class="quiz"><p><strong>Why does <code>drop(p)</code> contain <code>D::stutter</code>?</strong> <button type="button" class="qcode" data-code="l11-system" data-title="lesson 11" aria-expanded="false">Show code</button></p><button type="button" data-ok>Each step has to assign <code>stock</code></button><button type="button">The depot must approve the drop</button><button type="button">It makes the step run slower</button><p class="why" role="status">The module <code>system</code> has the variables of both components, and each step must assign all of them. The action <code>D::stutter</code> keeps <code>stock</code> unchanged in a step in which only the courier acts.</p></div>
 
 
 
 <h2>Read next</h2>
 <p><a href="https://quint.sh/docs/lang#modules">Quint language manual: modules</a></p>
 <p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
-<nav><a href="0010-lists.html">← Lists</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0012-fencing.html">Fencing: the receiver rejects stale requests →</a></nav>
+<nav><a href="0010-lists.html">← Lists</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0012-fencing.html">Fencing: the receiver rejects stale requests →</a></nav>
 </main>
+<script type="application/json" id="quiz-code">{"l11-system":"module system {\n  import types.* from \"./types\"\n  import depot as D from \"./depot\"\n  import courier as C from \"./courier\"\n\n  action init = all { D::init, C::init }\n\n  action load(p: int): bool = all { D::hand(p), C::take(p) }\n  action drop(p: int): bool = all { C::deliver(p), D::stutter }\n\n  action step = {\n    nondet p = Parcels.oneOf()\n    any { load(p), drop(p) }\n  }\n}"}</script>
 <script src="../assets/course.js"></script>
 </body>
 </html>

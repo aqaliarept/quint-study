@@ -11,7 +11,7 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 18 of 27</p>
 <h1>Draining in-flight requests before a leader change</h1>
 <p><em>After this lesson you can change leaders without overlap, and state the cost.</em></p>
-<p><strong>Problem.</strong> Fencing stops <em>new</em> requests. It does not affect requests already sent. The options compare as follows:</p>
+<p><strong>Problem.</strong> Fencing stops <em>new</em> requests. It does not affect requests already sent. The options compare as follows. A <dfn id="term-gateway">gateway</dfn> in the table is a process that every request to the API must pass through:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -48,18 +48,37 @@
 </tbody></table></div>
 <p>Cutting off the sender does not cancel requests it already sent.</p>
 <h2>Freeze, drain, activate</h2>
-<p>The proxy of exercise 12.2 checked the epoch and then called the API, and a new leader could start between the two steps. A gateway closes this gap in another way. It does not need the API to compare epochs. It changes leaders only when no request of the old leader is pending. The gateway holds the only credentials and changes leaders in this order:</p>
+<p>The proxy of exercise 12.2 checked the epoch and then called the API, and a new leader could start between the two steps. A gateway closes this gap in another way. It does not need the API to compare epochs. It changes leaders only when no request of the old leader is pending. Waiting until the pending requests have finished is called <dfn id="term-draining">draining</dfn>. The gateway holds the only credentials and changes leaders in this order:</p>
 <ol>
 <li><strong>Freeze</strong>: admit nothing new.</li>
 <li><strong>Drain</strong>: wait until every admitted request has a final outcome.</li>
 <li><strong>Activate</strong> the next epoch and open again.</li>
 </ol>
 <p><strong>Rule.</strong> Epoch <em>e + 1</em> starts only when no request of epoch <em>e</em> is pending. This works only if no one can bypass the gateway: pods hold no credentials, the network blocks direct access, and the gateway refuses when it cannot verify leadership.</p>
-<section class="exercise"><h3>Exercise 18.1: Build the gateway</h3><p>Complete <code>admit</code>, <code>activate</code> and <code>stuck</code> in <code>exercises/18/drain.qnt</code>, then <code>./check 18.1</code>. Then observe the cost:</p>
-<pre><code class="language-bash">quint verify exercises/18/drain.qnt --backend=tlc --invariant=noStaleEffect                         # expect [ok]
-quint verify exercises/18/drain.qnt --backend=tlc --invariant=noStaleEffect --step=impatientStep     # expect [violation]
-quint verify exercises/18/drain.qnt --backend=tlc --observation=stuck                               # expect [observed]: a trace to the stuck state
+<section class="exercise"><h3>Exercise 18.1: Build the gateway</h3><ol>
+<li><p>Open <code>exercises/18/drain.qnt</code> and complete <code>admit</code>, <code>activate</code> and <code>stuck</code>.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 18.1
 </code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+<li><p>Check the invariant <code>noStaleEffect</code> in every reachable state:</p>
+<pre><code class="language-bash">quint verify exercises/18/drain.qnt --backend=tlc --invariant=noStaleEffect
+</code></pre>
+<p><strong>Expected:</strong> <code>219 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
+</li>
+<li><p>Run the variant that activates after a timeout:</p>
+<pre><code class="language-bash">quint verify exercises/18/drain.qnt --backend=tlc --invariant=noStaleEffect --step=impatientStep
+</code></pre>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. This violation is the intended result: in the trace, the old request takes effect after the new one.</p>
+</li>
+<li><p>Observe the cost of draining:</p>
+<pre><code class="language-bash">quint verify exercises/18/drain.qnt --backend=tlc --observation=stuck
+</code></pre>
+<p><strong>Expected:</strong> <code>[observed]</code> and a trace of 4 steps to the stuck state, for example one that ends with <code>loseReply(1)</code>.</p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action admit(e) = all {
@@ -113,7 +132,7 @@ observation stuck = and {
 <li><strong>Timeout to release</strong>: treat the request as finished. Use it only when you accept the risk that the old request still takes effect.</li>
 </ul>
 <h2>Trade-off: at most two of three properties</h2>
-<p>With a black-box API, a design can provide at most two of these:</p>
+<p>With a <dfn id="term-black-box-api">black-box API</dfn>, an API that the service cannot change and knows only through its replies, a design can provide at most two of these:</p>
 <ol>
 <li>no conflicting effects,</li>
 <li>automatic takeover within a bounded time,</li>
@@ -121,7 +140,7 @@ observation stuck = and {
 </ol>
 <p>This course keeps 1 and 3. Lesson 23 shows how a better API restores most of 2.</p>
 <h2>Outbox and executor</h2>
-<p>The gateway can also be a separate process. The leader does not call the provider. It commits each command to an <strong>outbox</strong> table, and that commit is fenced by its epoch, as in lesson 17. One <strong>executor</strong>, the only process with the provider&#39;s credentials, takes commands from the outbox, sends them, and records <code>Busy</code> or <code>Unknown</code> durably. The decision (by the leader) and the sending (by the executor) are then in different processes, and a change of leader does not affect requests the executor has already sent. The executor still meets lost replies and timeouts, so this design does not make external calls happen exactly once.</p>
+<p>The gateway can also be a separate process. The leader does not call the provider. It commits each command to an <dfn id="term-outbox">outbox</dfn> table, a table of commands waiting to be sent, and that commit is fenced by its epoch, as in lesson 17. One <dfn id="term-executor">executor</dfn>, the only process with the provider&#39;s credentials, takes commands from the outbox, sends them, and records <code>Busy</code> or <code>Unknown</code> durably. The decision (by the leader) and the sending (by the executor) are then in different processes, and a change of leader does not affect requests the executor has already sent. The executor still meets lost replies and timeouts, so this design does not make external calls happen exactly once.</p>
 <div class="quiz"><p><strong>The gateway&#39;s caller gets a read timeout. The provider has:</strong></p><button type="button">Dropped that request</button><button type="button">Finished that request</button><button type="button" data-ok>Perhaps either one</button><p class="why" role="status">The request may also be queued or running. No outcome can be excluded.</p></div>
 
 
@@ -141,7 +160,7 @@ observation stuck = and {
 <h2>Read next</h2>
 <p><a href="https://aws.amazon.com/builders-library/leader-election-in-distributed-systems/">Amazon Builders&#39; Library: Leader election in distributed systems</a></p>
 <p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
-<nav><a href="0017-gatekeeper.html">← Epoch and counter checks in the database</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0019-protocol.html">Assembling the full protocol →</a></nav>
+<nav><a href="0017-gatekeeper.html">← Epoch and counter checks in the database</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0019-protocol.html">Assembling the full protocol →</a></nav>
 </main>
 <script src="../assets/course.js"></script>
 </body>

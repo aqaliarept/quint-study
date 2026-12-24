@@ -7,6 +7,19 @@ for (const q of document.querySelectorAll('.quiz')) {
     q.classList.add('done')
   }
 }
+const codes = JSON.parse(document.getElementById('quiz-code')?.textContent ?? '{}')
+let panel = null, opener = null
+const hl = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/(\/\/[^\n]*)|\b(module|var|action|pure|val|def|type|run|invariant|observation|temporal|import|from|nondet|all|any|and|or|not|implies|iff|if|else|match|const|export)\b/g,
+  (m, com, kw) => com ? `<span class="c">${com}</span>` : `<span class="k">${kw}</span>`)
+const closePanel = () => { if (!panel) return; panel.remove(); panel = null; if (opener) { opener.textContent = 'Show code'; opener.setAttribute('aria-expanded', 'false'); opener = null } }
+for (const b of document.querySelectorAll('.quiz .qcode')) b.onclick = () => {
+  const same = opener === b; closePanel(); if (same) return
+  panel = document.createElement('aside'); panel.className = 'codepanel'; panel.setAttribute('aria-label', 'Code for the question')
+  panel.innerHTML = `<div class="head"><span>Code for the question: ${b.dataset.title}</span><button type="button">Close</button></div><pre><code>${hl(codes[b.dataset.code])}</code></pre>`
+  panel.querySelector('button').onclick = closePanel; document.body.append(panel)
+  opener = b; b.textContent = 'Hide code'; b.setAttribute('aria-expanded', 'true')
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closePanel() })
 for (const t of document.querySelectorAll('.trace')) {
   const steps = JSON.parse(t.querySelector('script').textContent), vars = Object.keys(steps[0].s)
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e }

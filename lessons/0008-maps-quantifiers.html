@@ -13,13 +13,14 @@
 <p><em>After this lesson you can keep one value per process in a map, and state properties about all of them.</em></p>
 <p>This lesson introduces only language. Its model is a vote among three voters, so you can concentrate on the constructs. Lesson 9 uses them to give each pod its own view of the leadership.</p>
 <h2>Lambdas</h2>
-<p>A <strong>lambda</strong> is an operator without a name. It takes a parameter and returns a value:</p>
+<p>A <dfn id="term-lambda">lambda</dfn> is an operation without a name. It takes a parameter and returns a value:</p>
 <pre><code class="language-quint">x =&gt; x + 1          // takes x and returns x + 1
 _ =&gt; 0              // returns 0 for any argument
 </code></pre>
 <p>The name <code>_</code> stands for a parameter that the lambda does not use. A lambda is not called on its own here. It is passed to an operation, which applies it to elements of a set or keys of a map.</p>
 <h2>Maps</h2>
-<p>A <strong>map</strong> assigns a value to each key. The type <code>int -&gt; int</code> is a map from integers to integers. In the vote, the map <code>ballot</code> records the option each voter chose, with 0 for a voter who has not voted yet:</p>
+<p>A <dfn id="term-map">map</dfn> assigns a value to each key. The type <code>int -&gt; int</code> is a map from integers to integers.</p>
+<aside class="example"><p class="example-title">Example: Voter 2 chooses option 1</p><p>In the vote, the map <code>ballot</code> records the option each voter chose, with 0 for a voter who has not voted yet:</p>
 <pre><code class="language-quint">pure val Voters = Set(1, 2, 3)
 var ballot: int -&gt; int
 
@@ -36,9 +37,13 @@ action voteTwoForOne = all {
 <li>The call <code>ballot.set(2, 1)</code> returns a new map in which key 2 has the value 1. All other keys keep their values.</li>
 </ul>
 <p>Like <code>union</code> and <code>exclude</code> for sets, the operation <code>set</code> does not change <code>ballot</code> itself. The new map takes effect through <code>ballot&#39;</code>.</p>
+</aside>
+
+
+
 <p>TLC prints a map whose keys are 1, 2 and 3 as a sequence. For example, <code>&lt;&lt;0, 1, 0&gt;&gt;</code> is the map in which only voter 2 has the value 1.</p>
 <h2>Quantifiers</h2>
-<p>The operations <code>exists</code> and <code>forall</code> apply a lambda to every element of a set and combine the results:</p>
+<p>The operations <code>exists</code> and <code>forall</code> are <dfn id="term-quantifier">quantifiers</dfn>: they apply a lambda to every element of a set and combine the results:</p>
 <pre><code class="language-quint">Voters.exists(v =&gt; ballot.get(v) == 1)     // at least one voter chose option 1
 Voters.forall(v =&gt; ballot.get(v) != 0)     // every voter has voted
 </code></pre>
@@ -48,7 +53,7 @@ Voters.forall(v =&gt; ballot.get(v) != 0)     // every voter has voted
 </code></pre>
 <p>The inner lambda can use <code>o</code> from the outer one.</p>
 <h2>Definitions</h2>
-<p>A <code>def</code> names an expression that may read the state and may take parameters:</p>
+<p>A <dfn id="term-definition">definition</dfn>, written with <code>def</code>, names an expression that may read the state and may take parameters:</p>
 <pre><code class="language-quint">def hasVoted(v) = s.ballot.get(v) != 0
 </code></pre>
 <p>Guards, updates and invariants can use <code>hasVoted(v)</code> like any other expression. A <code>pure val</code> may not read the state; a <code>def</code> may.</p>
@@ -60,15 +65,25 @@ action reopen = s&#39; = opened
 <p>The action <code>s&#39; = s</code> changes nothing. As a branch of <code>step</code> it lets the system stay in any state, so a <code>quint run</code> trace does not stop when no other action is enabled. In the vote, nothing else is enabled after the vote closes. The checks in this course give the same results without it: TLC, as used here, does not report a state without an enabled action as an error.</p>
 <h2>Exercises</h2>
 <p><strong>The file.</strong> In <code>exercises/08/votes.qnt</code> the state has two fields: <code>ballot</code>, the map from voter to option, and <code>open</code>, which is true while the vote accepts ballots. The action <code>step</code> picks a voter and an option with two <code>nondet</code> lines and also contains <code>close</code>, <code>reopen</code> and <code>s&#39; = s</code>.</p>
-<section class="exercise"><h3>Exercise 8.1: Cast a vote</h3><p>Complete three parts:</p>
+<section class="exercise"><h3>Exercise 8.1: Cast a vote</h3><ol>
+<li><p>Open <code>exercises/08/votes.qnt</code> and complete three parts:</p>
 <ul>
 <li>The action <code>init</code>: every voter starts at 0, built with <code>mapBy</code>, and the vote is open.</li>
 <li>The definition <code>hasVoted(v)</code>: true if voter <code>v</code> has voted.</li>
 <li>The action <code>castVote(v, o)</code>: while the vote is open, a voter who has not voted yet records option <code>o</code>.</li>
 </ul>
-<pre><code class="language-bash">quint verify exercises/08/votes.qnt --backend=tlc --invariant=validBallots   # expect [ok]
-./check 8.1
+</li>
+<li><p>Check the invariant <code>validBallots</code> in every reachable state:</p>
+<pre><code class="language-bash">quint verify exercises/08/votes.qnt --backend=tlc --invariant=validBallots
 </code></pre>
+<p><strong>Expected:</strong> <code>54 distinct states found</code>, then <code>[ok] No violation found</code>. The count includes states where the vote closed early, because <code>close</code> has no guard yet. Exercise 8.2 adds it.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 8.1
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action init = s&#39; = {
@@ -91,11 +106,33 @@ action castVote(v, o) = all {
 
 
 
-<section class="exercise"><h3>Exercise 8.2: Close the vote</h3><p>In the starter, <code>close</code> is enabled whenever the vote is open. Add a guard so that the vote closes only when every voter has voted. Then write the observation <code>unanimous</code>: one option got every vote.</p>
-<pre><code class="language-bash">quint verify exercises/08/votes.qnt --backend=tlc --invariant=closedMeansAllVoted   # before: [violation], after: [ok]
-quint verify exercises/08/votes.qnt --backend=tlc --observation=unanimous           # expect [observed]
-./check 8.2
+<section class="exercise"><h3>Exercise 8.2: Close the vote</h3><p>In the starter, <code>close</code> is enabled whenever the vote is open.</p>
+<ol>
+<li><p>Check the invariant <code>closedMeansAllVoted</code> before you change anything:</p>
+<pre><code class="language-bash">quint verify exercises/08/votes.qnt --backend=tlc --invariant=closedMeansAllVoted
 </code></pre>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. The violation is the intended result of this step: the action <code>close</code> runs before every voter has voted, so the closed state has a 0 in <code>ballot</code>, for example <code>&lt;&lt;0, 0, 0&gt;&gt;</code> or <code>&lt;&lt;1, 0, 0&gt;&gt;</code>.</p>
+</li>
+<li><p>Add a guard to <code>close</code> so that the vote closes only when every voter has voted.</p>
+</li>
+<li><p>Run the same command again:</p>
+<pre><code class="language-bash">quint verify exercises/08/votes.qnt --backend=tlc --invariant=closedMeansAllVoted
+</code></pre>
+<p><strong>Expected:</strong> <code>35 distinct states found</code>, then <code>[ok] No violation found</code>. If TLC still reports a closed vote in which a ballot is 0, the guard does not cover every voter.</p>
+</li>
+<li><p>Write the observation <code>unanimous</code>: one option got every vote.</p>
+</li>
+<li><p>Check that a unanimous vote is reachable:</p>
+<pre><code class="language-bash">quint verify exercises/08/votes.qnt --backend=tlc --observation=unanimous
+</code></pre>
+<p><strong>Expected:</strong> <code>[observed]</code> and a trace in which all three voters choose the same option. TLC also prints <code>Error: Invariant q_noObservation0 is violated</code>. This line is how Quint checks an observation (lesson 3), not an error in the model. If it prints <code>[not observed]</code>, check the order of the two quantifiers.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 8.2
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action close = all {
@@ -105,7 +142,7 @@ quint verify exercises/08/votes.qnt --backend=tlc --observation=unanimous       
 
 observation unanimous = Options.exists(o =&gt; Voters.forall(v =&gt; s.ballot.get(v) == o))
 </code></pre>
-<p><strong>Before the fix.</strong> TLC reports <code>[violation]</code> after one step: the action <code>close</code> runs in the initial state, and the vote is closed with <code>ballot</code> equal to <code>&lt;&lt;0, 0, 0&gt;&gt;</code>.</p>
+<p><strong>Before the fix.</strong> TLC reports <code>[violation]</code>: the action <code>close</code> runs before every voter has voted, so the closed state has a 0 in <code>ballot</code>, for example <code>&lt;&lt;0, 0, 0&gt;&gt;</code> after one step, or <code>&lt;&lt;1, 0, 0&gt;&gt;</code> after <code>castVote(1, 1)</code>.</p>
 <p><strong>Idea.</strong> The quantifier <code>forall</code> over <code>Voters</code> with <code>hasVoted</code> states &quot;every voter has voted&quot;. The observation <code>unanimous</code> needs two quantifiers in this order: there is one option <code>o</code>, and every voter chose that <code>o</code>. With the order swapped, the expression only says that every voter chose some option, which is also true for a split vote:</p>
 <pre><code class="language-quint">Voters.forall(v =&gt; Options.exists(o =&gt; s.ballot.get(v) == o))
 </code></pre>
@@ -117,10 +154,23 @@ observation unanimous = Options.exists(o =&gt; Voters.forall(v =&gt; s.ballot.ge
 
 
 
-<section class="exercise"><h3>Exercise 8.3: Reopen the vote</h3><p>A closed vote can be reopened as a new vote. Write the definition <code>fresh</code>: the whole state of a new vote, with every ballot back to 0 and the vote open. Then complete <code>reopen</code>: only a closed vote can be reopened, and the next state is <code>fresh</code>.</p>
-<pre><code class="language-bash">quint verify exercises/08/votes.qnt --backend=tlc --invariant=&#39;closedMeansAllVoted and validBallots&#39;   # expect [ok]
-./check 8.3
+<section class="exercise"><h3>Exercise 8.3: Reopen the vote</h3><p>A closed vote can be reopened as a new vote.</p>
+<ol>
+<li><p>Write the definition <code>fresh</code>: the whole state of a new vote, with every ballot back to 0 and the vote open.</p>
+</li>
+<li><p>Complete <code>reopen</code>: only a closed vote can be reopened, and the next state is <code>fresh</code>.</p>
+</li>
+<li><p>Check both invariants with <code>reopen</code> in <code>step</code>:</p>
+<pre><code class="language-bash">quint verify exercises/08/votes.qnt --backend=tlc --invariant=&#39;closedMeansAllVoted and validBallots&#39;
 </code></pre>
+<p><strong>Expected:</strong> <code>35 distinct states found</code>, then <code>[ok] No violation found</code>. A reopened vote is the same state as the initial one, so the count does not change.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 8.3
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">def fresh = { ballot: Voters.mapBy(_ =&gt; 0), open: true }
@@ -161,7 +211,7 @@ action reopen = all {
 <h2>Read next</h2>
 <p><a href="https://quint.sh/docs/lang">Quint language manual</a></p>
 <p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
-<nav><a href="0007-faults.html">← Modeling faults as actions</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0009-leases.html">Leases and stale leaders →</a></nav>
+<nav><a href="0007-faults.html">← Modeling faults as actions</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0009-leases.html">Leases and stale leaders →</a></nav>
 </main>
 <script src="../assets/course.js"></script>
 </body>

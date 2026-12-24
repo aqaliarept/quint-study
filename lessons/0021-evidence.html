@@ -12,17 +12,19 @@
 <h1>Manual recovery from Unknown</h1>
 <p><em>After this lesson you can write a safe manual recovery procedure.</em></p>
 <p>Leaving <code>Unknown</code> requires evidence, which is often collected by a person. Crossplane works this way. When it cannot determine the creation result, it stops and asks you to remove the <code>external-create-pending</code> annotation <a href="https://docs.crossplane.io/latest/managed-resources/managed-resources/">&quot;if it is safe to proceed&quot;</a>.</p>
-<p><strong>Problem.</strong> The operator checks the provider&#39;s console. There are two outcomes:</p>
+<p><strong>Problem.</strong> The <dfn id="term-operator">operator</dfn>, the person who runs the service, checks the provider&#39;s console. There are two outcomes:</p>
 <ul>
-<li><strong>The resource exists.</strong> Verify that it is yours, record its ID, and set <code>Created</code>. This is called <strong>adoption</strong>.</li>
+<li><strong>The resource exists.</strong> Verify that it is yours, record its ID, and set <code>Created</code>. This is called <dfn id="term-adoption">adoption</dfn>.</li>
 <li><strong>The resource does not exist.</strong> This does not allow a reset. A request may still arrive later:</li>
 </ul>
-<div class="trace"><script type="application/json">[{"a":"reserve","s":{"row":"Busy","pod may send":"yes","at the provider":"nothing","resources":"0"},"n":"Then the pod is paused before it sends."},
+<aside class="example"><p class="example-title">Example: The console was empty too early</p><div class="trace"><script type="application/json">[{"a":"reserve","s":{"row":"Busy","pod may send":"yes","at the provider":"nothing","resources":"0"},"n":"Then the pod is paused before it sends."},
 {"a":"timeout","s":{"row":"Unknown"}},
 {"a":"operator looks, then resets","s":{"row":"Idle"},"n":"The console shows nothing. True, for now."},
 {"a":"new attempt succeeds","s":{"row":"Created","resources":"1"}},
 {"a":"old pod wakes up and sends","s":{"pod may send":"no","at the provider":"1 request"}},
 {"a":"provider creates","s":{"at the provider":"nothing","resources":"2"},"n":"The console was empty when the operator checked, but the old pod had not sent its request yet. Now two resources exist.","bad":["resources"]}]</script></div>
+
+</aside>
 
 
 
@@ -34,12 +36,31 @@
 </ol>
 <p>The order matters. The model in the exercise shows why.</p>
 <section class="exercise"><h3>Exercise 21.1: The operator's checklist</h3><p>See <code>naiveStep</code> fail, then complete the guards in <code>exercises/21/evidence.qnt</code>.</p>
-<pre><code class="language-bash">quint verify exercises/21/evidence.qnt --backend=tlc --invariant=noDuplicateResource --step=naiveStep   # expect [violation]
-quint verify exercises/21/evidence.qnt --backend=tlc --invariant=noDuplicateResource                    # after the guards: [ok]
-quint verify exercises/21/evidence.qnt --backend=tlc --observation=recovered                            # after the guards: [observed]
-./check 21.1
-</code></pre>
 <p><code>recovered</code> is a state in which the row is <code>Created</code> after more than one attempt. It shows that the guards still allow a safe second attempt.</p>
+<ol>
+<li><p>Check the naive reset with TLC:</p>
+<pre><code class="language-bash">quint verify exercises/21/evidence.qnt --backend=tlc --invariant=noDuplicateResource --step=naiveStep
+</code></pre>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. The violation is the intended result: in the trace, the operator resets the row while a request of the old attempt still exists, and the last state has <code>created</code> equal to 2.</p>
+</li>
+<li><p>Open <code>exercises/21/evidence.qnt</code> and complete the guards of <code>seeQuietApi</code> and <code>carefulReset</code>.</p>
+</li>
+<li><p>Check the careful procedure with TLC:</p>
+<pre><code class="language-bash">quint verify exercises/21/evidence.qnt --backend=tlc --invariant=noDuplicateResource
+</code></pre>
+<p><strong>Expected:</strong> <code>52 distinct states found</code>, then <code>[ok] No violation found</code>. If TLC still reports a violation, the trace shows which piece of evidence the reset did not wait for.</p>
+</li>
+<li><p>Check that a second attempt can still succeed:</p>
+<pre><code class="language-bash">quint verify exercises/21/evidence.qnt --backend=tlc --observation=recovered
+</code></pre>
+<p><strong>Expected:</strong> <code>[observed]</code> and a trace that ends with the row in <code>Created</code> after a second attempt. TLC also prints <code>Error: Invariant q_noObservation0 is violated</code>; this line is how Quint checks an observation (lesson 3). If it prints <code>[not observed]</code>, the guards of <code>carefulReset</code> never allow the reset.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 21.1
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action seeQuietApi = all {
@@ -102,7 +123,7 @@ action carefulReset = all {
 <h2>Read next</h2>
 <p><a href="https://docs.crossplane.io/latest/managed-resources/managed-resources/">Crossplane: creation annotations</a></p>
 <p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
-<nav><a href="0020-lost-commit.html">← Lost COMMIT replies</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0022-liveness.html">Liveness properties and fairness →</a></nav>
+<nav><a href="0020-lost-commit.html">← Lost COMMIT replies</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0022-liveness.html">Liveness properties and fairness →</a></nav>
 </main>
 <script src="../assets/course.js"></script>
 </body>

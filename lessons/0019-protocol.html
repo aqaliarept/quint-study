@@ -58,12 +58,31 @@
 
 
 <h2>Exercises</h2>
-<section class="exercise"><h3>Exercise 19.1: From memory</h3><p>Complete <code>exercises/19/protocol.qnt</code> without referring to your earlier files. Write one action at a time and run <code>quint run</code> after each. When the model is complete, check every state:</p>
-<pre><code class="language-bash">quint verify exercises/19/protocol.qnt --backend=tlc --invariant=noDuplicateResource   # expect [ok]
-quint verify exercises/19/protocol.qnt --backend=tlc --observation=provisioned        # expect [observed]: the row can reach Created
-./check 19.1
+<section class="exercise"><h3>Exercise 19.1: From memory</h3><p>Complete <code>exercises/19/protocol.qnt</code> without referring to your earlier files. For syntax, use the <a href="../reference/quint-cheatsheet.html">cheat sheet</a>.</p>
+<ol>
+<li><p>Open <code>exercises/19/protocol.qnt</code> and write one action at a time.</p>
+</li>
+<li><p>After each action, run random traces:</p>
+<pre><code class="language-bash">quint run exercises/19/protocol.qnt
 </code></pre>
-<p>For syntax, use the <a href="../reference/quint-cheatsheet.html">cheat sheet</a>.</p>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code> and <code>Checked invariants: noDuplicateResource, effectBudget</code>. When the model is complete, every trace has 21 states (<code>Trace length statistics: max=21, min=21</code>). A <code>[violation]</code> shows the trace to the duplicate resource.</p>
+</li>
+<li><p>When the model is complete, check every state:</p>
+<pre><code class="language-bash">quint verify exercises/19/protocol.qnt --backend=tlc --invariant=noDuplicateResource
+</code></pre>
+<p><strong>Expected:</strong> <code>1033 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
+</li>
+<li><p>Check that the row can reach <code>Created</code>:</p>
+<pre><code class="language-bash">quint verify exercises/19/protocol.qnt --backend=tlc --observation=provisioned
+</code></pre>
+<p><strong>Expected:</strong> <code>[observed]</code> and a trace that ends with the row in <code>Created</code>.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 19.1
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <p>The full model is in <code>solutions/19/protocol.qnt</code>. These are the parts that carry the design:</p>
@@ -106,10 +125,23 @@ action timeout = all { s.phase == Busy, s&#39; = { ...s, phase: Unknown } }
 
 
 
-<section class="exercise"><h3>Exercise 19.2: A stronger invariant and an unsafe reset</h3><p>Add <code>effectBudget</code>, <code>blockedAfterFailover</code> and <code>unsafeReset</code> in the same file. Then <code>./check 19.2</code>, and examine the counterexample:</p>
-<pre><code class="language-bash">quint verify exercises/19/protocol.qnt --backend=tlc \
-  --step=unsafeStep --invariant=noDuplicateResource   # expect [violation]
+<section class="exercise"><h3>Exercise 19.2: A stronger invariant and an unsafe reset</h3><ol>
+<li><p>In <code>exercises/19/protocol.qnt</code>, add <code>effectBudget</code>, <code>blockedAfterFailover</code> and <code>unsafeReset</code>.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 19.2
 </code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+<li><p>Run the variant with the unsafe reset:</p>
+<pre><code class="language-bash">quint verify exercises/19/protocol.qnt --backend=tlc \
+  --step=unsafeStep --invariant=noDuplicateResource
+</code></pre>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. This violation is the intended result: a trace of about 10 states that ends with <code>created</code> equal to 2.</p>
+</li>
+<li><p>Examine the counterexample and compare it with the analysis after this exercise.</p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">invariant effectBudget = s.created + s.ready.size() + s.inFlight.size() &lt;= 1
@@ -144,7 +176,7 @@ action unsafeReset = all {
 
 
 <h2>Analysis of the counterexample</h2>
-<p>Note the number of leaders. This is one trace that TLC can print for <code>noDuplicateResource</code>. Your run may print the same steps in another order:</p>
+<aside class="example"><p class="example-title">Example: One leader, two resources</p><p>Note the number of leaders. This is one trace that TLC can print for <code>noDuplicateResource</code>. Your run may print the same steps in another order:</p>
 <div class="trace"><script type="application/json">[{"a":"init","s":{"epoch":"0","phase":"Idle","ready":"{}","inFlight":"{}","created":"0"},"n":""},
 {"a":"elect(1)","s":{"epoch":"1"},"n":"Pod 1 leads. It will be the only leader in this story."},
 {"a":"reserve(1)","s":{"phase":"Busy","ready":"{1}"}},
@@ -156,12 +188,14 @@ action unsafeReset = all {
 {"a":"apiCreate(1)","s":{"inFlight":"{2}","created":"1"}},
 {"a":"apiCreate(2)","s":{"inFlight":"{}","created":"2"},"n":"Now noDuplicateResource fails as well, three steps later.","bad":["created"]}]</script></div>
 
+</aside>
+
 
 
 <p>There is <strong>no split-brain</strong>. One healthy leader with a timeout is enough to cause the duplicate. Safety therefore does not depend on leader election. It depends on when <code>Busy</code> is released. <code>effectBudget</code> detects the problem earlier, when the extra <em>permission</em> is issued and before any duplicate is created.</p>
 <h2>A monitor for transitions</h2>
 <p>An invariant looks at one state. Some rules are about a step: the row may leave <code>Unknown</code> for <code>Idle</code> only after the provider confirmed a failure. The bug <code>unsafeReset</code> of exercise 19.2 breaks exactly this rule. The ChonkyBFT specification checks such rules with a module <code>state_monitor</code>. It imports the protocol under a name, adds a variable with the previous state, and states invariants that compare both states.</p>
-<p>The file <code>exercises/19/monitor.qnt</code> does the same for this protocol:</p>
+<aside class="example"><p class="example-title">Example: The monitor for the protocol</p><p>The file <code>exercises/19/monitor.qnt</code> does the same for this protocol:</p>
 <pre><code class="language-quint">module monitor {
   import protocol as P from &quot;./protocol&quot;
 
@@ -176,18 +210,36 @@ action unsafeReset = all {
 </code></pre>
 <ul>
 <li>The value <code>initial</code> is the initial state of the protocol, as a <code>pure val</code> in <code>protocol.qnt</code>. The action <code>init</code> of the protocol assigns it, and the monitor stores it in <code>prev</code>.</li>
-<li>The type <code>P::State</code> and the constructors <code>P::Unknown</code> and <code>P::Idle</code> come from the protocol, with the prefix of the import.</li>
+<li>The type <code>P::State</code> and the <dfn id="term-constructor">constructors</dfn> <code>P::Unknown</code> and <code>P::Idle</code> come from the protocol, with the prefix of the import. A constructor is the name of one case of a sum type.</li>
 <li>A state of the monitor is a pair of the previous and the current protocol state, so the monitor has more states than the protocol: 3,723 against 1,033.</li>
 </ul>
-<section class="exercise"><h3>Exercise 19.3: A monitor for transitions</h3><p>In <code>exercises/19/monitor.qnt</code>, complete two parts:</p>
-<ul>
-<li>The action <code>step</code>: store the current protocol state in <code>prev</code>, and let the protocol take a step.</li>
-<li>The invariant <code>leavesUnknownOnlyOnFailure</code>: if the row was <code>Unknown</code> in <code>prev</code> and is <code>Idle</code> now, then <code>prev.failed</code> contained <code>prev.active</code>.</li>
-</ul>
-<pre><code class="language-bash">quint verify exercises/19/monitor.qnt --backend=tlc --invariant=&#39;epochNeverDecreases and leavesUnknownOnlyOnFailure&#39;   # expect [ok]
-quint verify exercises/19/monitor.qnt --backend=tlc --invariant=leavesUnknownOnlyOnFailure --step=unsafeStep         # expect [violation]
-./check 19.3
+</aside>
+
+
+
+
+
+<section class="exercise"><h3>Exercise 19.3: A monitor for transitions</h3><ol>
+<li><p>Open <code>exercises/19/monitor.qnt</code> and complete the action <code>step</code>: store the current protocol state in <code>prev</code>, and let the protocol take a step.</p>
+</li>
+<li><p>Complete the invariant <code>leavesUnknownOnlyOnFailure</code>: if the row was <code>Unknown</code> in <code>prev</code> and is <code>Idle</code> now, then <code>prev.failed</code> contained <code>prev.active</code>.</p>
+</li>
+<li><p>Check both transition rules with the normal step:</p>
+<pre><code class="language-bash">quint verify exercises/19/monitor.qnt --backend=tlc --invariant=&#39;epochNeverDecreases and leavesUnknownOnlyOnFailure&#39;
 </code></pre>
+<p><strong>Expected:</strong> <code>3723 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
+</li>
+<li><p>Run the monitor with the unsafe reset:</p>
+<pre><code class="language-bash">quint verify exercises/19/monitor.qnt --backend=tlc --invariant=leavesUnknownOnlyOnFailure --step=unsafeStep
+</code></pre>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. This violation is the intended result: TLC labels every step of the monitor <code>unsafeStep</code>, so look at the last state. There, <code>prev</code> has the phase <code>Unknown</code>, the protocol state <code>P_s</code> has the phase <code>Idle</code>, and <code>failed</code> is empty.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 19.3
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action step = all {
@@ -217,7 +269,7 @@ invariant leavesUnknownOnlyOnFailure =
 <h2>Read next</h2>
 <p><a href="https://docs.crossplane.io/latest/managed-resources/managed-resources/">Crossplane: creation annotations</a></p>
 <p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
-<nav><a href="0018-draining.html">← Draining in-flight requests before a leader change</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0020-lost-commit.html">Lost COMMIT replies →</a></nav>
+<nav><a href="0018-draining.html">← Draining in-flight requests before a leader change</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0020-lost-commit.html">Lost COMMIT replies →</a></nav>
 </main>
 <script src="../assets/course.js"></script>
 </body>

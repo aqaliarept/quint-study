@@ -17,10 +17,27 @@
 <li><code>Busy</code> reverts to <code>Idle</code> while the request is still in flight, which allows a duplicate.</li>
 <li>The counter or epoch decreases, and old numbers are issued <strong>again</strong>, which breaks fencing.</li>
 </ul>
-<section class="exercise"><h3>Exercise 25.1: Find the lost commit</h3><p>Run TLC on <code>exercises/25/failover.qnt</code> and read the counterexample. Then add one guard and run it again:</p>
-<pre><code class="language-bash">quint verify exercises/25/failover.qnt --backend=tlc --invariant=noDuplicateResource   # before: [violation], after: [ok]
-./check 25.1
+<section class="exercise"><h3>Exercise 25.1: Find the lost commit</h3><ol>
+<li><p>Run TLC on the starter:</p>
+<pre><code class="language-bash">quint verify exercises/25/failover.qnt --backend=tlc --invariant=noDuplicateResource
 </code></pre>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. The violation is the intended result before the fix: in the last state, <code>created</code> plus <code>grants</code> is 2.</p>
+</li>
+<li><p>Read the counterexample and find the step in which the standby becomes primary and the <code>Busy</code> row is lost.</p>
+</li>
+<li><p>Open <code>exercises/25/failover.qnt</code> and add one guard.</p>
+</li>
+<li><p>Run TLC again:</p>
+<pre><code class="language-bash">quint verify exercises/25/failover.qnt --backend=tlc --invariant=noDuplicateResource
+</code></pre>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code>. If TLC still reports a violation, the client still hears &quot;committed&quot; before the standby holds the row.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 25.1
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action acknowledge = all {
@@ -104,7 +121,7 @@
 <h2>Read next</h2>
 <p><a href="https://www.postgresql.org/docs/current/warm-standby.html#SYNCHRONOUS-REPLICATION">PostgreSQL: Synchronous replication</a></p>
 <p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
-<nav><a href="0024-leaderless.html">← Desired state without a leader</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0026-building-sets.html">Building sets: map, filter and tuples →</a></nav>
+<nav><a href="0024-leaderless.html">← Desired state without a leader</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0026-building-sets.html">Building sets: map, filter and tuples →</a></nav>
 </main>
 <script src="../assets/course.js"></script>
 </body>

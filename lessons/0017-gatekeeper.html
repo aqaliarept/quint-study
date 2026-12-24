@@ -11,14 +11,16 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 17 of 27</p>
 <h1>Epoch and counter checks in the database</h1>
 <p><em>After this lesson you can issue permissions that a stale leader cannot obtain.</em></p>
-<p><strong>Problem.</strong> Lesson 12 showed that a stale request can be rejected only by a receiver that compares the epoch in the same step as the effect. The cloud provider cannot compare epochs. The database row can: it already records <code>Busy</code> (lesson 15), and one transaction can compare the epoch and grant the request. So every request now needs a permission from the database. This lesson defines what the database checks before it grants one. A <strong>zombie</strong> is an old leader that still believes it leads.</p>
+<p><strong>Problem.</strong> Lesson 12 showed that a stale request can be rejected only by a receiver that compares the epoch in the same step as the effect. The cloud provider cannot compare epochs. The database row can: it already records <code>Busy</code> (lesson 15), and one transaction can compare the epoch and grant the request. So every request now needs a permission from the database. This lesson defines what the database checks before it grants one. A zombie is an old leader that still believes it leads.</p>
 <p><strong>First idea: one counter.</strong> Each request increments it in the database and gets a unique number. Two leaders never get the same one. This is not sufficient:</p>
-<div class="trace"><script type="application/json">[{"a":"init","s":{"counter":"100","old leader":"idle","new leader":"idle"},"n":"Both believe they lead."},
+<aside class="example"><p class="example-title">Example: The zombie holds the newest token</p><div class="trace"><script type="application/json">[{"a":"init","s":{"counter":"100","old leader":"idle","new leader":"idle"},"n":"Both believe they lead."},
 {"a":"old leader asks","s":{"counter":"101","old leader":"has 101"}},
 {"a":"old leader finishes","s":{"old leader":"idle"}},
 {"a":"new leader asks","s":{"counter":"102","new leader":"has 102"}},
 {"a":"new leader finishes","s":{"new leader":"idle"}},
 {"a":"old leader asks","s":{"counter":"103","old leader":"has 103"},"n":"No collision, every number unique, and the zombie holds the newest token.","bad":["old leader"]}]</script></div>
+
+</aside>
 
 
 
@@ -95,7 +97,15 @@
 </tr>
 </tbody></table></div>
 <p>The function <code>answer</code> takes the row and an epoch and returns an answer, so it can be tested without any state. The action <code>request</code> in <code>gate</code> calls it with the current row.</p>
-<section class="exercise"><h3>Exercise 17.1: Write the answers</h3><p>Complete <code>answer</code> in <code>exercises/17/logic.qnt</code>. The order of the comparisons matters. Then <code>./check 17.1</code>.</p>
+<section class="exercise"><h3>Exercise 17.1: Write the answers</h3><ol>
+<li><p>Open <code>exercises/17/logic.qnt</code> and complete <code>answer</code>. The order of the comparisons matters.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 17.1
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">pure def answer(row: Row, epoch: int): Answer =
@@ -111,17 +121,32 @@
 
 
 <h2>Activation</h2>
-<p>The election happens outside the database, so the new leader must register its epoch. Until it does, the old leader can still get permissions. Registration can happen with the first request (<strong>lazy</strong>) or immediately after the election (<strong>eager</strong>). Eager registration shortens this window. Neither option closes it. This is acceptable, because <code>Busy</code> still prevents overlap.</p>
+<p>The election happens outside the database, so the new leader must register its epoch in the row. This registration is called <dfn id="term-activation">activation</dfn>. Until it happens, the old leader can still get permissions. Registration can happen with the first request, which is <dfn id="term-lazy-activation">lazy activation</dfn>, or immediately after the election, which is <dfn id="term-eager-activation">eager activation</dfn>. Eager registration shortens this window. Neither option closes it. This is acceptable, because <code>Busy</code> still prevents overlap.</p>
 <p>Three rules:</p>
 <ul>
 <li>Activation changes <code>epoch</code> and <strong>nothing else</strong>. <code>Busy</code> and the counter are kept, because the old request may still be running.</li>
 <li>A pod that receives <code>StaleLeader</code> must never create a higher epoch itself. Only the election issues epochs.</li>
 <li>The outcome of an old request is still recorded after a newer epoch is activated. If epoch 8 is active and the request of epoch 7 finishes, the old leader records the outcome. This step must not compare with the current epoch, or the row of the old request could never leave <code>Busy</code>. A real row stores the epoch and number of the request, and the completion is compared with those. In the model, <code>complete</code> has no epoch check for this reason.</li>
 </ul>
-<section class="exercise"><h3>Exercise 17.2: Activation rules</h3><p>Complete <code>activate</code>, <code>grantInGap</code> and <code>onlyIssuedEpochs</code>, then <code>./check 17.2</code>. Then run the self-promotion variant:</p>
-<pre><code class="language-bash">quint verify exercises/17/gate.qnt --backend=tlc --invariant=onlyIssuedEpochs                         # expect [ok]
-quint verify exercises/17/gate.qnt --backend=tlc --invariant=onlyIssuedEpochs --step=selfPromoteStep   # expect [violation]
+<section class="exercise"><h3>Exercise 17.2: Activation rules</h3><ol>
+<li><p>Open <code>exercises/17/gate.qnt</code> and complete <code>activate</code>, <code>grantInGap</code> and <code>onlyIssuedEpochs</code>.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 17.2
 </code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+<li><p>Check the invariant <code>onlyIssuedEpochs</code> with the normal step:</p>
+<pre><code class="language-bash">quint verify exercises/17/gate.qnt --backend=tlc --invariant=onlyIssuedEpochs
+</code></pre>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code>.</p>
+</li>
+<li><p>Run the self-promotion variant:</p>
+<pre><code class="language-bash">quint verify exercises/17/gate.qnt --backend=tlc --invariant=onlyIssuedEpochs --step=selfPromoteStep
+</code></pre>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. This violation is the intended result: the trace ends with <code>selfPromote</code> of one pod, which writes epoch 3 into the row while the election is still at epoch 2.</p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action activate(p) = all {
@@ -178,7 +203,7 @@ invariant onlyIssuedEpochs = s.row.epoch &lt;= s.leaseEpoch
 <h2>Read next</h2>
 <p><a href="https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html">Martin Kleppmann: How to do distributed locking</a></p>
 <p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
-<nav><a href="0016-functions-sum-types.html">← Functions and sum types</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0018-draining.html">Draining in-flight requests before a leader change →</a></nav>
+<nav><a href="0016-functions-sum-types.html">← Functions and sum types</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0018-draining.html">Draining in-flight requests before a leader change →</a></nav>
 </main>
 <script src="../assets/course.js"></script>
 </body>

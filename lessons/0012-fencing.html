@@ -11,7 +11,7 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 12 of 27</p>
 <h1>Fencing: the receiver rejects stale requests</h1>
 <p><em>After this lesson you can block stale writes, and identify a check that runs too early.</em></p>
-<p><strong>Idea.</strong> A zombie cannot be stopped reliably, but its requests can be rejected. Give each leadership a strictly increasing number, the epoch. Attach it to every request, and have the <strong>receiver</strong> reject requests with an older epoch. Kleppmann calls this number a <strong>fencing token</strong>.</p>
+<p><strong>Idea.</strong> A zombie cannot be stopped reliably, but its requests can be rejected. Give each leadership a strictly increasing number, the epoch. Attach it to every request, and have the <strong>receiver</strong> reject requests with an older epoch. A request with an older epoch is a <dfn id="term-stale-request">stale request</dfn>. This technique is called <dfn id="term-fencing">fencing</dfn>, and Kleppmann calls the number a <dfn id="term-fencing-token">fencing token</dfn>.</p>
 <p><strong>Rule.</strong> An operation is accepted only if its epoch is the active one, and the comparison and the effect happen <strong>in one atomic step</strong>.</p>
 <h2>Candidates for a fencing token</h2>
 <div class="scroll"><table>
@@ -84,10 +84,25 @@
 </code></pre>
 <p>The guard <code>log.length() &lt; 4</code> in <code>accept</code> allows at most 4 writes, so the model has finitely many states.</p>
 <p>The invariant <code>noStaleWrite</code> is <code>neverDecreases</code> from lesson 10, applied to the log: the epochs in the log never decrease.</p>
-<section class="exercise"><h3>Exercise 12.1: Fence the storage</h3><p>Run <code>exercises/12/fencing.qnt</code> and observe a stale write being accepted. Then fix <code>accept(e)</code> in <code>exercises/12/storage.qnt</code>.</p>
-<pre><code class="language-bash">quint verify exercises/12/fencing.qnt --backend=tlc --invariant=noStaleWrite   # before: [violation], after: [ok]
-./check 12.1
+<section class="exercise"><h3>Exercise 12.1: Fence the storage</h3><ol>
+<li><p>Check the invariant <code>noStaleWrite</code> before you change anything, and observe a stale write being accepted:</p>
+<pre><code class="language-bash">quint verify exercises/12/fencing.qnt --backend=tlc --invariant=noStaleWrite
 </code></pre>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. The violation is the intended result of this step: the trace ends with a log in which a lower epoch follows a higher one, such as <code>[2, 1]</code>.</p>
+</li>
+<li><p>Open <code>exercises/12/storage.qnt</code> and fix the action <code>accept(e)</code>.</p>
+</li>
+<li><p>Run the same command again:</p>
+<pre><code class="language-bash">quint verify exercises/12/fencing.qnt --backend=tlc --invariant=noStaleWrite
+</code></pre>
+<p><strong>Expected:</strong> <code>561 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 12.1
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code> With the comparison <code>e &gt; highest</code>, the check that a leader can write twice in one epoch fails.</p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action accept(e: int): bool = all {
@@ -107,10 +122,10 @@
 
 
 <h2>APIs that do not support epochs</h2>
-<p><strong>Proposal.</strong> Many providers cannot compare tokens. A common workaround is a proxy that checks the epoch and then forwards the call:</p>
+<p><strong>Proposal.</strong> Many providers cannot compare tokens. A common workaround is a <dfn id="term-proxy">proxy</dfn>, a program between the service and the API that checks the epoch and then forwards the call:</p>
 <pre><code>if (lease.isValid(epoch)) { api.execute(request) }
 </code></pre>
-<p><strong>Problem.</strong> Between the check and the call, the proxy can pause and leadership can change. This is a <strong>time of check to time of use</strong> (TOCTOU) race. Checking again just before sending makes the window smaller but never removes it.</p>
+<p><strong>Problem.</strong> Between the check and the call, the proxy can pause and leadership can change. This is a <dfn id="term-time-of-check-to-time-of-use">time of check to time of use</dfn> (TOCTOU) race. Checking again just before sending makes the window smaller but never removes it.</p>
 <section class="exercise"><h3>Exercise 12.2: Split the check from the call</h3><p>The model in <code>exercises/12/toctou.qnt</code> has only the proxy and the API.</p>
 <div class="scroll"><table>
 <thead>
@@ -140,10 +155,25 @@
 <td>in the split version: the requests that passed the check and have not been sent yet</td>
 </tr>
 </tbody></table></div>
-<p>Split <code>proxy</code> into two actions. The invariant that held before will fail.</p>
-<pre><code class="language-bash">quint verify exercises/12/toctou.qnt --backend=tlc --invariant=noStaleEffect   # before: [ok], after: [violation]
-./check 12.2
+<ol>
+<li><p>Check the invariant <code>noStaleEffect</code> on the model as it is, with the check and the call in one step:</p>
+<pre><code class="language-bash">quint verify exercises/12/toctou.qnt --backend=tlc --invariant=noStaleEffect
 </code></pre>
+<p><strong>Expected:</strong> <code>55 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
+</li>
+<li><p>Open <code>exercises/12/toctou.qnt</code> and split <code>proxy</code> into two actions, <code>validate(e)</code> and <code>execute(e)</code>. Use both in <code>step</code> in place of <code>proxy</code>.</p>
+</li>
+<li><p>Run the same command again:</p>
+<pre><code class="language-bash">quint verify exercises/12/toctou.qnt --backend=tlc --invariant=noStaleEffect
+</code></pre>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. The invariant that held before now fails, and this violation is the intended result. The trace ends with a log in which a lower epoch follows a higher one, such as <code>[2, 1]</code>. If TLC still reports <code>[ok]</code>, the action <code>execute</code> checks the epoch again, or <code>step</code> still uses <code>proxy</code>.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 12.2
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action validate(e) = all {
@@ -187,7 +217,7 @@ action step = {
 <h2>Read next</h2>
 <p><a href="https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html">Martin Kleppmann: How to do distributed locking</a></p>
 <p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
-<nav><a href="0011-modules.html">← Modules and imports</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0013-constants.html">Constants and instances →</a></nav>
+<nav><a href="0011-modules.html">← Modules and imports</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0013-constants.html">Constants and instances →</a></nav>
 </main>
 <script src="../assets/course.js"></script>
 </body>

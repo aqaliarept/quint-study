@@ -13,7 +13,7 @@
 <p><em>After this lesson you can compute replies with functions, give each case of a reply its own data, and react to each case.</em></p>
 <p>This lesson introduces only language. Its model is a box office that sells three seats, so you can concentrate on the constructs. Lesson 17 uses them for the answers a database gives to a leader that asks for permission.</p>
 <h2>Strings</h2>
-<p>The type <code>str</code> is text.</p>
+<p>The type <code>str</code> is text. A value of this type is a <dfn id="term-string">string</dfn>.</p>
 <ul>
 <li>A string literal is written in double quotes, for example <code>&quot;ana&quot;</code>. The empty string is <code>&quot;&quot;</code>.</li>
 <li>Strings can be compared with <code>==</code> and <code>!=</code>.</li>
@@ -21,7 +21,7 @@
 </ul>
 <p>The models in this course need no other string operations.</p>
 <h2>Functions</h2>
-<p>A <code>pure def</code> with parameters is a <strong>function</strong>: it computes a value from its arguments and may not read the state.</p>
+<p>A <code>pure def</code> with parameters is a <dfn id="term-function">function</dfn>: it computes a value from its arguments and may not read the state.</p>
 <pre><code class="language-quint">pure def seatsLeft(sold: int): int = 3 - sold
 </code></pre>
 <p>Each parameter has a type, and the type after <code>)</code> is the type of the result. The call <code>seatsLeft(1)</code> is 2.</p>
@@ -34,7 +34,7 @@
   else &quot;many&quot;
 </code></pre>
 <h2>Sum types with data</h2>
-<p>Since lesson 1, types like <code>type Phase = Idle | Busy | Created</code> list the possible values. A case of a sum type can also carry a value:</p>
+<p>Since lesson 1, types like <code>type Phase = Idle | Busy | Created</code> list the possible values. Such a type is a <dfn id="term-sum-type">sum type</dfn>, and each value that it lists is one case of it. A case of a sum type can also carry a value:</p>
 <pre><code class="language-quint">type Reply = Waiting | SoldOut | Ticket(int) | Rejected(str)
 </code></pre>
 <ul>
@@ -44,7 +44,7 @@
 </ul>
 <p>Two replies are equal when they have the same case and the same data. So <code>Ticket(2) == Ticket(2)</code> is true, and <code>Ticket(2) == Ticket(3)</code> is false.</p>
 <h2><code>match</code></h2>
-<p>A <code>match</code> takes a value apart by its case:</p>
+<p>A <dfn id="term-match">match</dfn> expression, written with <code>match</code>, takes a value apart by its case:</p>
 <pre><code class="language-quint">match r {
   | Ticket(n) =&gt; n         // n is the seat number inside the Ticket
   | SoldOut =&gt; -1
@@ -97,17 +97,29 @@ action apply(l) = match l {
 </tr>
 </tbody></table></div>
 <p>The three exercises follow the sections of this lesson: write the function, react to its reply, read the reply.</p>
-<section class="exercise"><h3>Exercise 16.1: Write the rules</h3><p>In the starter, <code>type Reply</code> has no case for a refusal. Add the case <code>Rejected</code>, which carries the reason as a string.</p>
-<p>Then write <code>book(sold, holders, name)</code> as a <code>pure def</code>, with the types of the three parameters and of the result. It checks the rules in this order:</p>
+<section class="exercise"><h3>Exercise 16.1: Write the rules</h3><p>In the starter, <code>type Reply</code> has no case for a refusal.</p>
+<ol>
+<li><p>Open <code>exercises/16/tickets.qnt</code> and add the case <code>Rejected</code> to <code>type Reply</code>. It carries the reason as a string.</p>
+</li>
+<li><p>Write <code>book(sold, holders, name)</code> as a <code>pure def</code>, with the types of the three parameters and of the result. It checks the rules in this order:</p>
 <ol>
 <li>An empty name gets <code>Rejected(&quot;no name&quot;)</code>.</li>
 <li>A name that is already in <code>holders</code> gets <code>Rejected(&quot;has a ticket&quot;)</code>.</li>
 <li>When <code>sold</code> has reached <code>Capacity</code>, the reply is <code>SoldOut</code>.</li>
 <li>Otherwise the reply is <code>Ticket(sold + 1)</code>, the next seat number.</li>
 </ol>
+</li>
+<li><p>Typecheck the file:</p>
 <pre><code class="language-bash">quint typecheck exercises/16/tickets.qnt
-./check 16.1
 </code></pre>
+<p><strong>Expected:</strong> no output. A chain of <code>if</code> without a final <code>else</code> prints <code>Error [QNT000]: mismatched input</code>, and the list of expected tokens contains <code>&#39;else&#39;</code>.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 16.1
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">type Reply = Waiting | SoldOut | Ticket(int) | Rejected(str)
@@ -141,9 +153,20 @@ pure def book(sold: int, holders: Set[str], name: str): Reply =
 <li>For every other reply, change nothing but <code>last</code>.</li>
 <li>In both cases <code>last</code> becomes <code>r</code>.</li>
 </ul>
-<pre><code class="language-bash">quint verify exercises/16/tickets.qnt --backend=tlc --invariant=seatsCounted   # expect [ok]
-./check 16.2
+<ol>
+<li><p>Open <code>exercises/16/tickets.qnt</code> and complete <code>buy(name)</code> with a <code>match</code> on <code>r</code>.</p>
+</li>
+<li><p>Check the invariant <code>seatsCounted</code> in every reachable state:</p>
+<pre><code class="language-bash">quint verify exercises/16/tickets.qnt --backend=tlc --invariant=seatsCounted
 </code></pre>
+<p><strong>Expected:</strong> <code>48 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 16.2
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action buy(name) = {
@@ -162,10 +185,22 @@ pure def book(sold: int, holders: Set[str], name: str): Reply =
 
 
 
-<section class="exercise"><h3>Exercise 16.3: Read the reply</h3><p>Write the module-level <code>val lastSeat</code>: the seat number of the last reply if it is a <code>Ticket</code>, and 0 otherwise. Then write the observation <code>sameNameTwice</code>: the last reply is the refusal <code>Rejected(&quot;has a ticket&quot;)</code>.</p>
-<pre><code class="language-bash">quint verify exercises/16/tickets.qnt --backend=tlc --observation=sameNameTwice   # expect [observed]
-./check 16.3
+<section class="exercise"><h3>Exercise 16.3: Read the reply</h3><ol>
+<li><p>In <code>exercises/16/tickets.qnt</code>, write the module-level <code>val lastSeat</code>: the seat number of the last reply if it is a <code>Ticket</code>, and 0 otherwise.</p>
+</li>
+<li><p>Write the observation <code>sameNameTwice</code>: the last reply is the refusal <code>Rejected(&quot;has a ticket&quot;)</code>.</p>
+</li>
+<li><p>Ask TLC for a state that satisfies the observation:</p>
+<pre><code class="language-bash">quint verify exercises/16/tickets.qnt --backend=tlc --observation=sameNameTwice
 </code></pre>
+<p><strong>Expected:</strong> <code>[observed]</code> and a short trace, for example <code>buy(&quot;ana&quot;)</code> and then <code>buy(&quot;ana&quot;)</code> again.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 16.3
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">val lastSeat = match s.last {
@@ -201,7 +236,7 @@ observation sameNameTwice = s.last == Rejected(&quot;has a ticket&quot;)
 <h2>Read next</h2>
 <p><a href="https://quint.sh/docs/lang#sum-types">Quint language manual: Sum types</a></p>
 <p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
-<nav><a href="0015-durable-lock.html">← Durable locks: transaction locks vs committed state</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0017-gatekeeper.html">Epoch and counter checks in the database →</a></nav>
+<nav><a href="0015-durable-lock.html">← Durable locks: transaction locks vs committed state</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0017-gatekeeper.html">Epoch and counter checks in the database →</a></nav>
 </main>
 <script src="../assets/course.js"></script>
 </body>

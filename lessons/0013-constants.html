@@ -11,7 +11,7 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 13 of 27</p>
 <h1>Constants and instances</h1>
 <p><em>After this lesson you can write one model for every size, choose the size in a small configuration module, and use the same module twice.</em></p>
-<p>This lesson introduces only language. A model so far fixed its sizes with <code>pure val</code>, such as three parcels or two pods. Checking another size meant editing the model. Real specifications write the model once with <strong>constants</strong> and choose the values in small configuration modules. The ChonkyBFT specification has one such module per configuration, for example <code>n6f1b0.qnt</code> for six replicas, one fault tolerated and no faulty replica.</p>
+<p>This lesson introduces only language. A model so far fixed its sizes with named values (<code>pure val</code>, lesson 5), such as three parcels or two pods. A named value has its value in the model. A constant, declared with <code>const</code>, gets its value from outside the model. Checking another size meant editing the model. Real specifications write the model once with <dfn id="term-constant">constants</dfn>, names whose values the model leaves open. They choose the values in small <dfn id="term-configuration-module">configuration modules</dfn>, modules that only give the constants their values. The ChonkyBFT specification has one such module per configuration, for example <code>n6f1b0.qnt</code> for six replicas, one fault tolerated and no faulty replica.</p>
 <p>The examples extend the delivery model of lesson 11.</p>
 <h2>Constants</h2>
 <p>A constant is a name whose value the model does not choose:</p>
@@ -28,11 +28,16 @@
   }
 }
 </code></pre>
-<p>A constant has a type and no value. A module whose constants have no value cannot run. The module <code>system</code> of exercise 13.1 has the constant <code>Parcels</code>, and the command <code>quint run system.qnt</code> stops with this error:</p>
+<p>A constant has a type and no value. A module whose constants have no value cannot run.</p>
+<aside class="example"><p class="example-title">Example: A constant without a value</p><p>The module <code>system</code> of exercise 13.1 has the constant <code>Parcels</code>, and the command <code>quint run system.qnt</code> stops with this error:</p>
 <pre><code>Error [QNT500]: Uninitialized const Parcels. Use: import &lt;moduleName&gt;(Parcels=&lt;value&gt;).*
 </code></pre>
+</aside>
+
+
+
 <h2>Instances</h2>
-<p>An <strong>instance</strong> is an import that gives every constant a value:</p>
+<p>An <dfn id="term-instance">instance</dfn> is an import that gives every constant a value:</p>
 <pre><code class="language-quint">import courier(VanSize = 2).* from &quot;./courier&quot;
 </code></pre>
 <p>The module that contains this line has the variables and actions of the courier, with <code>VanSize</code> equal to 2. An instance can also have a name:</p>
@@ -60,13 +65,19 @@
 <pre><code class="language-bash">quint verify configs.qnt --main=p3v2 --backend=tlc --invariant=everyParcelKept
 </code></pre>
 <h2>Two instances in one model</h2>
-<p>Each instance has its own variables. A model that needs a bike for one parcel and a truck for three imports the courier twice:</p>
+<p>Each instance has its own variables.</p>
+<aside class="example"><p class="example-title">Example: A bike and a truck</p><p>A model that needs a bike for one parcel and a truck for three imports the courier twice:</p>
 <pre><code class="language-quint">import courier(VanSize = 1) as bike from &quot;./courier&quot;
 import courier(VanSize = 3) as truck from &quot;./courier&quot;
 </code></pre>
 <p>The model then has four courier variables: <code>bike::van</code>, <code>bike::delivered</code>, <code>truck::van</code> and <code>truck::delivered</code>. A step in which the bike acts includes <code>truck::stutter</code>, as in lesson 11.</p>
+</aside>
+
+
+
 <h2>Size and state count</h2>
-<p>The same model has a different number of reachable states in each configuration. The delivery model gives these TLC results:</p>
+<p>The same model has a different number of reachable states in each configuration.</p>
+<aside class="example"><p class="example-title">Example: The delivery model in three sizes</p><p>The delivery model gives these TLC results:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -95,17 +106,30 @@ import courier(VanSize = 3) as truck from &quot;./courier&quot;
 <td>72</td>
 </tr>
 </tbody></table></div>
-<p>One more parcel roughly triples the number of states, because each parcel can be at the depot, in the van or delivered. A property can also hold in one configuration and fail in another. Lesson 14 explains how TLC visits these states and what makes the number grow.</p>
+<p>One more parcel roughly triples the number of states, because each parcel can be at the depot, in the van or delivered.</p>
+</aside>
+
+
+
+<p>A property can also hold in one configuration and fail in another. Lesson 14 explains how TLC visits these states and what makes the number grow.</p>
 <h2>Exercises</h2>
 <p>The files in <code>exercises/13/</code> hold the delivery model with constants. The module <code>depot</code> is complete.</p>
-<section class="exercise"><h3>Exercise 13.1: Declare a constant and pass it on</h3><p>Complete two parts:</p>
-<ul>
-<li>In <code>courier.qnt</code>, make <code>VanSize</code> a constant of type <code>int</code>.</li>
-<li>In <code>system.qnt</code>, import <code>courier</code> with its constant <code>VanSize</code> set to the <code>VanSize</code> of <code>system</code>.</li>
-</ul>
+<section class="exercise"><h3>Exercise 13.1: Declare a constant and pass it on</h3><ol>
+<li><p>Open <code>exercises/13/courier.qnt</code> and make <code>VanSize</code> a constant of type <code>int</code>.</p>
+</li>
+<li><p>Open <code>exercises/13/system.qnt</code> and import <code>courier</code> with its constant <code>VanSize</code> set to the <code>VanSize</code> of <code>system</code>.</p>
+</li>
+<li><p>Typecheck the system:</p>
 <pre><code class="language-bash">quint typecheck exercises/13/system.qnt
-./check 13.1
 </code></pre>
+<p><strong>Expected:</strong> no output. The command also prints nothing when the import does not set <code>VanSize</code> yet, so step 4 is the test of this exercise.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 13.1
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">// in courier.qnt
@@ -127,16 +151,30 @@ import courier(VanSize = VanSize) as C from &quot;./courier&quot;
 
 
 
-<section class="exercise"><h3>Exercise 13.2: Two configurations</h3><p>In <code>exercises/13/configs.qnt</code>, the module <code>p3v2</code> is given. Write the other two modules:</p>
+<section class="exercise"><h3>Exercise 13.2: Two configurations</h3><p>In <code>exercises/13/configs.qnt</code>, the module <code>p3v2</code> is given. The invariant <code>neverAllOnVan</code> says that the van never holds every parcel at once.</p>
+<ol>
+<li><p>Open <code>exercises/13/configs.qnt</code> and write the other two modules:</p>
 <ul>
 <li>The module <code>p4v2</code>: parcels 1 to 4, and a van for two parcels.</li>
 <li>The module <code>p2v2</code>: parcels 1 and 2, and a van for two parcels.</li>
 </ul>
-<p>Then run the invariant <code>neverAllOnVan</code> in each configuration. It says that the van never holds every parcel at once.</p>
-<pre><code class="language-bash">quint verify exercises/13/configs.qnt --main=p4v2 --backend=tlc --invariant=neverAllOnVan   # expect [ok]
-quint verify exercises/13/configs.qnt --main=p2v2 --backend=tlc --invariant=neverAllOnVan   # expect [violation]
-./check 13.2
+</li>
+<li><p>Check the invariant <code>neverAllOnVan</code> in the configuration <code>p4v2</code>:</p>
+<pre><code class="language-bash">quint verify exercises/13/configs.qnt --main=p4v2 --backend=tlc --invariant=neverAllOnVan
 </code></pre>
+<p><strong>Expected:</strong> <code>72 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
+</li>
+<li><p>Check the same invariant in the configuration <code>p2v2</code>:</p>
+<pre><code class="language-bash">quint verify exercises/13/configs.qnt --main=p2v2 --backend=tlc --invariant=neverAllOnVan
+</code></pre>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. The violation is the intended result: the trace has two <code>load</code> steps, after which the van holds both parcels.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 13.2
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">module p4v2 {
@@ -159,7 +197,9 @@ module p2v2 {
 
 
 
-<section class="exercise"><h3>Exercise 13.3: Two instances of one module</h3><p>In <code>exercises/13/fleet.qnt</code>, a bike for one parcel and a truck for three share the depot. Complete these parts:</p>
+<section class="exercise"><h3>Exercise 13.3: Two instances of one module</h3><p>In <code>exercises/13/fleet.qnt</code>, a bike for one parcel and a truck for three share the depot.</p>
+<ol>
+<li><p>Open <code>exercises/13/fleet.qnt</code> and complete these parts:</p>
 <ul>
 <li>The two imports of <code>courier</code>, under the names <code>bike</code> and <code>truck</code>.</li>
 <li>The action <code>init</code>: start the depot and both vehicles.</li>
@@ -167,9 +207,18 @@ module p2v2 {
 <li>The actions <code>bikeDelivers(p)</code> and <code>truckDelivers(p)</code>: one vehicle delivers <code>p</code>, and the depot and the other vehicle keep their variables.</li>
 <li>The values <code>onBike</code>, <code>onTruck</code> and <code>done</code>. The value <code>done</code> holds the parcels that either vehicle delivered.</li>
 </ul>
-<pre><code class="language-bash">quint verify exercises/13/fleet.qnt --backend=tlc --invariant=&#39;everyParcelKept and bikeFits&#39;   # expect [ok]
-./check 13.3
+</li>
+<li><p>Check both invariants in every reachable state:</p>
+<pre><code class="language-bash">quint verify exercises/13/fleet.qnt --backend=tlc --invariant=&#39;everyParcelKept and bikeFits&#39;
 </code></pre>
+<p><strong>Expected:</strong> <code>112 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 13.3
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">import courier(VanSize = 1) as bike from &quot;./courier&quot;
@@ -216,15 +265,16 @@ val done = bike::delivered.union(truck::delivered)
 
 
 
-<div class="quiz"><p><strong>The module <code>system</code> declares <code>const Parcels</code>. What happens on <code>quint run system.qnt</code>?</strong></p><button type="button">It runs with an empty set</button><button type="button" data-ok>It stops with the error <code>QNT500</code></button><button type="button">It picks some values at random</button><p class="why" role="status">A constant has no value until an instance gives it one. Run a configuration module such as <code>p3v2</code> instead.</p></div>
+<div class="quiz"><p><strong>The module <code>system</code> declares <code>const Parcels</code>. What happens on <code>quint run system.qnt</code>?</strong> <button type="button" class="qcode" data-code="l13-system" data-title="lesson 13" aria-expanded="false">Show code</button></p><button type="button">It runs with an empty set</button><button type="button" data-ok>It stops with the error <code>QNT500</code></button><button type="button">It picks some values at random</button><p class="why" role="status">A constant has no value until an instance gives it one. Run a configuration module such as <code>p3v2</code> instead.</p></div>
 
 
 
 <h2>Read next</h2>
 <p><a href="https://quint.sh/docs/lang#instances">Quint language manual: instances</a></p>
 <p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
-<nav><a href="0012-fencing.html">← Fencing: the receiver rejects stale requests</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0014-model-checking.html">Model checking: from random traces to all states →</a></nav>
+<nav><a href="0012-fencing.html">← Fencing: the receiver rejects stale requests</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0014-model-checking.html">Model checking: from random traces to all states →</a></nav>
 </main>
+<script type="application/json" id="quiz-code">{"l13-system":"module system {\n  const Parcels: Set[int]\n  const VanSize: int\n\n  import depot(Parcels = Parcels) as D from \"./depot\"\n  import courier(VanSize = VanSize) as C from \"./courier\"\n}"}</script>
 <script src="../assets/course.js"></script>
 </body>
 </html>

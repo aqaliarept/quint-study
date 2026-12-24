@@ -13,7 +13,8 @@
     "vscode": {
       "extensions": [
         "informal.quint-vscode",
-        "anthropic.claude-code"
+        "anthropic.claude-code",
+        "ms-vscode.live-server"
       ]
     }
   }

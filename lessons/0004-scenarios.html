@@ -11,21 +11,25 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 4 of 27</p>
 <h1>Runs: writing scenario tests</h1>
 <p><em>After this lesson you can write three protocol scenarios as tests.</em></p>
-<p>Random simulation finds executions you did not anticipate. A <code>run</code> checks one specific execution you already know, such as a sequence diagram from a design review.</p>
-<pre><code class="language-quint">run lockTest =
+<p>Random simulation finds executions you did not anticipate. A <dfn id="term-run">run</dfn> checks one specific execution you already know, such as a sequence diagram from a design review. It is written with the keyword <code>run</code>, and the course also calls it a <dfn id="term-scenario-test">scenario test</dfn>.</p>
+<aside class="example"><p class="example-title">Example: A test for the lock</p><pre><code class="language-quint">run lockTest =
   init
     .then(acquire)
     .expect(phase == Held)     // check the state here
     .then(release)
     .then(release.fail())      // this step must be impossible
 </code></pre>
+</aside>
+
+
+
 <ul>
 <li><code>.then(a)</code> takes a step. If <code>a</code> is disabled, the test fails.</li>
 <li><code>.expect(p)</code> checks the state just reached.</li>
 <li><code>a.fail()</code> succeeds when <code>a</code> is <strong>disabled</strong>. It sets no next state, so put it last.</li>
 <li><code>quint test</code> only runs definitions whose names end in <code>Test</code>.</li>
 </ul>
-<p>Tests go in a separate file that imports the model:</p>
+<p>Tests go in a separate file. Its first line makes the definitions of the model usable in the test file; lesson 11 explains this line, an import, in detail:</p>
 <pre><code class="language-quint">module lockTest { import lock.* from &quot;./lock&quot;  /* runs */ }
 </code></pre>
 <h2>Recall</h2>
@@ -34,11 +38,22 @@
 
 
 <h2>Exercises</h2>
-<section class="exercise"><h3>Exercise 4.1: Three scenario tests</h3><p>Read <code>exercises/04/gateway.qnt</code>, then write the tests in <code>exercises/04/gatewayTest.qnt</code>.</p>
+<section class="exercise"><h3>Exercise 4.1: Three scenario tests</h3><ol>
+<li><p>Read <code>exercises/04/gateway.qnt</code>.</p>
+</li>
+<li><p>Open <code>exercises/04/gatewayTest.qnt</code> and write the three tests.</p>
+</li>
+<li><p>Run the tests:</p>
 <pre><code class="language-bash">quint test exercises/04/gatewayTest.qnt
-./check 4.1
 </code></pre>
-<p>The checker also runs your tests against four deliberately broken gateways. A test that passes on all of them does not detect those faults.</p>
+<p><strong>Expected:</strong> the lines <code>ok happyPathTest passed 1 test(s)</code>, <code>ok lateEffectTest passed 1 test(s)</code> and <code>ok noRetryTest passed 1 test(s)</code>, then <code>3 passing</code>. A failing test is listed as <code>1) happyPathTest failed after 1 test(s)</code>, followed by the reason, for example <code>Error [QNT508]: Expect condition does not hold true</code>, and the lines of the test.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 4.1
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code> The checker also runs your tests against four deliberately broken gateways. A test that passes on all of them does not detect those faults.</p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">run happyPathTest =
@@ -89,10 +104,22 @@ run noRetryTest = init.then(reserve).then(timeout).then(reserve.fail())
 
 
 
-<section class="exercise"><h3>Exercise 4.2: Step through the model in the REPL (no checker)</h3><p>In the REPL you choose which action runs next. Create a resource <em>after</em> the timeout, then confirm it:</p>
+<section class="exercise"><h3>Exercise 4.2: Step through the model in the REPL (no checker)</h3><p>The <dfn id="term-repl">REPL</dfn> (read-eval-print loop) is an interactive Quint prompt: you type an expression or an action, and it prints the result. In the REPL you choose which action runs next. Create a resource <em>after</em> the timeout, then confirm it.</p>
+<ol>
+<li><p>Start the REPL with the gateway model loaded:</p>
 <pre><code class="language-bash">quint -r exercises/04/gateway.qnt::gateway
 </code></pre>
-<p>Type <code>init</code>, then action names one at a time. Type <code>phase</code> or <code>created</code> to inspect the state. After each action the REPL prints its result, as explained in lesson 1: <code>true</code> when the action is enabled and <code>false</code> when it is disabled. Exit with <code>.exit</code>.</p>
+<p><strong>Expected:</strong> <code>Quint REPL 0.35.0</code>, a line about <code>.exit</code> and <code>.help</code>, and the prompt <code>&gt;&gt;&gt;</code>.</p>
+</li>
+<li><p>Type <code>init</code>, then action names one at a time, so that the provider creates the resource after the timeout and the reply is then confirmed. After each action the REPL prints its result, as explained in lesson 1: <code>true</code> when the action is enabled and <code>false</code> when it is disabled.</p>
+</li>
+<li><p>Type <code>phase</code> or <code>created</code> to inspect the state.</p>
+</li>
+<li><p>Type <code>reserve</code> after the timeout and note the result.</p>
+</li>
+<li><p>Exit with <code>.exit</code>.</p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <p>Enter <code>init</code>, <code>reserve</code>, <code>timeout</code>, <code>apiCreate</code>, <code>confirm</code>. A <code>reserve</code> after the timeout shows that a retry is blocked. The REPL prints <code>true</code> and the state after each enabled action, with <code>old =&gt; new</code> for each changed variable. Longer records are printed across several lines. They are shown on one line here:</p>
@@ -134,7 +161,7 @@ true
 <h2>Read next</h2>
 <p><a href="https://quint.sh/docs/lang#runs">Quint language manual: Runs</a></p>
 <p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
-<nav><a href="0003-observations.html">← Observations: checking that the model makes progress</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0005-records-sets.html">Records, sets and nondeterministic choice →</a></nav>
+<nav><a href="0003-observations.html">← Observations: checking that the model makes progress</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0005-records-sets.html">Records, sets and nondeterministic choice →</a></nav>
 </main>
 <script src="../assets/course.js"></script>
 </body>

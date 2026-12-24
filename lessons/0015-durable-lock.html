@@ -11,21 +11,21 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 15 of 27</p>
 <h1>Durable locks: transaction locks vs committed state</h1>
 <p><em>After this lesson you can explain why a database transaction cannot guard an API call.</em></p>
-<p><strong>Proposal.</strong> Use the database&#39;s row locks to guard the API call:</p>
+<p><strong>Proposal.</strong> Use the database&#39;s <dfn id="term-row-lock">row locks</dfn> to guard the API call. A row lock is held by one open transaction and keeps other transactions from changing that row:</p>
 <pre><code>BEGIN
 SELECT ... FOR UPDATE      -- lock the row
 check epoch, call the external API
 UPDATE ... SET state = &#39;done&#39;
 COMMIT                     -- unlock
 </code></pre>
-<p><strong>Problem.</strong> This is correct as long as nothing fails. But PostgreSQL releases row locks <a href="https://www.postgresql.org/docs/current/explicit-locking.html">at transaction end</a>, and a transaction also ends when its <em>session</em> ends: a crash, a network cut, an idle timeout, a database restart.</p>
-<p><strong>Failure sequence.</strong> The server rolls back and releases the lock. The client may not have noticed yet and still calls the API. Checking <code>connection.isValid()</code> first only reintroduces the check-then-act gap from lesson 12.</p>
+<p><strong>Problem.</strong> This is correct as long as nothing fails. But PostgreSQL releases row locks <a href="https://www.postgresql.org/docs/current/explicit-locking.html">at transaction end</a>, and a transaction also ends when its session ends. A session is one client&#39;s connection to the database, and it ends on a crash, a network cut, an idle timeout or a database restart.</p>
+<p><strong>Failure sequence.</strong> The server <dfn id="term-rollback">rolls back</dfn> the transaction, which undoes its changes, and releases the lock. The client may not have noticed yet and still calls the API. Checking <code>connection.isValid()</code> first only reintroduces the check-then-act gap from lesson 12.</p>
 <h2>Fix: two short transactions</h2>
 <pre><code>1.  UPDATE ... SET state = &#39;BUSY&#39; WHERE state = &#39;IDLE&#39;;   COMMIT
 2.  call the API                     -- no lock, no open transaction
 3.  UPDATE ... SET state = &#39;DONE&#39; WHERE ...;              COMMIT
 </code></pre>
-<p>The lock is now a committed <strong>value</strong>. It is not tied to a session, so a crash does not remove it.</p>
+<p>The lock is now a committed <strong>value</strong>. It is not tied to a session, so a crash does not remove it. A lock stored this way is a <dfn id="term-durable-lock">durable lock</dfn>.</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -65,13 +65,32 @@ COMMIT                     -- unlock
 <td>lost (lesson 25)</td>
 </tr>
 </tbody></table></div>
-<p><strong>Trade-off.</strong> A lock that is never removed automatically keeps the protocol safe, but it can block the resource forever. Someone has to release it, after checking that no request is in flight.</p>
+<p><strong>Trade-off.</strong> A lock that is never removed automatically keeps the protocol safe, but it can block the resource forever. Someone has to release it, after checking that no request is <dfn id="term-in-flight">in flight</dfn>, that is, sent and still without a final outcome.</p>
 <section class="exercise"><h3>Exercise 15.1: Make the lock durable</h3><p>In <code>exercises/15/dblock.qnt</code>, run the first design and observe it fail, then write the second.</p>
-<pre><code class="language-bash">quint verify exercises/15/dblock.qnt --backend=tlc --invariant=noDuplicateResource --step=lockStep   # first design: [violation]
-quint verify exercises/15/dblock.qnt --backend=tlc --invariant=noDuplicateResource                   # durable lock: [ok]
-quint verify exercises/15/dblock.qnt --backend=tlc --observation=provisioned                         # durable lock: [observed], the row can reach Done
-./check 15.1
+<ol>
+<li><p>Check the first design, the transaction lock in <code>lockStep</code>:</p>
+<pre><code class="language-bash">quint verify exercises/15/dblock.qnt --backend=tlc --invariant=noDuplicateResource --step=lockStep
 </code></pre>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. This violation is the intended result: the trace sends the request twice and ends with <code>created = 2</code>.</p>
+</li>
+<li><p>In the same file, write the second design, the durable lock: the actions <code>reserve</code> and <code>complete</code>.</p>
+</li>
+<li><p>Check the durable lock:</p>
+<pre><code class="language-bash">quint verify exercises/15/dblock.qnt --backend=tlc --invariant=noDuplicateResource
+</code></pre>
+<p><strong>Expected:</strong> <code>8 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
+</li>
+<li><p>Check that the row can still reach <code>Done</code>:</p>
+<pre><code class="language-bash">quint verify exercises/15/dblock.qnt --backend=tlc --observation=provisioned
+</code></pre>
+<p><strong>Expected:</strong> <code>[observed] Observed provisioned, which stopped the run</code>. If it prints <code>[not observed]</code>, the durable lock blocks the work: check <code>complete</code>.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 15.1
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action reserve(p) = all {
@@ -127,7 +146,7 @@ action complete(p) = all {
 <h2>Read next</h2>
 <p><a href="https://www.postgresql.org/docs/current/explicit-locking.html">PostgreSQL: Explicit locking</a></p>
 <p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
-<nav><a href="0014-model-checking.html">← Model checking: from random traces to all states</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0016-functions-sum-types.html">Functions and sum types →</a></nav>
+<nav><a href="0014-model-checking.html">← Model checking: from random traces to all states</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0016-functions-sum-types.html">Functions and sum types →</a></nav>
 </main>
 <script src="../assets/course.js"></script>
 </body>

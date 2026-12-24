@@ -26,7 +26,7 @@ Map(&quot;apple&quot; -&gt; 2, &quot;pear&quot; -&gt; 2)
 <pre><code class="language-quint">rows.setBy(r, row =&gt; { ...row, phase: Idle })
 </code></pre>
 <h2>Tuples</h2>
-<p>A <strong>tuple</strong> groups a fixed number of values, which may have different types. The tuple <code>(1, &quot;a&quot;)</code> has the type <code>(int, str)</code>.</p>
+<p>A tuple groups a fixed number of values, which may have different types. The tuple <code>(1, &quot;a&quot;)</code> has the type <code>(int, str)</code>.</p>
 <p>The call <code>tuples(S, T)</code> is the set of all pairs with the first element from <code>S</code> and the second from <code>T</code>:</p>
 <pre><code class="language-quint">tuples(Set(1, 2), Set(&quot;a&quot;))      // Set((1, &quot;a&quot;), (2, &quot;a&quot;))
 </code></pre>
@@ -42,10 +42,15 @@ Set(1, 2, 3).filter(x =&gt; x &gt; 1)    // Set(2, 3)
 <p>A lambda can name the parts of a tuple directly. This lambda takes one pair and calls its parts <code>i</code> and <code>q</code>:</p>
 <pre><code class="language-quint">((i, q)) =&gt; { item: i, qty: q }
 </code></pre>
-<p>The double parentheses mark one tuple parameter. With single parentheses, <code>(i, q) =&gt; i</code>, it would be a lambda with two parameters. Together with <code>tuples</code> and <code>map</code> the tuple lambda builds a set of records:</p>
+<p>The double parentheses mark one tuple parameter. With single parentheses, <code>(i, q) =&gt; i</code>, it would be a lambda with two parameters.</p>
+<aside class="example"><p class="example-title">Example: A set of records from tuples</p><p>Together with <code>tuples</code> and <code>map</code> the tuple lambda builds a set of records:</p>
 <pre><code class="language-quint">tuples(Set(&quot;apple&quot;), Set(1, 2)).map(((i, q)) =&gt; { item: i, qty: q })
 // Set({ item: &quot;apple&quot;, qty: 1 }, { item: &quot;apple&quot;, qty: 2 })
 </code></pre>
+</aside>
+
+
+
 <h2>Exercises</h2>
 <p><strong>The file.</strong> In <code>exercises/26/inventory.qnt</code> an order is a record of type <code>Order</code>, with the fields <code>item</code> (a string) and <code>qty</code> (a number).</p>
 <div class="scroll"><table>
@@ -76,10 +81,22 @@ Set(1, 2, 3).filter(x =&gt; x &gt; 1)    // Set(2, 3)
 <td>what you write in 26.2</td>
 </tr>
 </tbody></table></div>
-<section class="exercise"><h3>Exercise 26.1: Orders and shipping</h3><p>Write <code>Orders</code>: every order of <code>&quot;apple&quot;</code> or <code>&quot;pear&quot;</code> with a quantity of 1 or 2, four records in total, built with <code>tuples</code> and <code>map</code>. Then complete <code>ship(o)</code>: a pending order is shipped if the stock of its item is at least its quantity, and that stock goes down by the quantity.</p>
-<pre><code class="language-bash">quint verify exercises/26/inventory.qnt --backend=tlc --invariant=stockNeverNegative   # expect [ok]
-./check 26.1
+<section class="exercise"><h3>Exercise 26.1: Orders and shipping</h3><ol>
+<li><p>Open <code>exercises/26/inventory.qnt</code> and write <code>Orders</code>: every order of <code>&quot;apple&quot;</code> or <code>&quot;pear&quot;</code> with a quantity of 1 or 2, four records in total, built with <code>tuples</code> and <code>map</code>.</p>
+</li>
+<li><p>Complete <code>ship(o)</code>: a pending order is shipped if the stock of its item is at least its quantity, and that stock goes down by the quantity.</p>
+</li>
+<li><p>Check the invariant with TLC:</p>
+<pre><code class="language-bash">quint verify exercises/26/inventory.qnt --backend=tlc --invariant=stockNeverNegative
 </code></pre>
+<p><strong>Expected:</strong> <code>144 distinct states found</code>, then <code>[ok] No violation found</code>. If TLC finds only 1 distinct state, <code>Orders</code> is still empty and the <code>nondet</code> line in <code>step</code> disables every action.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 26.1
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">pure val Orders: Set[Order] =
@@ -110,10 +127,22 @@ action ship(o) = all {
 
 
 
-<section class="exercise"><h3>Exercise 26.2: Select the waiting orders</h3><p>Complete <code>def waitingFor(i)</code>: the pending orders for item <code>i</code>. Then write the observation <code>appleBacklog</code>: two apple orders wait and no apples are left.</p>
-<pre><code class="language-bash">quint verify exercises/26/inventory.qnt --backend=tlc --observation=appleBacklog   # expect [observed]
-./check 26.2
+<section class="exercise"><h3>Exercise 26.2: Select the waiting orders</h3><ol>
+<li><p>Open <code>exercises/26/inventory.qnt</code> and complete <code>def waitingFor(i)</code>: the pending orders for item <code>i</code>.</p>
+</li>
+<li><p>Write the observation <code>appleBacklog</code>: two apple orders wait and no apples are left.</p>
+</li>
+<li><p>Check that this state is reachable:</p>
+<pre><code class="language-bash">quint verify exercises/26/inventory.qnt --backend=tlc --observation=appleBacklog
 </code></pre>
+<p><strong>Expected:</strong> <code>[observed]</code> and a trace that ends with no apples in stock and two apple orders pending. TLC also prints <code>Error: Invariant q_noObservation0 is violated</code>; this line is how Quint checks an observation (lesson 3).</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 26.2
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">def waitingFor(i) = s.pending.filter(o =&gt; o.item == i)
@@ -146,7 +175,7 @@ observation appleBacklog = waitingFor(&quot;apple&quot;).size() == 2 and s.stock
 <h2>Read next</h2>
 <p><a href="https://quint.sh/docs/lang">Quint language manual</a></p>
 <p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
-<nav><a href="0025-database-trust.html">← Async replication and lost commits</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0027-capstone.html">Capstone: a complete provisioning protocol →</a></nav>
+<nav><a href="0025-database-trust.html">← Async replication and lost commits</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0027-capstone.html">Capstone: a complete provisioning protocol →</a></nav>
 </main>
 <script src="../assets/course.js"></script>
 </body>

@@ -11,7 +11,7 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 7 of 27</p>
 <h1>Modeling faults as actions</h1>
 <p><em>After this lesson you can add crashes, lost replies and timeouts, and keep the invariants true.</em></p>
-<p><strong>Faults are actions.</strong> Quint has no separate failure mode. A crash is one more action, and <code>any { }</code> can choose it at any point, including the worst one.</p>
+<p><strong>Faults are actions.</strong> A <dfn id="term-fault">fault</dfn> is a failure in the environment of the protocol, such as a crash or a lost message. Quint has no separate failure mode. A crash is one more action, and <code>any { }</code> can choose it at any point, including the worst one.</p>
 <p><strong>Where each part of the state lives.</strong> In the real system, each part of the model&#39;s state is kept in one place. Two parts are new in this lesson: <code>active</code>, the token that the row waits for, and <code>failed</code>, the refusals on their way back.</p>
 <div class="scroll"><table>
 <thead>
@@ -66,7 +66,7 @@
 <td><code>timeout</code></td>
 </tr>
 </tbody></table></div>
-<p>A token in <code>ready</code> is a <strong>grant</strong>: a permission that the database has issued and the process has not used yet. This is where the name <code>loseGrant</code> comes from. The action <code>timeout</code> removes nothing. It sets the phase of the row to <code>Unknown</code>, because the service no longer knows the outcome.</p>
+<p>A token in <code>ready</code> is a <dfn id="term-grant">grant</dfn>: a permission that the database has issued and the process has not used yet. This is where the name <code>loseGrant</code> comes from. The action <code>timeout</code> removes nothing. It sets the phase of the row to <code>Unknown</code>, because the service no longer knows the outcome.</p>
 <p><strong>The database row survives all of these faults.</strong> The protocol relies on this: <code>Busy</code> is <strong>committed before</strong> the request is sent, so it persists after the process, the connection or the lease ends.</p>
 <p><strong>Provider side.</strong> A closed TCP connection or a killed process does not cancel anything at the provider. After a timeout, the request may be lost, queued, running, done or refused. The service cannot tell which.</p>
 <h2>Leaving Busy and Unknown</h2>
@@ -88,7 +88,7 @@
 <td>no, the resource exists</td>
 </tr>
 <tr>
-<td>a definitive refusal</td>
+<td>a <dfn id="term-definitive-refusal">definitive refusal</dfn></td>
 <td><code>confirmFailure</code></td>
 <td><code>Idle</code></td>
 <td>yes, a refused request can never create the resource</td>
@@ -101,7 +101,7 @@
 </tr>
 </tbody></table></div>
 <p>So <code>confirmFailure</code> is the only way back to <code>Idle</code>. A timeout is not, because it tells the service nothing about the request. A reply that arrives after the timeout still counts: both confirm actions accept the phases <code>Busy</code> and <code>Unknown</code>. Without any reply, a row in <code>Unknown</code> stays there. Lessons 21 and 23 show two ways to resolve it.</p>
-<p><strong>Which replies are final.</strong> A <code>202 Accepted</code> is a reply, but the provider is still working on the request. It is neither a success nor a refusal, so it confirms nothing. A reply is final only when the request can have no further effect.</p>
+<p><strong>Which replies are final.</strong> A <code>202 Accepted</code> is a reply, but the provider is still working on the request. It is neither a success nor a refusal, so it confirms nothing. A reply is <dfn id="term-final-reply">final</dfn> only when the request can have no further effect.</p>
 <p><strong>Which request a reply answers.</strong> The field <code>active</code> holds the token of the request that the row waits for. Both confirm actions require <code>t == s.active</code>, so a late reply to an older request cannot change the row.</p>
 <p><strong>Two fields, one fact.</strong> The row is waiting for a request when its phase is <code>Busy</code> or <code>Unknown</code>, and also when <code>active</code> is not 0. The model keeps both: <code>phase</code> also tells <code>Busy</code> from <code>Unknown</code>, and <code>active</code> also tells which token the row waits for. The confirm actions check both, and the invariant <code>activeMeansWaiting</code> checks that the two never disagree:</p>
 <pre><code class="language-quint">invariant activeMeansWaiting = (s.active != 0) iff s.phase.in(Set(Busy, Unknown))
@@ -142,7 +142,15 @@
 </tr>
 </tbody></table></div>
 <p>The actions <code>reserve</code>, <code>send</code>, <code>apiCreate</code> and <code>confirmSuccess</code> are complete.</p>
-<p>Complete <code>loseGrant</code>, <code>loseReply</code> and <code>timeout</code>, then <code>./check 7.1</code>.</p>
+<ol>
+<li><p>Open <code>exercises/07/faults.qnt</code> and complete <code>loseGrant</code>, <code>loseReply</code> and <code>timeout</code>.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 7.1
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action loseGrant(t) = all {
@@ -186,11 +194,25 @@ action timeout = all {
 
 
 
-<section class="exercise"><h3>Exercise 7.2: Definitive failure</h3><p>In the same file, complete <code>apiReject</code> and <code>confirmFailure</code>, then:</p>
-<pre><code class="language-bash">quint verify exercises/07/faults.qnt --backend=tlc --invariant=&#39;noDuplicateResource and activeMeansWaiting&#39;   # expect [ok]
-quint verify exercises/07/faults.qnt --backend=tlc --observation=provisioned   # expect [observed]: the row can still reach Created
-./check 7.2
+<section class="exercise"><h3>Exercise 7.2: Definitive failure</h3><ol>
+<li><p>In the same file, <code>exercises/07/faults.qnt</code>, complete <code>apiReject</code> and <code>confirmFailure</code>.</p>
+</li>
+<li><p>Check both invariants in every reachable state:</p>
+<pre><code class="language-bash">quint verify exercises/07/faults.qnt --backend=tlc --invariant=&#39;noDuplicateResource and activeMeansWaiting&#39;
 </code></pre>
+<p><strong>Expected:</strong> <code>43 distinct states found</code>, then <code>[ok] No violation found</code>. If <code>activeMeansWaiting</code> fails, <code>confirmFailure</code> returns to <code>Idle</code> and keeps <code>active</code>.</p>
+</li>
+<li><p>Check that the row can still reach <code>Created</code>:</p>
+<pre><code class="language-bash">quint verify exercises/07/faults.qnt --backend=tlc --observation=provisioned
+</code></pre>
+<p><strong>Expected:</strong> <code>[observed] Observed provisioned, which stopped the run</code>, with a trace that ends in a state where the phase is <code>Created</code>.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 7.2
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action apiReject(t) = all {
@@ -242,7 +264,7 @@ action confirmFailure(t) = all {
 <h2>Read next</h2>
 <p><a href="https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/">Amazon Builders&#39; Library: Making retries safe with idempotent APIs</a></p>
 <p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
-<nav><a href="0006-network.html">← Atomicity: splitting the network call</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0008-maps-quantifiers.html">Maps and quantifiers →</a></nav>
+<nav><a href="0006-network.html">← Atomicity: splitting the network call</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0008-maps-quantifiers.html">Maps and quantifiers →</a></nav>
 </main>
 <script src="../assets/course.js"></script>
 </body>

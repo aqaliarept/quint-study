@@ -4,7 +4,40 @@ A self-contained course in 27 short lessons. You learn Quint on real-world failu
 
 ## Getting started
 
-Open `index.html` in a browser and start with lesson 1. Exercises are in `exercises/`, worked answers in `solutions/`. Check your work from this folder:
+### 1. Open the course in the dev container in VS Code
+
+The course runs in a dev container: a Docker container that VS Code opens as your workspace. The container has every tool the course needs: Quint, Java 21 (which `quint verify --backend=tlc` needs), Apalache, Node and Claude Code. Its configuration is in `.devcontainer/`.
+
+1. Install [Docker](https://docs.docker.com/get-started/get-docker/) and start it.
+2. Install [Visual Studio Code](https://code.visualstudio.com/) and its extension [Dev Containers](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers).
+3. Clone the course:
+
+   ```bash
+   git clone https://github.com/aqaliarept/quint-study.git
+   ```
+
+4. In VS Code, choose **File > Open Folder** and open the folder `quint-study`.
+5. VS Code shows the message "Folder contains a Dev Container configuration file". Click **Reopen in Container**. If the message does not appear, open the Command Palette (Ctrl+Shift+P, on macOS Cmd+Shift+P) and run **Dev Containers: Reopen in Container**.
+6. Wait for the first start. VS Code builds the container and runs `.devcontainer/post-create.sh`, which installs the tools. This takes several minutes the first time. The setup is finished when its log prints the versions of `quint`, `apalache-mc` and `claude`.
+7. Open a terminal in VS Code with **Terminal > New Terminal**. This terminal runs inside the container. Check the tools:
+
+   ```bash
+   quint --version
+   java -version
+   ```
+
+   Expected: a Quint version number and `openjdk version "21...`.
+
+Run every command of the course in this terminal, from the course folder. The bottom-left corner of VS Code shows **Dev Container: Quint Dev** while you work in the container. The next time you open the folder, VS Code offers **Reopen in Container** again, and the start takes seconds.
+
+### 2. Read the lessons
+
+You can read the lessons inside VS Code or in your own browser:
+
+- **In VS Code:** right-click `index.html` in the Explorer and choose **Show Preview**. The course opens in a VS Code tab, next to the exercise files and the terminal.
+- **In your browser:** the course folder is shared between your computer and the container, so you can also open `index.html` from the cloned folder in any browser.
+
+Start with lesson 1. Exercises are in `exercises/`, worked answers in `solutions/`. Check your work from the course folder, in the VS Code terminal:
 
 ```bash
 ./check 1.1                # one exercise
@@ -12,9 +45,9 @@ Open `index.html` in a browser and start with lesson 1. Exercises are in `exerci
 ./check 1 --solutions      # grade the reference answers
 ```
 
-Open the folder in the dev container (`.devcontainer/`). It installs Quint and Java 21, which `quint verify` needs.
+Lesson 1 explains what these commands print when an exercise is done right and when something is wrong.
 
-Reference pages are in `reference/`: a Quint cheat sheet, protocol patterns, and a design review checklist.
+Reference pages are in `reference/`: a Quint cheat sheet, protocol patterns, a design review checklist, and a glossary of every term the course defines.
 
 ## Mission
 
@@ -102,9 +135,13 @@ In the model sources, lines between `//S` and `//T` are the solution and lines b
 
 Lesson Markdown supports these blocks besides normal Markdown:
 
-- ```` ```quiz ````: `Q:` question, `-` wrong option, `*` correct option, `W:` explanation. All options of a question must have the same number of words.
+- ```` ```quiz ````: `Q:` question, `C:` optional name of a code block to show, `-` wrong option, `*` correct option, `W:` explanation. All options of a question must have the same number of words.
 - ```` ```trace ````: a JSON list of steps `{"a": action, "s": changed fields, "n": note, "bad": ["field"]}`.
 - ```` ```fsm ````: a JSON state diagram, described at the top of `course-src/site/fsm.mjs`.
-- `:::exercise N.M Title` … `:::`: an exercise box.
+- `:::exercise N.M Title` … `:::`: an exercise box. Write each step as a numbered item with its full command and a paragraph that starts with `**Expected:**`.
+- `:::example Title` … `:::`: an example box. Not inside an exercise or a note.
+- `:::note Title` … `:::`: a note box.
+- `[[term]]` or `[[shown text|term]]`: defines a term at its first use. It is highlighted and listed in `reference/glossary.html`. Each term may be defined only once in the course.
+- ```` ```quint NAME ````: names a code block. A quiz line `C: NAME` after `Q:` adds a "Show code" link that shows this block.
 
 After a change, run `node course-src/site/check-quizzes.cjs` and `./check all --solutions`.

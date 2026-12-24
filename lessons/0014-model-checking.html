@@ -13,15 +13,15 @@
 <p><em>After this lesson you can check a protocol in every reachable state.</em></p>
 <p><strong>Simulation vs model checking.</strong> The command <code>quint run</code> samples random traces. The command <code>quint verify --backend=tlc</code> uses the TLC model checker to visit <strong>every reachable state</strong>. If TLC finishes without a violation, the invariant holds in that finite model.</p>
 <h2>Before the first run</h2>
-<p>TLC needs Java 21, which the course dev container installs. The first <code>verify</code> may download the checker. Runs also create an <code>_apalache-out</code> folder, which you can delete.</p>
+<p>TLC needs Java 21, which the course dev container installs. The first <code>verify</code> may download the checker. Runs also create an <code>_apalache-out</code> folder, which you can delete. <dfn id="term-apalache">Apalache</dfn> is the other model checker that <code>quint verify</code> supports, and the folder name comes from it.</p>
 <h2>Checking an existing model</h2>
 <p>You have run <code>quint verify</code> since lesson 1. This section explains its output, using the protocol with faults from lesson 7:</p>
 <pre><code class="language-bash">quint verify exercises/07/faults.qnt --backend=tlc
 </code></pre>
-<p>Look for the line containing <code>distinct states found, 0 states left on queue</code>, and for <code>[ok]</code>. This means TLC visited every reachable state of the model.</p>
-<p><strong>Why counterexamples differ between runs.</strong> TLC explores states in order of their distance from the initial state, so it finds short counterexamples. It does this with several workers in parallel; the output line <code>with 8 workers on 8 cores</code> shows how many. The workers reach states in a different order on each run. The counterexample is therefore short, but not always the shortest, and two runs can print different traces for the same violation. The lessons show each trace as one example. The result, <code>[ok]</code> or <code>[violation]</code>, is the same on every run. After an <code>[ok]</code>, the number of distinct states is the same as well.</p>
+<p>TLC counts each state once, however many paths lead to it, and reports the number of these <dfn id="term-distinct-state">distinct states</dfn>. Look for the line containing <code>distinct states found, 0 states left on queue</code>, and for <code>[ok]</code>. This means TLC visited every reachable state of the model.</p>
+<p><strong>Why counterexamples differ between runs.</strong> TLC explores states in order of their distance from the initial state, so it finds short counterexamples. It does this with several <dfn id="term-tlc-worker">workers</dfn>, threads that explore states in parallel; the output line <code>with 8 workers on 8 cores</code> shows how many. The workers reach states in a different order on each run. The counterexample is therefore short, but not always the shortest, and two runs can print different traces for the same violation. The lessons show each trace as one example. The result, <code>[ok]</code> or <code>[violation]</code>, is the same on every run. After an <code>[ok]</code>, the number of distinct states is the same as well.</p>
 <h2>Limitation: the model must be finite</h2>
-<p>TLC only terminates if the number of states is finite. This is why the exercises have bounds such as <code>s.counter &lt; 3</code> and <code>MaxEpoch = 3</code>. State the bounds with the result, for example: safe for up to three attempts. In practice most design bugs already appear in small models. A check of a small model does not prove that a larger configuration is safe.</p>
+<p>The set of all reachable states of a model is its <dfn id="term-state-space">state space</dfn>. TLC only terminates if the state space is finite. This is why the exercises have <dfn id="term-bound">bounds</dfn>, limits such as <code>s.counter &lt; 3</code> and <code>MaxEpoch = 3</code> that stop a value from growing forever. State the bounds with the result, for example: safe for up to three attempts. In practice most design bugs already appear in small models. A check of a small model does not prove that a larger configuration is safe.</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -52,11 +52,30 @@
 <li>The module <code>needle4</code> has 4 nodes, so 24 orders.</li>
 <li>The module <code>needle10</code> has 10 nodes, so 3,628,800 orders.</li>
 </ul>
-<p>Run <code>quint run</code> on both configurations, then TLC on <code>needle10</code>. Record the order for 10 nodes from the trace and run <code>./check 14.1</code>.</p>
+<ol>
+<li><p>Run random traces on the configuration with 4 nodes:</p>
 <pre><code class="language-bash">quint run exercises/14/needle.qnt --main=needle4 --invariant=clusterSurvives
-quint run exercises/14/needle.qnt --main=needle10 --invariant=clusterSurvives
-quint verify exercises/14/needle.qnt --main=needle10 --backend=tlc
 </code></pre>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code> with <code>❌ clusterSurvives</code>. The trace ends in a state with <code>todo: Set()</code> and <code>fragile: true</code>.</p>
+</li>
+<li><p>Run random traces on the configuration with 10 nodes:</p>
+<pre><code class="language-bash">quint run exercises/14/needle.qnt --main=needle10 --invariant=clusterSurvives
+</code></pre>
+<p><strong>Expected:</strong> almost always <code>[ok] No violation found</code>, with <code>Trace length statistics: max=11, min=11</code>. The 10,000 random traces miss the one failing order.</p>
+</li>
+<li><p>Run TLC on the configuration with 10 nodes:</p>
+<pre><code class="language-bash">quint verify exercises/14/needle.qnt --main=needle10 --backend=tlc
+</code></pre>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code> and a trace <code>upgrade(10)</code>, <code>upgrade(9)</code> and so on, down to <code>upgrade(1)</code>. TLC finds 5,129 distinct states.</p>
+</li>
+<li><p>Open <code>exercises/14/needle.qnt</code> and record the order for 10 nodes from the trace in the value <code>culprit</code>.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 14.1
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">pure val culprit = List(10, 9, 8, 7, 6, 5, 4, 3, 2, 1)
@@ -76,10 +95,26 @@ quint verify exercises/14/needle.qnt --main=needle10 --backend=tlc
 
 
 
-<section class="exercise"><h3>Exercise 14.2: Bound the state space</h3><p>The model in <code>exercises/14/bounded.qnt</code> has infinitely many states. One guard that uses the constant <code>MaxEpoch</code> fixes this. The module <code>bounded3</code> at the end of the file sets <code>MaxEpoch</code> to 3. Then count the distinct states:</p>
-<pre><code class="language-bash">quint verify exercises/14/bounded.qnt --main=bounded3 --backend=tlc --invariant=neverAhead   # before the fix: does not finish (Ctrl+C); after: [ok]
-./check 14.2
+<section class="exercise"><h3>Exercise 14.2: Bound the state space</h3><p>The model in <code>exercises/14/bounded.qnt</code> has infinitely many states. One guard that uses the constant <code>MaxEpoch</code> fixes this. The module <code>bounded3</code> at the end of the file sets <code>MaxEpoch</code> to 3.</p>
+<ol>
+<li><p>Run TLC on the starter, before the fix:</p>
+<pre><code class="language-bash">quint verify exercises/14/bounded.qnt --main=bounded3 --backend=tlc --invariant=neverAhead
 </code></pre>
+<p><strong>Expected:</strong> the run does not finish, because the starter has infinitely many states. Stop it with Ctrl+C.</p>
+</li>
+<li><p>Open <code>exercises/14/bounded.qnt</code> and add the one guard that uses <code>MaxEpoch</code>.</p>
+</li>
+<li><p>Run TLC again and count the distinct states:</p>
+<pre><code class="language-bash">quint verify exercises/14/bounded.qnt --main=bounded3 --backend=tlc --invariant=neverAhead
+</code></pre>
+<p><strong>Expected:</strong> <code>25 distinct states found</code>, then <code>[ok] No violation found</code>. If the run still does not finish, the guard does not stop <code>epoch</code> from growing.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 14.2
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action elect(p) = all {
@@ -103,10 +138,22 @@ quint verify exercises/14/needle.qnt --main=needle10 --backend=tlc
 
 
 
-<section class="exercise"><h3>Exercise 14.3: A second configuration</h3><p>At the end of <code>exercises/14/bounded.qnt</code>, write the module <code>bounded4</code>: the same model with <code>MaxEpoch</code> set to 4. Then compare the state count with <code>bounded3</code>.</p>
-<pre><code class="language-bash">quint verify exercises/14/bounded.qnt --main=bounded4 --backend=tlc --invariant=neverAhead   # expect [ok]
-./check 14.3
+<section class="exercise"><h3>Exercise 14.3: A second configuration</h3><ol>
+<li><p>At the end of <code>exercises/14/bounded.qnt</code>, write the module <code>bounded4</code>: the same model with <code>MaxEpoch</code> set to 4.</p>
+</li>
+<li><p>Run TLC on the new configuration:</p>
+<pre><code class="language-bash">quint verify exercises/14/bounded.qnt --main=bounded4 --backend=tlc --invariant=neverAhead
 </code></pre>
+<p><strong>Expected:</strong> <code>41 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
+</li>
+<li><p>Compare the state count with the 25 states of <code>bounded3</code>.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 14.3
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">module bounded4 {
@@ -138,7 +185,7 @@ quint verify exercises/14/needle.qnt --main=needle10 --backend=tlc
 <h2>Read next</h2>
 <p><a href="https://quint.sh/docs/model-checkers">Quint docs: Model checkers</a></p>
 <p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
-<nav><a href="0013-constants.html">← Constants and instances</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0015-durable-lock.html">Durable locks: transaction locks vs committed state →</a></nav>
+<nav><a href="0013-constants.html">← Constants and instances</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0015-durable-lock.html">Durable locks: transaction locks vs committed state →</a></nav>
 </main>
 <script src="../assets/course.js"></script>
 </body>

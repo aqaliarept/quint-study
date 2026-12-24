@@ -11,13 +11,13 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 23 of 27</p>
 <h1>Recovery with idempotency keys</h1>
 <p><em>After this lesson you can get automatic recovery without losing safety.</em></p>
-<p><strong>Problem.</strong> Lesson 22 showed that with a black-box API, <code>Unknown</code> may last forever. A different lock design does not fix this. The fix is a stronger <strong>contract with the provider</strong>.</p>
+<p><strong>Problem.</strong> Lesson 22 showed that with a black-box API, <code>Unknown</code> may last forever. A different lock design does not fix this. The fix is a stronger <dfn id="term-provider-contract">contract with the provider</dfn>: a guarantee in the provider&#39;s API about what repeated requests do.</p>
 <p><strong>Idempotency keys.</strong> The provider stores each key and creates at most one resource per key. EC2 calls this a <a href="https://docs.aws.amazon.com/AWSEC2/latest/APIReference/Run_Instance_Idempotency.html">client token</a>. In Quint, the contract is one set operation:</p>
 <pre><code class="language-quint">resources: s.resources.union(Set(key))     // adding the same key twice changes nothing
 </code></pre>
 <p><strong>Consequence.</strong> A retry is now safe, <strong>provided it uses the same key</strong>. Correctness depends on what the key is derived from.</p>
 <h2>Predict first</h2>
-<div class="quiz"><p><strong>A new leader retries. Its key contains the leader epoch. Result:</strong></p><button type="button">A deduplicated request</button><button type="button" data-ok>A duplicate resource</button><button type="button">A rejected request</button><p class="why" role="status">The provider treats a different key as a different operation. The key must not depend on the leader epoch or the attempt number.</p></div>
+<div class="quiz"><p><strong>A new leader retries. Its key contains the leader epoch. Result:</strong> <button type="button" class="qcode" data-code="l23-key-contract" data-title="lesson 23" aria-expanded="false">Show code</button></p><button type="button">A deduplicated request</button><button type="button" data-ok>A duplicate resource</button><button type="button">A rejected request</button><p class="why" role="status">The provider treats a different key as a different operation. The key must not depend on the leader epoch or the attempt number.</p></div>
 
 
 
@@ -33,7 +33,15 @@
 </code></pre>
 </li>
 </ul>
-<section class="exercise"><h3>Exercise 23.1: Choose the key fields</h3><p>Fix <code>keyFor</code> in <code>exercises/23/idempotent.qnt</code>, then run <code>./check 23.1</code>.</p>
+<section class="exercise"><h3>Exercise 23.1: Choose the key fields</h3><ol>
+<li><p>Open <code>exercises/23/idempotent.qnt</code> and fix <code>keyFor</code>.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 23.1
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">pure def keyFor(operation: str, epoch: int, attempt: int): Key =
@@ -47,11 +55,38 @@
 
 
 
-<section class="exercise"><h3>Exercise 23.2: Retry from Unknown</h3><p>Write <code>retry</code>, then run <code>./check 23.2</code>. After it passes, temporarily add <code>epoch</code> back into the key and run TLC to see the failover that breaks it.</p>
-<pre><code class="language-bash">quint verify exercises/23/idempotent.qnt --backend=tlc --invariant=noDuplicateResource   # expect [ok], and [violation] with epoch in the key
-quint verify exercises/23/idempotent.qnt --backend=tlc --observation=recovered           # expect [observed]: a retry ends in Created
+<section class="exercise"><h3>Exercise 23.2: Retry from Unknown</h3><p><code>recovered</code> is the evidence for automatic recovery: a state in which the row is <code>Created</code> after more than one attempt.</p>
+<ol>
+<li><p>Open <code>exercises/23/idempotent.qnt</code> and write the action <code>retry</code>.</p>
+</li>
+<li><p>Check that the retries create at most one resource:</p>
+<pre><code class="language-bash">quint verify exercises/23/idempotent.qnt --backend=tlc --invariant=noDuplicateResource
 </code></pre>
-<p><code>recovered</code> is the evidence for automatic recovery: a state in which the row is <code>Created</code> after more than one attempt.</p>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code>. If TLC reports a violation, compare the two keys in <code>inFlight</code> in the last state: they must be equal.</p>
+</li>
+<li><p>Check that a retry can end in <code>Created</code>:</p>
+<pre><code class="language-bash">quint verify exercises/23/idempotent.qnt --backend=tlc --observation=recovered
+</code></pre>
+<p><strong>Expected:</strong> <code>[observed]</code> and a trace in which a retry ends in <code>Created</code>. TLC also prints <code>Error: Invariant q_noObservation0 is violated</code>; this line is how Quint checks an observation (lesson 3). If it prints <code>[not observed]</code>, check the guard of <code>retry</code>.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 23.2
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+<li><p>In <code>keyFor</code>, temporarily put <code>epoch</code> back into the key.</p>
+</li>
+<li><p>Run TLC again to see the failover that breaks it:</p>
+<pre><code class="language-bash">quint verify exercises/23/idempotent.qnt --backend=tlc --invariant=noDuplicateResource
+</code></pre>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. The violation is the intended result of this step: in the trace, the epoch grows between the first request and the retry, and the last state holds two resources.</p>
+</li>
+<li><p>Set <code>epoch</code> in <code>keyFor</code> back to 0 and run the checks again:</p>
+<pre><code class="language-bash">./check 23.2
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action retry = all {
@@ -68,7 +103,7 @@ quint verify exercises/23/idempotent.qnt --backend=tlc --observation=recovered  
 
 
 <h2>Optional: a network that keeps messages</h2>
-<p>The note in lesson 6 described the <strong>message soup</strong> that many published specs use: one set <code>msgs</code> holds every message ever sent, and receiving a message does not remove it. Such a network can deliver the same message again at any later step. The model <code>idempotent.qnt</code> above already keeps a key in <code>inFlight</code> after <code>apiCreate</code> for this reason. In <code>exercises/23/msgs.qnt</code> the whole network is one set:</p>
+<p>The note in lesson 6 described the message soup that many published specs use: one set <code>msgs</code> holds every message ever sent, and receiving a message does not remove it. Such a network can deliver the same message again at any later step. The model <code>idempotent.qnt</code> above already keeps a key in <code>inFlight</code> after <code>apiCreate</code> for this reason. In <code>exercises/23/msgs.qnt</code> the whole network is one set:</p>
 <pre><code class="language-quint">type Msg = CreateRequest(str) | CreateOk(str)
 // in State: msgs: Set[Msg]
 
@@ -84,11 +119,31 @@ action step = any {
 }
 </code></pre>
 <p><code>step</code> picks any message in <code>msgs</code> and uses <code>match</code> (lesson 16) to run the action for its type. No action removes a message, so the provider can receive the same <code>CreateRequest</code> several times. The provider counts the requests it receives in <code>deliveries</code>, and <code>deliveries &lt; 3</code> bounds them so that the state space stays finite. The model has no timeout and no retry: the network alone repeats the request.</p>
-<section class="exercise"><h3>Exercise 23.3: Optional: deduplicate in the provider</h3><p>In the starter, <code>apiCreate</code> creates a resource for every request it receives. Change it so that it creates a resource only for a key that is not in <code>keys</code> yet, and adds the key to <code>keys</code>. It still replies with <code>CreateOk(k)</code> every time.</p>
-<pre><code class="language-bash">quint verify exercises/23/msgs.qnt --backend=tlc --invariant=noDuplicateResource   # before: [violation], after: [ok]
-quint verify exercises/23/msgs.qnt --backend=tlc --observation=deliveredTwice      # after: [observed]
-./check 23.3
+<section class="exercise"><h3>Exercise 23.3: Optional: deduplicate in the provider</h3><p>In the starter, <code>apiCreate</code> creates a resource for every request it receives.</p>
+<ol>
+<li><p>Check the starter with TLC:</p>
+<pre><code class="language-bash">quint verify exercises/23/msgs.qnt --backend=tlc --invariant=noDuplicateResource
 </code></pre>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. The violation is the intended result before the fix: the provider receives the same <code>CreateRequest</code> twice and creates two resources.</p>
+</li>
+<li><p>Open <code>exercises/23/msgs.qnt</code> and change <code>apiCreate</code> so that it creates a resource only for a key that is not in <code>keys</code> yet, and adds the key to <code>keys</code>. It still replies with <code>CreateOk(k)</code> every time.</p>
+</li>
+<li><p>Run TLC again:</p>
+<pre><code class="language-bash">quint verify exercises/23/msgs.qnt --backend=tlc --invariant=noDuplicateResource
+</code></pre>
+<p><strong>Expected:</strong> <code>8 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
+</li>
+<li><p>Check that the provider receives a request twice:</p>
+<pre><code class="language-bash">quint verify exercises/23/msgs.qnt --backend=tlc --observation=deliveredTwice
+</code></pre>
+<p><strong>Expected:</strong> <code>[observed]</code> and a trace that ends with <code>deliveries: 2</code> and <code>created: 1</code>. TLC also prints <code>Error: Invariant q_noObservation0 is violated</code>; this line is how Quint checks an observation (lesson 3). If it prints <code>[not observed]</code>, check that <code>apiCreate</code> is still enabled for a key that is already in <code>keys</code>.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 23.3
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action apiCreate(k) = all {
@@ -150,7 +205,7 @@ quint verify exercises/23/msgs.qnt --backend=tlc --observation=deliveredTwice   
 <td>stay <code>Unknown</code> until there is evidence</td>
 </tr>
 </tbody></table></div>
-<p>Implement this choice in each provider&#39;s adapter. A single global timeout policy does not fit all providers.</p>
+<p>Implement this choice in each provider&#39;s <dfn id="term-adapter">adapter</dfn>, the part of the service that calls one provider&#39;s API. A single global timeout policy does not fit all providers.</p>
 <div class="quiz"><p><strong>Recall: what does weak fairness of <code>work</code> assume?</strong></p><button type="button"><code>work</code> happens right away</button><button type="button"><code>work</code> never gets disabled</button><button type="button" data-ok>Enabled forever, it happens</button><p class="why" role="status">It does not say when the step happens. It says nothing about steps that are repeatedly disabled.</p></div>
 
 
@@ -158,8 +213,9 @@ quint verify exercises/23/msgs.qnt --backend=tlc --observation=deliveredTwice   
 <h2>Read next</h2>
 <p><a href="https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/">Amazon Builders&#39; Library: Making retries safe with idempotent APIs</a></p>
 <p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
-<nav><a href="0022-liveness.html">← Liveness properties and fairness</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0024-leaderless.html">Desired state without a leader →</a></nav>
+<nav><a href="0022-liveness.html">← Liveness properties and fairness</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0024-leaderless.html">Desired state without a leader →</a></nav>
 </main>
+<script type="application/json" id="quiz-code">{"l23-key-contract":"resources: s.resources.union(Set(key))     // adding the same key twice changes nothing"}</script>
 <script src="../assets/course.js"></script>
 </body>
 </html>

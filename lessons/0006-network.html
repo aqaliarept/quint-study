@@ -11,16 +11,17 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 6 of 27</p>
 <h1>Atomicity: splitting the network call</h1>
 <p><em>After this lesson you can expose a bug that an over-simple model hides.</em></p>
-<p><strong>Atomicity.</strong> An action is <strong>atomic</strong>: nothing can happen in the middle of it. Modeling &quot;send, create and confirm&quot; as one action therefore assumes that no crash, timeout or failover can happen between those steps. In the real system they can, so the merged action hides the races you need to find.</p>
+<p><strong>Atomicity.</strong> An action is <dfn id="term-atomic">atomic</dfn>: nothing can happen in the middle of it. Modeling &quot;send, create and confirm&quot; as one action therefore assumes that no crash, timeout or failover can happen between those steps. In the real system they can, so the merged action hides the <dfn id="term-race-condition">races</dfn> you need to find: bugs that appear only when events happen in a particular order.</p>
 <p><strong>Fix.</strong> Split the request into its stages, and model each move from one stage to the next as a separate action. Other actions, such as a timeout, can then run between two stages.</p>
-<p><strong>Modeling a network request.</strong> A service usually runs as several copies at once, called <strong>pods</strong>. Several requests for the same resource can be under way at the same time: a first attempt, a retry, a request from another pod. When a reply arrives, the service must know which request it answers. So each request carries an identifier, and the provider returns the identifier in its reply.</p>
-<p>Services generate such identifiers in different ways. In the service that this course models, the identifier is the value of a counter that starts at 0. The counter is stored in the database, because the database is the state that all pods share. The database increases the counter in one transaction, so two pods never get the same number.</p>
-<p>A create request starts with that transaction. It marks the row <code>Busy</code>, increases the counter and returns the new value. That value is a <strong>token</strong>: the permission to send one create request, used only once. A retry runs the transaction again and gets the next number.</p>
+<p><strong>Modeling a network request.</strong> A service usually runs as several copies at once, called pods. Several requests for the same resource can be under way at the same time: a first attempt, a retry, a request from another pod. When a reply arrives, the service must know which request it answers. So each request carries a <dfn id="term-request-identifier">request identifier</dfn>, a value that names this request, and the provider returns the identifier in its reply.</p>
+<p>Services generate such identifiers in different ways. In the service that this course models, the identifier is the value of a counter that starts at 0. The counter is stored in the database, because the database is the state that all pods share. The database increases the counter in one <dfn id="term-transaction">transaction</dfn>, a group of database changes that takes effect completely or not at all, so two pods never get the same number.</p>
+<p>A create request starts with that transaction. It marks the row <code>Busy</code>, increases the counter and returns the new value. That value is a <dfn id="term-token">token</dfn>: the permission to send one create request, used only once. A retry runs the transaction again and gets the next number.</p>
 <figure class="fsm seq"><svg viewBox="0 0 640 342" role="img" aria-label="Token 1 from the database transaction to the confirmation"><defs><marker id="seq0-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="seq0-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="seq0-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="life" d="M120,44 L120,332"/><g class="n"><rect x="72" y="10" width="96" height="34" rx="8"/><text x="120" y="32" text-anchor="middle">Database</text></g><path class="life" d="M320,44 L320,332"/><g class="n"><rect x="272" y="10" width="96" height="34" rx="8"/><text x="320" y="32" text-anchor="middle">Service</text></g><path class="life" d="M520,44 L520,332"/><g class="n"><rect x="472" y="10" width="96" height="34" rx="8"/><text x="520" y="32" text-anchor="middle">Provider</text></g><path class="e " d="M317,92 L124,92" marker-end="url(#seq0-a)"/><text class="lbl " x="220" y="84" text-anchor="middle">mark row Busy, counter + 1</text><path class="e " d="M123,142 L316,142" marker-end="url(#seq0-a)"/><text class="lbl " x="220" y="134" text-anchor="middle">token 1</text><path class="e " d="M323,192 L516,192" marker-end="url(#seq0-a)"/><text class="lbl " x="420" y="184" text-anchor="middle">create, request 1</text><path class="e " d="M517,242 L324,242" marker-end="url(#seq0-a)"/><text class="lbl " x="420" y="234" text-anchor="middle">created, request 1</text><path class="e " d="M317,292 L124,292" marker-end="url(#seq0-a)"/><text class="lbl " x="220" y="284" text-anchor="middle">request 1: row Created</text></svg><figcaption><strong>Token 1 in use.</strong></figcaption></figure>
 
 
 
-<p><strong>Where a request is.</strong> In the model a token is an <code>int</code>, and <code>counter</code> is the database&#39;s counter. The model has one set of tokens for each stage, <code>ready</code>, <code>inFlight</code> and <code>ok</code>. Request 1 moves through them like this:</p>
+<p><strong>Where a request is.</strong> In the model a token is an <code>int</code>, and <code>counter</code> is the database&#39;s counter. The model has one set of tokens for each stage, <code>ready</code>, <code>inFlight</code> and <code>ok</code>.</p>
+<aside class="example"><p class="example-title">Example: Request 1 through the stages</p><p>Request 1 moves through them like this:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -55,6 +56,10 @@
 <td><code>Set()</code></td>
 </tr>
 </tbody></table></div>
+</aside>
+
+
+
 <p>A token is in at most one set at a time, and exercise 6.1 states this as an invariant. Each set means:</p>
 <div class="scroll"><table>
 <thead>
@@ -80,7 +85,7 @@
 <td><code>confirm</code>: our database records <code>Created</code></td>
 </tr>
 </tbody></table></div>
-<aside class="callout"><p class="callout-title">Common practice, and the simplification in this course</p><p>Published Quint and TLA+ specs often model the network as one set of messages, a <strong>message soup</strong> (Leslie Lamport&#39;s specs of two-phase commit and Paxos are examples). Sending adds a message to the set, and an action that receives a message requires it to be in the set:</p>
+<aside class="callout"><p class="callout-title">Common practice, and the simplification in this course</p><p>Published Quint and TLA+ specs often model the network as one set of messages, a <dfn id="term-message-soup">message soup</dfn> (Leslie Lamport&#39;s specs of two-phase commit and Paxos are examples). Sending adds a message to the set, and an action that receives a message requires it to be in the set:</p>
 <pre><code class="language-quint">type Msg = CreateRequest(int) | CreateOk(int) | CreateFailed(int)
 var msgs: Set[Msg]
 </code></pre>
@@ -118,10 +123,20 @@ var msgs: Set[Msg]
 <td>picks a token <code>t</code> and runs <code>issue</code>, <code>send(t)</code> or <code>apiCreate(t)</code></td>
 </tr>
 </tbody></table></div>
-<p>Complete <code>send</code>, <code>apiCreate</code> and the <code>singleUse</code> invariant, then:</p>
-<pre><code class="language-bash">quint verify exercises/06/soup.qnt --backend=tlc --invariant=singleUse   # expect [ok]
-./check 6.1
+<ol>
+<li><p>Open <code>exercises/06/soup.qnt</code> and complete <code>send</code>, <code>apiCreate</code> and the <code>singleUse</code> invariant.</p>
+</li>
+<li><p>Check the invariant in every reachable state:</p>
+<pre><code class="language-bash">quint verify exercises/06/soup.qnt --backend=tlc --invariant=singleUse
 </code></pre>
+<p><strong>Expected:</strong> <code>40 distinct states found</code>, then <code>[ok] No violation found</code>. If it prints <code>[violation] Found an issue</code>, an action adds token <code>t</code> to the next set without removing it from the previous one.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 6.1
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action send(t) = all {
@@ -169,11 +184,37 @@ invariant singleUse = and {
 <td>sends token <code>t</code>, creates the resource and records <code>Created</code>, all in one step</td>
 </tr>
 </tbody></table></div>
-<p>Before running it, decide whether it is safe. Then split <code>callApi</code> into three actions, as described in the file.</p>
+<ol>
+<li><p>Read <code>exercises/06/atomic.qnt</code>. Before running it, decide whether it is safe.</p>
+</li>
+<li><p>Run random traces of the atomic model:</p>
 <pre><code class="language-bash">quint run exercises/06/atomic.qnt
-quint verify exercises/06/atomic.qnt --backend=tlc --invariant=noDuplicateResource   # before: [ok], after: [violation]
-./check 6.2
 </code></pre>
+<p><strong>Expected before the split:</strong> <code>[ok] No violation found</code>.</p>
+</li>
+<li><p>Check every reachable state of the atomic model:</p>
+<pre><code class="language-bash">quint verify exercises/06/atomic.qnt --backend=tlc --invariant=noDuplicateResource
+</code></pre>
+<p><strong>Expected before the split:</strong> <code>7 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
+</li>
+<li><p>Split <code>callApi</code> into three actions, as described in the file.</p>
+</li>
+<li><p>Run random traces again:</p>
+<pre><code class="language-bash">quint run exercises/06/atomic.qnt
+</code></pre>
+<p><strong>Expected after the split:</strong> a violation, which is the intended result here. The trace ends with <code>created: 2</code>, then <code>[violation] Found an issue</code> and <code>❌ noDuplicateResource</code>.</p>
+</li>
+<li><p>Check every reachable state again:</p>
+<pre><code class="language-bash">quint verify exercises/06/atomic.qnt --backend=tlc --invariant=noDuplicateResource
+</code></pre>
+<p><strong>Expected after the split:</strong> a violation, which is the intended result here: <code>[violation] Found an issue</code> and a counterexample of about 7 steps that ends with <code>created = 2</code>. If it still prints <code>[ok] No violation found</code>, <code>callApi</code> is still in <code>step</code>, or one of the three new actions is missing from it.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 6.2
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action send(t) = all {
@@ -222,15 +263,16 @@ The protocol had this bug from the start. The atomic model could not represent i
 
 
 
-<div class="quiz"><p><strong>Recall: where does <code>a.fail()</code> belong in a run?</strong></p><button type="button">First, just before <code>init</code></button><button type="button">Middle, between two steps</button><button type="button" data-ok>Last, ending the chain</button><p class="why" role="status">It assigns no next state, so no further step can follow.</p></div>
+<div class="quiz"><p><strong>Recall: where does <code>a.fail()</code> belong in a run?</strong> <button type="button" class="qcode" data-code="l04-lock-test" data-title="lesson 4" aria-expanded="false">Show code</button></p><button type="button">First, just before <code>init</code></button><button type="button">Middle, between two steps</button><button type="button" data-ok>Last, ending the chain</button><p class="why" role="status">It assigns no next state, so no further step can follow.</p></div>
 
 
 
 <h2>Read next</h2>
 <p><a href="https://quint.sh/docs/lang#sets">Quint language manual: Sets</a></p>
 <p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
-<nav><a href="0005-records-sets.html">← Records, sets and nondeterministic choice</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0007-faults.html">Modeling faults as actions →</a></nav>
+<nav><a href="0005-records-sets.html">← Records, sets and nondeterministic choice</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0007-faults.html">Modeling faults as actions →</a></nav>
 </main>
+<script type="application/json" id="quiz-code">{"l04-lock-test":"run lockTest =\n  init\n    .then(acquire)\n    .expect(phase == Held)     // check the state here\n    .then(release)\n    .then(release.fail())      // this step must be impossible"}</script>
 <script src="../assets/course.js"></script>
 </body>
 </html>

@@ -149,14 +149,43 @@ s.ready.filter(t =&gt; t.resource == &quot;vm&quot;)             // the ready to
 <td>A row goes from <code>Unknown</code> to <code>Idle</code> only if the failure of its current attempt was in <code>failed</code> before the step.</td>
 </tr>
 </tbody></table></div>
-<section class="exercise"><h3>Exercise 27.1: Build it</h3><p>Suggested order: <code>init</code> and <code>elect</code>; <code>expire</code> and <code>activate</code>; <code>reserve</code>; the network; confirmations; faults; properties. After <strong>each</strong> action, add it to <code>step</code>, run <code>quint typecheck</code> and <code>quint run</code>, and add an observation that shows the action is reachable.</p>
-<pre><code class="language-bash">quint run exercises/27/provisioning.qnt --main=p2r2 --max-steps=40
-quint verify exercises/27/provisioning.qnt --main=p2r2 --backend=tlc --invariant=&#39;noDuplicateResource and effectBudget&#39;   # expect [ok], 16,833 states
-quint verify exercises/27/provisioning.qnt --main=p2r2 --backend=tlc --invariant=noDuplicateResource --step=unsafeStep     # expect [violation]
-quint verify exercises/27/provisioning.qnt --main=p2r1 --backend=tlc --invariant=&#39;noDuplicateResource and effectBudget&#39;   # expect [ok], 593 states
-./check 27.1
+<section class="exercise"><h3>Exercise 27.1: Build it</h3><p>Suggested order: <code>init</code> and <code>elect</code>; <code>expire</code> and <code>activate</code>; <code>reserve</code>; the network; confirmations; faults; properties. Include <code>s&#39; = s</code> in <code>step</code>, as in the earlier lessons, so that the system may remain in any state. The checks give the same results without it.</p>
+<ol>
+<li><p>Open <code>exercises/27/provisioning.qnt</code> and write the next action in the suggested order.</p>
+</li>
+<li><p>Add the action to <code>step</code> and typecheck the file:</p>
+<pre><code class="language-bash">quint typecheck exercises/27/provisioning.qnt
 </code></pre>
-<p>Include <code>s&#39; = s</code> in <code>step</code>, as in the earlier lessons, so that the system may remain in any state. The checks give the same results without it.</p>
+<p><strong>Expected:</strong> no output. An error names the line and column of the problem.</p>
+</li>
+<li><p>Run random traces of the configuration <code>p2r2</code>:</p>
+<pre><code class="language-bash">quint run exercises/27/provisioning.qnt --main=p2r2 --max-steps=40
+</code></pre>
+<p><strong>Expected:</strong> a trace from <code>[State 0]</code> to <code>[State 40]</code>, then <code>[ok] No violation found</code>. Once the invariants exist, the output also lists <code>Checked invariants: noDuplicateResource, effectBudget</code>. Under <code>Observations:</code>, one line for each observation says in how many of the 10000 traces it was observed. For the finished model, <code>activationGap</code> is observed in about 64% of the traces and <code>isolatedFailure</code> in about 8%. An observation at <code>0.00%</code> points to an action that is never enabled: check its guard.</p>
+</li>
+<li><p>Add an observation that shows the new action is reachable. Repeat steps 1 to 4 for each action, then write the properties.</p>
+</li>
+<li><p>Check both invariants with TLC:</p>
+<pre><code class="language-bash">quint verify exercises/27/provisioning.qnt --main=p2r2 --backend=tlc --invariant=&#39;noDuplicateResource and effectBudget&#39;
+</code></pre>
+<p><strong>Expected:</strong> <code>16833 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
+</li>
+<li><p>Check the unsafe reset with TLC:</p>
+<pre><code class="language-bash">quint verify exercises/27/provisioning.qnt --main=p2r2 --backend=tlc --invariant=noDuplicateResource --step=unsafeStep
+</code></pre>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. The violation is the intended result: in the last state, <code>created</code> holds 2 for one resource.</p>
+</li>
+<li><p>Check the small configuration <code>p2r1</code> with TLC:</p>
+<pre><code class="language-bash">quint verify exercises/27/provisioning.qnt --main=p2r1 --backend=tlc --invariant=&#39;noDuplicateResource and effectBudget&#39;
+</code></pre>
+<p><strong>Expected:</strong> <code>593 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 27.1
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Hint: updating a row inside a map</summary>
 
 <pre><code class="language-quint">{ ...s, rows: s.rows.setBy(r, row =&gt; { ...row, phase: Unknown }) }
@@ -309,16 +338,31 @@ module p2r1 {
 
 
 
-<section class="exercise"><h3>Exercise 27.2: A monitor for the steps</h3><p>In <code>exercises/27/monitor.qnt</code>, the import of <code>provisioning</code> under the name <code>P</code> is given. It sets the constants to the values of <code>p2r2</code>, because a configuration module cannot be imported (lesson 13). Write the rest of the monitor, as in exercise 19.3:</p>
+<section class="exercise"><h3>Exercise 27.2: A monitor for the steps</h3><p>In <code>exercises/27/monitor.qnt</code>, the import of <code>provisioning</code> under the name <code>P</code> is given. It sets the constants to the values of <code>p2r2</code>, because a configuration module cannot be imported (lesson 13).</p>
+<ol>
+<li><p>Open <code>exercises/27/monitor.qnt</code> and write the rest of the monitor, as in exercise 19.3:</p>
 <ul>
 <li>The actions <code>init</code>, <code>step</code> and <code>unsafeStep</code>. Each also sets <code>prev</code>.</li>
 <li>The value <code>now</code>, the current protocol state.</li>
 <li>The invariants <code>createdIsFinal</code> (R11) and <code>leavesUnknownOnlyOnFailure</code> (R12).</li>
 </ul>
-<pre><code class="language-bash">quint verify exercises/27/monitor.qnt --backend=tlc --invariant=&#39;createdIsFinal and leavesUnknownOnlyOnFailure&#39;   # expect [ok]
-quint verify exercises/27/monitor.qnt --backend=tlc --invariant=leavesUnknownOnlyOnFailure --step=unsafeStep     # expect [violation]
-./check 27.2
+</li>
+<li><p>Check both invariants with TLC:</p>
+<pre><code class="language-bash">quint verify exercises/27/monitor.qnt --backend=tlc --invariant=&#39;createdIsFinal and leavesUnknownOnlyOnFailure&#39;
 </code></pre>
+<p><strong>Expected:</strong> <code>88259 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
+</li>
+<li><p>Check R12 with the unsafe reset:</p>
+<pre><code class="language-bash">quint verify exercises/27/monitor.qnt --backend=tlc --invariant=leavesUnknownOnlyOnFailure --step=unsafeStep
+</code></pre>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. The violation is the intended result: TLC labels every step of the monitor <code>unsafeStep</code>, so look at the last state. There, <code>prev</code> has a row in <code>Unknown</code>, the protocol state <code>monitor_P_s</code> has the same row in <code>Idle</code>, and <code>failed</code> has no entry for that row. If TLC reports <code>[ok]</code>, check that <code>unsafeStep</code> of the monitor calls <code>P::unsafeStep</code>.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 27.2
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action init = all { P::init, prev&#39; = P::initial }
@@ -365,7 +409,7 @@ invariant leavesUnknownOnlyOnFailure = P::Resources.forall(r =&gt;
 <h2>Read next</h2>
 <p><a href="https://aws.amazon.com/builders-library/leader-election-in-distributed-systems/">Amazon Builders&#39; Library: Leader election in distributed systems</a></p>
 <p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
-<nav><a href="0026-building-sets.html">← Building sets: map, filter and tuples</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><span></span></nav>
+<nav><a href="0026-building-sets.html">← Building sets: map, filter and tuples</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><span></span></nav>
 </main>
 <script src="../assets/course.js"></script>
 </body>

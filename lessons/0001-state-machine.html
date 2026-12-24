@@ -11,35 +11,85 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 1 of 27</p>
 <h1>Modeling a protocol as a state machine</h1>
 <p><em>After this lesson you can write a provisioning protocol that runs.</em></p>
-<p><strong>What Quint is.</strong> Quint is a specification language for systems that change state over time. You describe the system&#39;s state and its allowed transitions. The tools then simulate random executions (<code>quint run</code>) or check every reachable state (<code>quint verify</code>) against the properties you require.</p>
-<p><strong>Running example.</strong> The course models a service that creates cloud resources such as VMs, disks and databases. Creating one has a cost and side effects, so a duplicate create is a real bug. The model starts as a single lock here and is extended in each lesson. In lesson 27 it becomes a complete provisioning protocol.</p>
+<p><strong>What Quint is.</strong> Quint is a specification language for systems that change state over time. You describe the system&#39;s <dfn id="term-state">state</dfn>: the values it stores at one moment. You also describe its allowed <dfn id="term-transition">transitions</dfn>: the changes from one state to the next. The tools check the model against the <dfn id="term-property">properties</dfn> you require, which are conditions that the system must satisfy.</p>
+<p>The tools work in two ways. A <dfn id="term-simulation">simulation</dfn> (<code>quint run</code>) runs random executions of the model. A full check (<code>quint verify</code>) visits every <dfn id="term-reachable-state">reachable state</dfn>. A reachable state is a state that some sequence of transitions leads to from the start.</p>
+<p><strong>Running example.</strong> The course models a service that creates cloud resources such as VMs, disks and databases. Creating resources on request is called <dfn id="term-provisioning">provisioning</dfn>. Creating one has a cost and side effects, so a duplicate create is a real bug. The model starts as a single lock here and is extended in each lesson. In lesson 27 it becomes a complete provisioning protocol.</p>
 <p><strong>Why provisioning is hard.</strong> A provisioning service depends on two components that it cannot make reliable.</p>
-<p><em>1. The runtime environment.</em> The service runs as pods in a cloud-native platform, and the platform itself fails:</p>
+<p><em>1. The runtime environment.</em> The service runs as several <dfn id="term-pod">pods</dfn> on a cloud-native platform such as Kubernetes. A pod is one running copy of the service program, with its own memory. The platform itself fails:</p>
 <ul>
 <li>Pods are restarted, rescheduled or killed at any time, and lose their memory (lessons 7 and 20).</li>
-<li>Leader election uses leases. A paused or partitioned leader keeps acting after its lease expires, so two replicas can act as leader at once (lessons 9, 12 and 18).</li>
+<li><dfn id="term-leader-election">Leader election</dfn> picks one pod, the <dfn id="term-leader">leader</dfn>, to do the work. The leader holds a lease. A leader that is paused, or cut off from the others by a network partition, keeps acting after its lease expires. So two replicas can act as leader at once (lessons 9, 12 and 18).</li>
 <li>A pod deleted from the Kubernetes API <a href="https://kubernetes.io/docs/tasks/run-application/force-delete-stateful-set-pod/">may still be running</a> (lesson 9).</li>
-<li>Database locks end with the session, and a failover with asynchronous replication can lose committed rows (lessons 15 and 25).</li>
+<li>Database locks end with the session. A failover from the primary to a standby can lose committed rows when the database uses asynchronous replication (lessons 15 and 25).</li>
 </ul>
 <p><em>2. The cloud provider API.</em> Every create is a network call to a system the service does not control:</p>
 <ul>
 <li>A timeout or a lost reply does not tell whether the resource was created (lessons 6, 7 and 21).</li>
 <li>A request can still take effect after the caller stops waiting for it (lesson 18).</li>
 <li>A retry of a create that succeeded creates a duplicate, unless the API gives one of two protections (lessons 2 and 23):<ul>
-<li>an <a href="https://docs.aws.amazon.com/AWSEC2/latest/APIReference/Run_Instance_Idempotency.html">idempotency key</a>: a retry with the same key returns the original result;</li>
-<li>a unique resource key, such as a name the provider enforces: a second create fails with an &quot;already exists&quot; error, and the service must look the resource up and confirm that it created it before using it.</li>
+<li>an <dfn id="term-idempotency-key">idempotency key</dfn> (<a href="https://docs.aws.amazon.com/AWSEC2/latest/APIReference/Run_Instance_Idempotency.html">AWS documentation</a>): a retry with the same key returns the original result;</li>
+<li>a <dfn id="term-unique-resource-key">unique resource key</dfn>, such as a name the provider enforces: a second create fails with an &quot;already exists&quot; error, and the service must look the resource up and confirm that it created it before using it.</li>
 </ul>
 </li>
-<li>Reads are <a href="https://docs.aws.amazon.com/ec2/latest/devguide/eventual-consistency.html">eventually consistent</a>. A describe call right after a create can return <code>NotFound</code> for a resource that exists, so <code>NotFound</code> is not proof of absence. AWS recommends retrying such reads with exponential backoff (lessons 21 and 22).</li>
+<li>Reads are <dfn id="term-eventual-consistency">eventually consistent</dfn> (<a href="https://docs.aws.amazon.com/ec2/latest/devguide/eventual-consistency.html">AWS documentation</a>): a read can return old data for some time after a write. A describe call right after a create can return <code>NotFound</code> for a resource that exists, so <code>NotFound</code> is not proof of absence. AWS recommends retrying such reads with exponential backoff (lessons 21 and 22).</li>
 </ul>
-<p><strong>Requirement.</strong> A robust provisioning protocol must stay correct when any of these failures happens, in any order, together with the others. It must never create a resource twice, and never lose track of one it created. The number of combinations is too large to check by hand or by testing. Quint models each failure as an action and checks the invariants against all orders in which the actions can happen.</p>
+<p><strong>Terms used in this overview.</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><dfn id="term-lease">lease</dfn></td>
+<td>a lock with an expiry time; the leader must renew it before it expires</td>
+</tr>
+<tr>
+<td><dfn id="term-network-partition">network partition</dfn></td>
+<td>a network fault that cuts some pods off from the others</td>
+</tr>
+<tr>
+<td><dfn id="term-replica">replica</dfn></td>
+<td>a running copy of the same service</td>
+</tr>
+<tr>
+<td><dfn id="term-session">session</dfn></td>
+<td>a client&#39;s connection to the database</td>
+</tr>
+<tr>
+<td><dfn id="term-primary">primary</dfn></td>
+<td>the database that accepts writes</td>
+</tr>
+<tr>
+<td><dfn id="term-standby">standby</dfn></td>
+<td>a copy of the database that receives the primary&#39;s changes</td>
+</tr>
+<tr>
+<td><dfn id="term-failover">failover</dfn></td>
+<td>switching the service from the primary to a standby</td>
+</tr>
+<tr>
+<td><dfn id="term-commit">commit</dfn></td>
+<td>a database write that the database has confirmed as final</td>
+</tr>
+<tr>
+<td><dfn id="term-asynchronous-replication">asynchronous replication</dfn></td>
+<td>the standby receives each commit only after the primary has confirmed it</td>
+</tr>
+<tr>
+<td><dfn id="term-exponential-backoff">exponential backoff</dfn></td>
+<td>a wait between attempts that doubles after each failure</td>
+</tr>
+</tbody></table></div>
+<p><strong>Requirement.</strong> A robust provisioning protocol must stay correct when any of these failures happens, in any order, together with the others. It must never create a resource twice, and never lose track of one it created. The number of combinations is too large to check by hand or by testing. Quint models each failure as an <dfn id="term-action">action</dfn>, one kind of step that the system can take. It checks the <dfn id="term-invariant">invariants</dfn> against all orders in which the actions can happen. An invariant is a property that must hold in every reachable state.</p>
 <p><strong>Structure of a model.</strong> Every Quint model defines three things:</p>
 <ul>
-<li><strong>State:</strong> the variables the system stores (<code>var</code>).</li>
-<li><strong>Initial state:</strong> their starting values (<code>action init</code>).</li>
-<li><strong>Transitions:</strong> the steps that may change them (<code>action step</code>).</li>
+<li><strong>State:</strong> the <dfn id="term-state-variable">state variables</dfn>, the values that the system stores (<code>var</code>).</li>
+<li><dfn id="term-initial-state">Initial state</dfn>: the starting values of the state variables (<code>action init</code>).</li>
+<li><strong>Transitions:</strong> the actions that may change them (<code>action step</code>).</li>
 </ul>
-<p>A minimal lock, complete:</p>
+<aside class="example"><p class="example-title">Example: A minimal lock</p><p>A minimal lock, complete:</p>
 <pre><code class="language-quint">module lock {
   type Phase = Free | Held          // the possible values
   var phase: Phase                  // state: what is remembered
@@ -57,9 +107,13 @@
   action step = any { acquire, release }
 }
 </code></pre>
+</aside>
+
+
+
 <ul>
-<li><code>type Phase = Free | Held</code> defines a type with exactly these two values. A typo such as <code>Hled</code> is a compile error. With strings such as <code>&quot;HELD&quot;</code> the typo <code>&quot;HLED&quot;</code> compiles, and a guard that compares with it is never true.</li>
-<li><code>phase == Free</code> tests the current state. <code>phase&#39; = Held</code> sets the value in the next state.</li>
+<li>The line <code>phase == Free</code> is a <dfn id="term-guard">guard</dfn>: a condition on the current state that must be true for the action to happen. The line <code>phase&#39; = Held</code> is an <dfn id="term-update">update</dfn>: it sets the value of <code>phase</code> in the next state.</li>
+<li>The line <code>type Phase = Free | Held</code> defines a type with exactly these two values. A typo such as <code>Hled</code> is a compile error. With strings such as <code>&quot;HELD&quot;</code> the typo <code>&quot;HLED&quot;</code> compiles, and a guard that compares with it is never true.</li>
 <li><a href="https://quint.sh/docs/lang#block-conjunctions"><code>all { }</code></a>: every line must hold.</li>
 <li><a href="https://quint.sh/docs/lang#block-disjunctions"><code>any { }</code></a>: one of the listed actions happens, and the model does not specify which. This is how a model covers every schedule.</li>
 <li>Each action must assign <strong>every</strong> variable. For an unchanged variable, write <code>uses&#39; = uses</code>.</li>
@@ -73,9 +127,9 @@
 <li>A block <code>any { }</code> is true when at least one of its actions is true.</li>
 </ul>
 <p>Every expression reads the current state, and the current state does not change during the evaluation. So <code>uses + 1</code> reads the current value of <code>uses</code>, wherever its line stands in the block.</p>
-<p><strong>One step.</strong> A step is one cycle of two parts:</p>
+<p><strong>One step.</strong> A <dfn id="term-step">step</dfn> is one cycle of two parts:</p>
 <ol>
-<li>Quint evaluates every action that <code>step</code> lists. An action whose result is true is <strong>enabled</strong>, and an action whose result is false is <strong>disabled</strong>.</li>
+<li>Quint evaluates every action that <code>step</code> lists. An action whose result is true is <dfn id="term-enabled">enabled</dfn>, and an action whose result is false is <dfn id="term-disabled">disabled</dfn>.</li>
 <li>Quint takes one enabled action. The values that its assignments fixed are the next state.</li>
 </ol>
 <p>The next step starts from that state. If no action is enabled, no step is possible.</p>
@@ -87,39 +141,88 @@
 <p>The tools compute next states more efficiently than by evaluating every action in turn, but they reach the same states.</p>
 <p><strong>What the tools do with this.</strong> Both tools start from <code>init</code> and take steps, in different ways:</p>
 <ul>
-<li>The command <code>quint run</code> repeats one rule: pick one enabled action at random and take it. The result is one trace. By default it produces 10,000 traces of up to 20 steps each (options <code>--max-samples</code> and <code>--max-steps</code>). A trace ends early when no action is enabled. A state that no trace reached is not checked.</li>
-<li>The command <code>quint verify --backend=tlc</code> takes every enabled action in every state it has found. It adds new states to its list and does not explore a state twice. It stops when no new state appears, so it has visited every reachable state once. This works only when the model has finitely many states. The lock does not: <code>uses</code> grows without bound. Lesson 14 deals with this.</li>
+<li>The command <code>quint run</code> repeats one rule: pick one enabled action at random and take it. The result is one <dfn id="term-trace">trace</dfn>: the sequence of states from the initial state to the last step. By default it produces 10,000 traces of up to 20 steps each (options <code>--max-samples</code> and <code>--max-steps</code>). A trace ends early when no action is enabled. A state that no trace reached is not checked.</li>
+<li>The command <code>quint verify --backend=tlc</code> runs <dfn id="term-tlc">TLC</dfn>, a <dfn id="term-model-checker">model checker</dfn>: a program that visits every reachable state of a model and checks the properties in each one. TLC takes every enabled action in every state it has found. It adds new states to its list and does not explore a state twice. It stops when no new state appears, so it has visited every reachable state once. This works only when the model has finitely many states. The lock does not: <code>uses</code> grows without bound. Lesson 14 deals with this.</li>
 </ul>
 <p>The two diagrams below show one model with six states, s0 to s5, which is not one of the course models. Each arrow is one enabled action.</p>
-<figure class="fsm"><svg viewBox="0 0 620 270" role="img" aria-label="quint run follows one path per trace"><defs><marker id="fsm1-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="fsm1-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="fsm1-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="e new" d="M129.7,93.0 Q160.0,80.0 190.3,67.0" marker-end="url(#fsm1-n)"/><path class="e " d="M129.7,127.0 Q160.0,140.0 190.3,153.0" marker-end="url(#fsm1-a)"/><path class="e " d="M272.0,50.0 Q305.0,50.0 338.0,50.0" marker-end="url(#fsm1-a)"/><path class="e new" d="M251.3,67.0 Q305.0,110.0 358.8,153.0" marker-end="url(#fsm1-n)"/><path class="e " d="M272.0,170.0 Q305.0,170.0 338.0,170.0" marker-end="url(#fsm1-a)"/><path class="e " d="M422.0,66.8 Q455.0,80.0 488.0,93.2" marker-end="url(#fsm1-a)"/><path class="e new" d="M422.0,153.2 Q455.0,140.0 488.0,126.8" marker-end="url(#fsm1-n)"/><path class="e " d="M515.6,127.0 Q310.0,370.0 104.4,127.0" marker-end="url(#fsm1-a)"/><path class="e" d="M18,110 L46,110" marker-end="url(#fsm1-a)"/><g class="n new"><rect x="48" y="93" width="84" height="34" rx="8"/><text x="90" y="115" text-anchor="middle">s0</text></g><g class="n new"><rect x="188" y="33" width="84" height="34" rx="8"/><text x="230" y="55" text-anchor="middle">s1</text></g><g class="n "><rect x="188" y="153" width="84" height="34" rx="8"/><text x="230" y="175" text-anchor="middle">s2</text></g><g class="n "><rect x="338" y="33" width="84" height="34" rx="8"/><text x="380" y="55" text-anchor="middle">s3</text></g><g class="n new"><rect x="338" y="153" width="84" height="34" rx="8"/><text x="380" y="175" text-anchor="middle">s4</text></g><g class="n new"><rect x="488" y="93" width="84" height="34" rx="8"/><text x="530" y="115" text-anchor="middle">s5</text></g></svg><figcaption><strong><code>quint run</code>: one trace.</strong> Each step picks one enabled action, so a trace follows one path, here s0, s1, s4, s5. Other traces may take other paths. States that no trace reaches are not checked.</figcaption></figure>
+<figure class="fsm"><svg viewBox="0 0 620 270" role="img" aria-label="quint run follows one path per trace"><defs><marker id="fsm1-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="fsm1-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="fsm1-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="e new" d="M129.7,93.0 Q160.0,80.0 190.3,67.0" marker-end="url(#fsm1-n)"/><path class="e skip" d="M129.7,127.0 Q160.0,140.0 190.3,153.0" marker-end="url(#fsm1-a)"/><path class="e skip" d="M272.0,50.0 Q305.0,50.0 338.0,50.0" marker-end="url(#fsm1-a)"/><path class="e new" d="M251.3,67.0 Q305.0,110.0 358.8,153.0" marker-end="url(#fsm1-n)"/><path class="e skip" d="M272.0,170.0 Q305.0,170.0 338.0,170.0" marker-end="url(#fsm1-a)"/><path class="e skip" d="M422.0,66.8 Q455.0,80.0 488.0,93.2" marker-end="url(#fsm1-a)"/><path class="e new" d="M422.0,153.2 Q455.0,140.0 488.0,126.8" marker-end="url(#fsm1-n)"/><path class="e skip" d="M515.6,127.0 Q310.0,370.0 104.4,127.0" marker-end="url(#fsm1-a)"/><path class="e" d="M18,110 L46,110" marker-end="url(#fsm1-a)"/><g class="n new"><rect x="48" y="93" width="84" height="34" rx="8"/><text x="90" y="115" text-anchor="middle">s0</text></g><g class="n new"><rect x="188" y="33" width="84" height="34" rx="8"/><text x="230" y="55" text-anchor="middle">s1</text></g><g class="n skip"><rect x="188" y="153" width="84" height="34" rx="8"/><text x="230" y="175" text-anchor="middle">s2</text></g><g class="n skip"><rect x="338" y="33" width="84" height="34" rx="8"/><text x="380" y="55" text-anchor="middle">s3</text></g><g class="n new"><rect x="338" y="153" width="84" height="34" rx="8"/><text x="380" y="175" text-anchor="middle">s4</text></g><g class="n new"><rect x="488" y="93" width="84" height="34" rx="8"/><text x="530" y="115" text-anchor="middle">s5</text></g><text class="lbl new" x="160.0" y="74.0" text-anchor="middle"><tspan x="160.0" dy="0">1</tspan></text><text class="lbl new" x="305.0" y="104.0" text-anchor="middle"><tspan x="305.0" dy="0">2</tspan></text><text class="lbl new" x="455.0" y="134.0" text-anchor="middle"><tspan x="455.0" dy="0">3</tspan></text></svg><figcaption><strong><code>quint run</code>: one trace.</strong> Each step picks one enabled action, so a trace follows one path, here s0, s1, s4, s5 (green, numbered by step). The dashed states and arrows are not visited by this trace. Other traces may take other paths. States that no trace reaches are not checked.</figcaption></figure>
 
 
 
 
 
-<figure class="fsm"><svg viewBox="0 0 620 270" role="img" aria-label="quint verify visits every state and every edge"><defs><marker id="fsm2-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="fsm2-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="fsm2-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="e new" d="M129.7,93.0 Q160.0,80.0 190.3,67.0" marker-end="url(#fsm2-n)"/><path class="e new" d="M129.7,127.0 Q160.0,140.0 190.3,153.0" marker-end="url(#fsm2-n)"/><path class="e new" d="M272.0,50.0 Q305.0,50.0 338.0,50.0" marker-end="url(#fsm2-n)"/><path class="e new" d="M251.3,67.0 Q305.0,110.0 358.8,153.0" marker-end="url(#fsm2-n)"/><path class="e new" d="M272.0,170.0 Q305.0,170.0 338.0,170.0" marker-end="url(#fsm2-n)"/><path class="e new" d="M422.0,66.8 Q455.0,80.0 488.0,93.2" marker-end="url(#fsm2-n)"/><path class="e new" d="M422.0,153.2 Q455.0,140.0 488.0,126.8" marker-end="url(#fsm2-n)"/><path class="e new" d="M515.6,127.0 Q310.0,370.0 104.4,127.0" marker-end="url(#fsm2-n)"/><path class="e" d="M18,110 L46,110" marker-end="url(#fsm2-a)"/><g class="n new"><rect x="48" y="93" width="84" height="34" rx="8"/><text x="90" y="115" text-anchor="middle">s0</text></g><g class="n new"><rect x="188" y="33" width="84" height="34" rx="8"/><text x="230" y="55" text-anchor="middle">s1</text></g><g class="n new"><rect x="188" y="153" width="84" height="34" rx="8"/><text x="230" y="175" text-anchor="middle">s2</text></g><g class="n new"><rect x="338" y="33" width="84" height="34" rx="8"/><text x="380" y="55" text-anchor="middle">s3</text></g><g class="n new"><rect x="338" y="153" width="84" height="34" rx="8"/><text x="380" y="175" text-anchor="middle">s4</text></g><g class="n new"><rect x="488" y="93" width="84" height="34" rx="8"/><text x="530" y="115" text-anchor="middle">s5</text></g></svg><figcaption><strong><code>quint verify</code>: every state.</strong> TLC takes every enabled action in every state. When the arrow from s5 leads back to s0, TLC has seen s0 already and stops there. All six states are visited once.</figcaption></figure>
+<figure class="fsm"><svg viewBox="0 0 620 270" role="img" aria-label="quint verify visits every state and every edge"><defs><marker id="fsm2-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="fsm2-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="fsm2-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="e new" d="M129.7,93.0 Q160.0,80.0 190.3,67.0" marker-end="url(#fsm2-n)"/><path class="e new" d="M129.7,127.0 Q160.0,140.0 190.3,153.0" marker-end="url(#fsm2-n)"/><path class="e new" d="M272.0,50.0 Q305.0,50.0 338.0,50.0" marker-end="url(#fsm2-n)"/><path class="e new" d="M251.3,67.0 Q305.0,110.0 358.8,153.0" marker-end="url(#fsm2-n)"/><path class="e new" d="M272.0,170.0 Q305.0,170.0 338.0,170.0" marker-end="url(#fsm2-n)"/><path class="e new" d="M422.0,66.8 Q455.0,80.0 488.0,93.2" marker-end="url(#fsm2-n)"/><path class="e new" d="M422.0,153.2 Q455.0,140.0 488.0,126.8" marker-end="url(#fsm2-n)"/><path class="e new" d="M515.6,127.0 Q310.0,370.0 104.4,127.0" marker-end="url(#fsm2-n)"/><path class="e" d="M18,110 L46,110" marker-end="url(#fsm2-a)"/><g class="n new"><rect x="48" y="93" width="84" height="34" rx="8"/><text x="90" y="115" text-anchor="middle">s0</text></g><g class="n new"><rect x="188" y="33" width="84" height="34" rx="8"/><text x="230" y="55" text-anchor="middle">s1</text></g><g class="n new"><rect x="188" y="153" width="84" height="34" rx="8"/><text x="230" y="175" text-anchor="middle">s2</text></g><g class="n new"><rect x="338" y="33" width="84" height="34" rx="8"/><text x="380" y="55" text-anchor="middle">s3</text></g><g class="n new"><rect x="338" y="153" width="84" height="34" rx="8"/><text x="380" y="175" text-anchor="middle">s4</text></g><g class="n new"><rect x="488" y="93" width="84" height="34" rx="8"/><text x="530" y="115" text-anchor="middle">s5</text></g></svg><figcaption><strong><code>quint verify</code>: every state.</strong> TLC takes every enabled action in every state, so all states and arrows are green. When the arrow from s5 leads back to s0, TLC has seen s0 already and stops there. All six states are visited once.</figcaption></figure>
 
 
 
 <h2>Check your understanding</h2>
-<div class="quiz"><p><strong>The lock is <code>Held</code>. What happens if <code>acquire</code> is tried?</strong></p><button type="button">It overwrites the phase</button><button type="button" data-ok>It simply cannot happen</button><button type="button">It raises an exception</button><p class="why" role="status">The guard is false, so the action is disabled. For the same reason, a rejected request that changes no state does not need its own action.</p></div>
+<div class="quiz"><p><strong>The lock is <code>Held</code>. What happens if <code>acquire</code> is tried?</strong> <button type="button" class="qcode" data-code="lock" data-title="lesson 1" aria-expanded="false">Show code</button></p><button type="button">It overwrites the phase</button><button type="button" data-ok>It simply cannot happen</button><button type="button">It raises an exception</button><p class="why" role="status">The guard is false, so the action is disabled. For the same reason, a rejected request that changes no state does not need its own action.</p></div>
 
 
 
 
 
-<div class="quiz"><p><strong>You delete the line <code>uses&#39; = uses</code> from <code>release</code>. What does <code>quint typecheck</code> report?</strong></p><button type="button">No error; <code>uses</code> stays unchanged</button><button type="button">No error; <code>uses</code> becomes zero</button><button type="button" data-ok>Error: actions update different variables</button><p class="why" role="status">Quint never assumes that a variable keeps its value. <code>acquire</code> updates <code>phase</code> and <code>uses</code>, while <code>release</code> now updates only <code>phase</code>, so <code>any { acquire, release }</code> fails to typecheck with <code>Expected [phase,uses] and [phase] to be the same</code>. Fix: every action assigns every variable, including <code>uses&#39; = uses</code> for one that does not change.</p></div>
+<div class="quiz"><p><strong>You delete the line <code>uses&#39; = uses</code> from <code>release</code>. What does <code>quint typecheck</code> report?</strong> <button type="button" class="qcode" data-code="lock" data-title="lesson 1" aria-expanded="false">Show code</button></p><button type="button">No error; <code>uses</code> stays unchanged</button><button type="button">No error; <code>uses</code> becomes zero</button><button type="button" data-ok>Error: actions update different variables</button><p class="why" role="status">Quint never assumes that a variable keeps its value. <code>acquire</code> updates <code>phase</code> and <code>uses</code>, while <code>release</code> now updates only <code>phase</code>, so <code>any { acquire, release }</code> fails to typecheck with <code>Expected [phase,uses] and [phase] to be the same</code>. Fix: every action assigns every variable, including <code>uses&#39; = uses</code> for one that does not change.</p></div>
 
 
 
 <h2>Exercises</h2>
 <p>Open the files in your editor. Run all commands from the course folder.</p>
-<section class="exercise"><h3>Exercise 1.1: Reserve, then create</h3><p>In <code>exercises/01/lifecycle.qnt</code>, fill in the two actions. Then run it:</p>
-<pre><code class="language-bash">quint run exercises/01/lifecycle.qnt                     # one random trace
-quint verify exercises/01/lifecycle.qnt --backend=tlc    # every reachable state
-./check 1.1
+<p><strong>Reading the output.</strong> Each step of an exercise says what the command should print. This table shows the general pattern:</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>When it works</th>
+<th>When something is wrong</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>quint typecheck FILE</code></td>
+<td>prints nothing</td>
+<td>an error such as <code>Error [QNT006]</code>, with the line and column</td>
+</tr>
+<tr>
+<td><code>quint run FILE</code></td>
+<td>an example trace, then <code>[ok] No violation found</code></td>
+<td><code>[violation] Found an issue</code> and the trace that breaks a property</td>
+</tr>
+<tr>
+<td><code>quint verify FILE --backend=tlc</code></td>
+<td><code>N distinct states found</code>, then <code>[ok] No violation found</code></td>
+<td><code>[violation] Found an issue</code> and the trace that breaks a property</td>
+</tr>
+<tr>
+<td><code>quint verify FILE --backend=tlc --observation=NAME</code> (lesson 3)</td>
+<td><code>[observed]</code> and a trace that reaches the state <code>NAME</code></td>
+<td><code>[not observed]</code>: no reachable state satisfies <code>NAME</code></td>
+</tr>
+<tr>
+<td><code>./check 1.1</code></td>
+<td>a ✓ before each check, then <code>All checks pass.</code></td>
+<td>a ✗ before each failing check with the reason, then <code>N check(s) not passing yet.</code></td>
+</tr>
+</tbody></table></div>
+<p>The result <code>[ok]</code> only means that no property was broken. An unfinished model can also print <code>[ok]</code>, so the last step of every exercise is <code>./check</code>. The first <code>quint run</code> on a new machine also downloads the Rust evaluator and prints a few lines about it.</p>
+<section class="exercise"><h3>Exercise 1.1: Reserve, then create</h3><ol>
+<li><p>Open <code>exercises/01/lifecycle.qnt</code> and fill in the actions <code>reserve</code> and <code>create</code>.</p>
+</li>
+<li><p>Run one random trace:</p>
+<pre><code class="language-bash">quint run exercises/01/lifecycle.qnt
 </code></pre>
-<p><code>quint verify</code> uses the TLC model checker to visit every reachable state. It should report <code>3 distinct states found</code>: <code>Idle</code>, <code>Busy</code> and <code>Created</code>. The model has no invariants yet, so TLC only counts the states. Lesson 2 adds the first property for it to check.</p>
+<p><strong>Expected:</strong> a trace of three states, <code>Idle</code>, <code>Busy</code> and <code>Created</code>, then <code>[ok] No violation found</code>. If the trace shows only <code>[State 0]</code>, no action is enabled yet: check the guards.</p>
+</li>
+<li><p>Visit every reachable state with the TLC model checker:</p>
+<pre><code class="language-bash">quint verify exercises/01/lifecycle.qnt --backend=tlc
+</code></pre>
+<p><strong>Expected:</strong> <code>3 distinct states found</code> (<code>Idle</code>, <code>Busy</code> and <code>Created</code>), then <code>[ok] No violation found</code>. The model has no invariants yet, so TLC only counts the states. Lesson 2 adds the first property for it to check.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 1.1
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action reserve = all {
@@ -143,10 +246,23 @@ action create = all {
 
 
 
-<section class="exercise"><h3>Exercise 1.2: Fix three common errors</h3><p><code>exercises/01/repair.qnt</code> does not compile. Fix <strong>one</strong> error at a time. Read each error message before you edit:</p>
+<section class="exercise"><h3>Exercise 1.2: Fix three common errors</h3><p>The file <code>exercises/01/repair.qnt</code> does not compile. It has three errors.</p>
+<ol>
+<li><p>Typecheck the file:</p>
 <pre><code class="language-bash">quint typecheck exercises/01/repair.qnt
-./check 1.2
 </code></pre>
+<p><strong>Expected at first:</strong> <code>Error [QNT006]: unexpected &#39;=&#39;, did you mean &#39;==&#39;?</code>, with the line and column of the error.</p>
+</li>
+<li><p>Read the message, fix this <strong>one</strong> error in the file, and typecheck again. Each fix exposes the next error.</p>
+</li>
+<li><p>Repeat step 2 until <code>quint typecheck</code> prints nothing.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 1.2
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action reserve = all {
@@ -199,7 +315,22 @@ action step = any { reserve, create }   // fix 2: was `reserve or create`
 
 
 
-<section class="exercise"><h3>Exercise 1.3: Write an action from scratch</h3><p>Add <code>destroy</code> to <code>exercises/01/destroy.qnt</code>, then <code>./check 1.3</code>. Then run <code>quint run</code> on it and compare the trace length with 1.1. Explain why it is longer.</p>
+<section class="exercise"><h3>Exercise 1.3: Write an action from scratch</h3><ol>
+<li><p>Open <code>exercises/01/destroy.qnt</code> and add the action <code>destroy</code>: it removes the resource and returns the row to <code>Idle</code>.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 1.3
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+<li><p>Run one random trace:</p>
+<pre><code class="language-bash">quint run exercises/01/destroy.qnt
+</code></pre>
+<p><strong>Expected:</strong> a trace of 21 states, <code>[State 0]</code> to <code>[State 20]</code>, that repeats <code>Idle</code>, <code>Busy</code>, <code>Created</code>, then <code>[ok] No violation found</code>.</p>
+</li>
+<li><p>Compare the trace length with exercise 1.1 and explain why it is longer.</p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action destroy = all { phase == Created, phase&#39; = Idle, created&#39; = created - 1 }
@@ -216,8 +347,9 @@ action step = any { reserve, create, destroy }
 <h2>Read next</h2>
 <p><a href="https://quint.sh/docs/language-basics">Quint docs: Language basics</a></p>
 <p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
-<nav><span></span><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0002-invariants.html">Invariants: finding a duplicate-create bug →</a></nav>
+<nav><span></span><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0002-invariants.html">Invariants: finding a duplicate-create bug →</a></nav>
 </main>
+<script type="application/json" id="quiz-code">{"lock":"module lock {\n  type Phase = Free | Held          // the possible values\n  var phase: Phase                  // state: what is remembered\n  var uses: int\n\n  action init = all { phase' = Free, uses' = 0 }\n\n  action acquire = all {\n    phase == Free,                  // guard: when is this step allowed?\n    phase' = Held,                  // update: the value in the NEXT state\n    uses' = uses + 1,\n  }\n  action release = all { phase == Held, phase' = Free, uses' = uses }\n\n  action step = any { acquire, release }\n}"}</script>
 <script src="../assets/course.js"></script>
 </body>
 </html>

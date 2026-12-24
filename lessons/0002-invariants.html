@@ -11,8 +11,8 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 2 of 27</p>
 <h1>Invariants: finding a duplicate-create bug</h1>
 <p><em>After this lesson you can find, read and fix a duplicate-resource bug.</em></p>
-<p><strong>Invariant.</strong> An <strong>invariant</strong> is a condition that must be true in <em>every</em> reachable state. It states what &quot;correct&quot; means for the system, independently of how the actions are written.</p>
-<p><strong>Example: a bank account.</strong> The account has one variable, <code>balance</code>. It starts at 30, and each withdrawal takes 10. A withdrawal must never take the balance below zero. Save the model as <code>bank.qnt</code>:</p>
+<p><strong>Invariant.</strong> An invariant is a condition that must be true in <em>every</em> reachable state. It states what &quot;correct&quot; means for the system, independently of how the actions are written.</p>
+<aside class="example"><p class="example-title">Example: A bank account</p><p>The account has one variable, <code>balance</code>. It starts at 30, and each withdrawal takes 10. A withdrawal must never take the balance below zero. Save the model as <code>bank.qnt</code>:</p>
 <pre><code class="language-quint">module bank {
   var balance: int
 
@@ -29,8 +29,12 @@
 }
 </code></pre>
 <p>The guard in <code>withdraw10</code> prevents a negative balance. The invariant states the condition that must hold, whatever the actions do. <code>quint run bank.qnt</code> reports <code>[ok]</code>: every trace stops at balance 0, where the guard disables <code>withdraw10</code>. If you delete the guard line, <code>quint run</code> reports <code>[violation]</code> and prints the trace 30, 20, 10, 0, -10, which ends in the first state where the balance is negative.</p>
-<p><strong>In provisioning.</strong> The requirement that matters most is about the external resource: <strong>it is never created twice.</strong> A duplicate costs money and can hold data or addresses that nobody tracks. In exercise 2.1 you write this requirement as an invariant over the provider&#39;s <code>created</code> counter.</p>
-<p><strong>Checking.</strong> <code>quint run</code> simulates thousands of random schedules and checks every <code>invariant</code> in the file. If one fails, it prints a <strong>counterexample</strong>: the exact sequence of states that leads to the violation.</p>
+</aside>
+
+
+
+<p><strong>In provisioning.</strong> The requirement that matters most is about the external resource: <strong>it is never created twice.</strong> A duplicate costs money and can hold data or addresses that nobody tracks. A resource that exists at the provider but is not recorded by the service is an <dfn id="term-orphaned-resource">orphaned resource</dfn>. In exercise 2.1 you write this requirement as an invariant over the provider&#39;s <code>created</code> counter.</p>
+<p><strong>Checking.</strong> <code>quint run</code> simulates thousands of random schedules and checks every <code>invariant</code> in the file. If one fails, it prints a <dfn id="term-counterexample">counterexample</dfn>: the exact sequence of states that leads to the violation.</p>
 <p><strong>Exhaustive checking.</strong> <code>quint verify --backend=tlc</code> checks the invariant in every reachable state instead of in random samples. <code>[ok]</code> then means that no reachable state violates it. TLC finishes only when the model has finitely many states. If it runs for more than a few seconds, stop it with Ctrl+C. Lesson 14 explains why this happens and how to bound a model.</p>
 <h2>Recall</h2>
 <div class="quiz"><p><strong>Which line is a guard?</strong></p><button type="button"><code>phase&#39; = Busy</code></button><button type="button" data-ok><code>phase == Busy</code></button><button type="button"><code>phase&#39; = phase</code></button><p class="why" role="status">A guard reads the current state, without a prime.</p></div>
@@ -39,27 +43,47 @@
 
 <h2>A common provisioning bug: retry on timeout</h2>
 <p>A typical rule is &quot;if the request times out, retry it&quot;. The trace below shows what this does when only the <em>reply</em> is lost:</p>
-<div class="trace"><script type="application/json">[{"a":"init","s":{"phase":"Idle","waiting":"false","created":"0"},"n":"Our database, the network, and the provider."},
+<aside class="example"><p class="example-title">Example: Retry after a lost reply</p><div class="trace"><script type="application/json">[{"a":"init","s":{"phase":"Idle","waiting":"false","created":"0"},"n":"Our database, the network, and the provider."},
 {"a":"reserve","s":{"phase":"Busy","waiting":"true"},"n":"We send a create request."},
 {"a":"createReplyLost","s":{"waiting":"false","created":"1"},"n":"The provider made the resource. The reply never arrives."},
 {"a":"timeout","s":{"phase":"Idle"},"n":"From our side this looks exactly like a failure."},
 {"a":"reserve","s":{"phase":"Busy","waiting":"true"},"n":"So we try again."},
 {"a":"createOk","s":{"phase":"Created","waiting":"false","created":"2"},"n":"The second reply arrives. Our database records one resource, but the provider has created two. The first one is orphaned and still billed.","bad":["created"]}]</script></div>
 
+</aside>
+
 
 
 <p><strong>Reading a counterexample.</strong> A counterexample is a sequence of states that ends in a state where the invariant is false. To find the cause, work backwards from the end. For the trace above:</p>
-<ol>
+<aside class="example"><p class="example-title">Example: Reading the retry trace</p><ol>
 <li><strong>Find the variable that is wrong in the last state.</strong> Here it is <code>created = 2</code>: the provider holds two resources.</li>
 <li><strong>Find the steps that changed it.</strong> <code>created</code> went from 0 to 1 in state 2 and from 1 to 2 in state 5. Both are normal provider behavior: the provider created what it was asked to create.</li>
 <li><strong>Find the step that made the second change possible.</strong> State 5 needed a second request. <code>reserve</code> sent it in state 4, and <code>reserve</code> was enabled only because <code>timeout</code> set <code>phase</code> back to <code>Idle</code> in state 3. At that point the first request had already succeeded, but the model treated &quot;no reply&quot; as &quot;not created&quot;. That is the step to fix in exercise 2.2.</li>
 </ol>
+</aside>
+
+
+
 <h2>Exercises</h2>
-<section class="exercise"><h3>Exercise 2.1: Write the invariant</h3><p>In <code>exercises/02/retry.qnt</code>, replace <code>true</code> with the real invariant. Run <code>./check 2.1</code>, then inspect the counterexample:</p>
-<pre><code class="language-bash">quint run exercises/02/retry.qnt
-quint verify exercises/02/retry.qnt --backend=tlc --invariant=noDuplicateResource   # expect [violation]
+<section class="exercise"><h3>Exercise 2.1: Write the invariant</h3><ol>
+<li><p>Open <code>exercises/02/retry.qnt</code> and replace <code>true</code> in <code>noDuplicateResource</code> with the real invariant.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 2.1
 </code></pre>
-<p>Both print a counterexample. <code>quint run</code> ends with a <code>--seed</code> value: pass it back to replay the same trace. TLC tries short traces before long ones, so its counterexample is short. It is not always the shortest one, and in larger models it can differ between runs. Lesson 14 explains why.</p>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+<li><p>Run random traces and inspect the counterexample:</p>
+<pre><code class="language-bash">quint run exercises/02/retry.qnt
+</code></pre>
+<p><strong>Expected:</strong> a violation, which is the intended result here. The output shows a trace that ends with <code>created: 2</code>, then <code>[violation] Found an issue</code>, <code>❌ noDuplicateResource</code> and a line that starts with <code>Use --seed=</code> and ends with <code>--backend=rust to reproduce.</code> Pass this <code>--seed</code> value back to <code>quint run</code> to replay the same trace. If <code>quint run</code> prints <code>[ok] No violation found</code>, the invariant is too weak.</p>
+</li>
+<li><p>Check every reachable state with TLC:</p>
+<pre><code class="language-bash">quint verify exercises/02/retry.qnt --backend=tlc --invariant=noDuplicateResource
+</code></pre>
+<p><strong>Expected:</strong> a violation, which is the intended result here: <code>[violation] Found an issue</code> and a counterexample of 6 states that ends with <code>created = 2</code>. TLC tries short traces before long ones, so its counterexample is short. It is not always the shortest one, and in larger models it can differ between runs. Lesson 14 explains why.</p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">invariant noDuplicateResource = created &lt;= 1
@@ -74,10 +98,17 @@ quint verify exercises/02/retry.qnt --backend=tlc --invariant=noDuplicateResourc
 
 
 <section class="exercise"><h3>Exercise 2.2: Fix the protocol so the invariant holds</h3><ol>
-<li><p>Change <code>timeout</code> so the invariant holds. The timeout must still be possible. Then check every state and run the grader:</p>
-<pre><code class="language-bash">quint verify exercises/02/retry.qnt --backend=tlc --invariant=noDuplicateResource   # expect [ok]
-./check 2.2
+<li><p>Open <code>exercises/02/retry.qnt</code> and change <code>timeout</code> so the invariant holds. The timeout must still be possible.</p>
+</li>
+<li><p>Check every reachable state with TLC:</p>
+<pre><code class="language-bash">quint verify exercises/02/retry.qnt --backend=tlc --invariant=noDuplicateResource
 </code></pre>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code>. If TLC still prints <code>[violation] Found an issue</code> with <code>created = 2</code>, the timeout still leads to a state where <code>reserve</code> is enabled.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 2.2
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
 </li>
 <li><p>Explain the fix before reading any explanation. Write a comment above <code>timeout</code> in <code>exercises/02/retry.qnt</code> that answers:</p>
 <ul>
@@ -121,13 +152,7 @@ quint verify exercises/02/retry.qnt --backend=tlc --invariant=noDuplicateResourc
 
 
 <section class="exercise"><h3>Exercise 2.3: Reject broken variants</h3><p>An invariant that is too weak passes every model. In <code>exercises/02/mutants.qnt</code>, write the invariant <code>honest</code> so that it holds for the correct protocol and fails for three broken ones.</p>
-<p><strong>How the mutants work.</strong> The file defines four step actions. <code>step</code> is the correct protocol. <code>mutantA</code>, <code>mutantB</code> and <code>mutantC</code> each add one bug to it. You do not comment anything out or edit the actions. <code>quint verify</code> and <code>quint run</code> use the action named <code>step</code> by default, and <code>--step</code> selects a different one:</p>
-<pre><code class="language-bash">quint verify exercises/02/mutants.qnt --backend=tlc --invariant=honest                  # expect [ok]
-quint verify exercises/02/mutants.qnt --backend=tlc --invariant=honest --step=mutantA   # expect [violation]
-quint verify exercises/02/mutants.qnt --backend=tlc --invariant=honest --step=mutantB   # expect [violation]
-quint verify exercises/02/mutants.qnt --backend=tlc --invariant=honest --step=mutantC   # expect [violation]
-</code></pre>
-<p>A violation is the goal for each mutant: it shows that <code>honest</code> detects that bug. <code>./check 2.3</code> runs the same four checks with <code>quint run</code>.</p>
+<p><strong>How the mutants work.</strong> A <dfn id="term-mutant">mutant</dfn> is a copy of the protocol with one bug added. The file defines four step actions. <code>step</code> is the correct protocol. <code>mutantA</code>, <code>mutantB</code> and <code>mutantC</code> each add one bug to it. You do not comment anything out or edit the actions. <code>quint verify</code> and <code>quint run</code> use the action named <code>step</code> by default, and <code>--step</code> selects a different one. A violation is the goal for each mutant: it shows that <code>honest</code> detects that bug.</p>
 <p><strong>Language reference</strong> (<a href="https://quint.sh/docs/builtin">built-in operators</a>):</p>
 <div class="scroll"><table>
 <thead>
@@ -156,6 +181,35 @@ invariant overdraftRules = and {
   balance &gt;= -100,
 }
 </code></pre>
+<ol>
+<li><p>Open <code>exercises/02/mutants.qnt</code> and write the invariant <code>honest</code>.</p>
+</li>
+<li><p>Check the correct protocol:</p>
+<pre><code class="language-bash">quint verify exercises/02/mutants.qnt --backend=tlc --invariant=honest
+</code></pre>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code>. If this prints <code>[violation] Found an issue</code>, the invariant is too strong: it is false in a state of the correct protocol.</p>
+</li>
+<li><p>Check mutant A:</p>
+<pre><code class="language-bash">quint verify exercises/02/mutants.qnt --backend=tlc --invariant=honest --step=mutantA
+</code></pre>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>, which is the intended result. The trace ends with <code>phase = Created</code> and <code>created = 0</code>.</p>
+</li>
+<li><p>Check mutant B:</p>
+<pre><code class="language-bash">quint verify exercises/02/mutants.qnt --backend=tlc --invariant=honest --step=mutantB
+</code></pre>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>, which is the intended result. The trace ends with <code>phase = Failed</code> and <code>created = 1</code>.</p>
+</li>
+<li><p>Check mutant C:</p>
+<pre><code class="language-bash">quint verify exercises/02/mutants.qnt --backend=tlc --invariant=honest --step=mutantC
+</code></pre>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>, which is the intended result. The trace ends with <code>phase = Created</code> and <code>created = 2</code>. If a mutant prints <code>[ok] No violation found</code>, the invariant is too weak to detect that bug.</p>
+</li>
+<li><p>Run the checks. They run the same four checks with <code>quint run</code>:</p>
+<pre><code class="language-bash">./check 2.3
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">invariant honest = and {
@@ -244,7 +298,7 @@ invariant overdraftRules = and {
 <h2>Read next</h2>
 <p><a href="https://quint.sh/docs/checking-properties">Quint docs: Checking properties</a></p>
 <p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
-<nav><a href="0001-state-machine.html">← Modeling a protocol as a state machine</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0003-observations.html">Observations: checking that the model makes progress →</a></nav>
+<nav><a href="0001-state-machine.html">← Modeling a protocol as a state machine</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0003-observations.html">Observations: checking that the model makes progress →</a></nav>
 </main>
 <script src="../assets/course.js"></script>
 </body>

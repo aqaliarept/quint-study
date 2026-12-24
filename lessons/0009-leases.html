@@ -11,20 +11,30 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 9 of 27</p>
 <h1>Leases and stale leaders</h1>
 <p><em>After this lesson you can model a leader that has lost its lease but does not know it.</em></p>
-<p><strong>Setup.</strong> The service runs as several pods in Kubernetes, all with the same code. One of them, the leader, does the work. A <strong>lease</strong> is leadership with an expiry time. The leader renews it. If it stops renewing, another pod takes over.</p>
-<p><strong>Problem.</strong> The old leader may be paused by garbage collection, frozen with its VM, or cut off from the network. It can keep acting after its lease has expired. The Kubernetes client library states that its leader election <a href="https://pkg.go.dev/k8s.io/client-go/tools/leaderelection">&quot;does not guarantee that only one client is acting as a leader (a.k.a. fencing)&quot;</a>. Two leaders acting at the same time is called <strong>split-brain</strong>.</p>
-<p><strong>Model.</strong> The model keeps two separate values:</p>
+<p><strong>Setup.</strong> The service runs as several pods in Kubernetes, all with the same code. One of them, the leader, does the work. A lease is leadership with an expiry time. The leader renews it. If it stops renewing, another pod takes over.</p>
+<p><strong>Problem.</strong> The old leader may be paused by garbage collection, frozen with its VM, or cut off from the network. It can keep acting after its lease has expired. The Kubernetes client library states that its leader election <a href="https://pkg.go.dev/k8s.io/client-go/tools/leaderelection">&quot;does not guarantee that only one client is acting as a leader (a.k.a. fencing)&quot;</a>. Two leaders acting at the same time is called <dfn id="term-split-brain">split-brain</dfn>.</p>
+<p><strong>Model.</strong> An <dfn id="term-epoch">epoch</dfn> is a number that grows by one with each new leadership. The model keeps two separate values:</p>
 <ul>
 <li><code>epoch</code>: the newest generation of leadership</li>
 <li><code>localEpoch</code>: the epoch each pod <em>believes</em> is current, a map from pod to number</li>
 </ul>
-<p>A pod with <code>0 &lt; localEpoch &lt; epoch</code> is a <strong>zombie</strong>: a former leader that can still act after losing its lease.</p>
+<p>A pod with <code>0 &lt; localEpoch &lt; epoch</code> is a <dfn id="term-zombie">zombie</dfn>: a former leader that can still act after losing its lease.</p>
 <p>The model uses maps and quantifiers from lesson 8: <code>localEpoch</code> is a map from pod to epoch, and the observation and the invariant quantify over <code>Pods</code>.</p>
-<p>In <code>exercises/09/lease.qnt</code> the state has three fields: <code>leaseOwner</code> (0 means nobody), <code>epoch</code> and <code>localEpoch</code>. The constant <code>MaxEpoch</code>, which is 3, limits the number of elections, so the model has finitely many states.</p>
-<section class="exercise"><h3>Exercise 9.1: Elect and expire without notifying the old leader</h3><p>Complete <code>exercises/09/lease.qnt</code>. The key decision is what <code>expire</code> does <strong>not</strong> change. Then:</p>
-<pre><code class="language-bash">quint verify exercises/09/lease.qnt --backend=tlc --invariant=epochsUnique   # expect [ok]
-./check 9.1
+<p>In <code>exercises/09/lease.qnt</code> the state has three fields: <code>leaseOwner</code> (0 means nobody), <code>epoch</code> and <code>localEpoch</code>. The named value <code>MaxEpoch</code>, which is 3, limits the number of elections, so the model has finitely many states.</p>
+<section class="exercise"><h3>Exercise 9.1: Elect and expire without notifying the old leader</h3><ol>
+<li><p>Open <code>exercises/09/lease.qnt</code> and complete the actions <code>elect</code> and <code>expire</code>, the observation <code>staleLeaderExists</code> and the invariant <code>epochsUnique</code>. The key decision is what <code>expire</code> does <strong>not</strong> change.</p>
+</li>
+<li><p>Check the invariant <code>epochsUnique</code> in every reachable state:</p>
+<pre><code class="language-bash">quint verify exercises/09/lease.qnt --backend=tlc --invariant=epochsUnique
 </code></pre>
+<p><strong>Expected:</strong> <code>25 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 9.1
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action elect(p) = all {
@@ -56,9 +66,9 @@ invariant epochsUnique = Pods.forall(p =&gt; Pods.forall(q =&gt;
 <h2>Checking the Kubernetes API for the old pod</h2>
 <p><strong>Proposal.</strong> Take over only if a direct API read returns 404 for the old pod.</p>
 <p><strong>Pod and process.</strong> A pod is an object in the Kubernetes API, with a name and a UID. The service&#39;s process runs in a container inside the pod. If the container restarts, the pod keeps its name and UID, and only the process is new. To identify one running process exactly, the process can generate a random ID at startup and use it as its owner ID.</p>
-<p><strong>Why it fails.</strong> The Kubernetes API stores pod objects. It does not report whether the container process is still running. When a pod is force-deleted, its object is removed <a href="https://kubernetes.io/docs/tasks/run-application/force-delete-stateful-set-pod/">without waiting for the kubelet to confirm</a> that the process has stopped. A fully consistent read does not change this.</p>
-<p><strong>Cost.</strong> If the process hangs while its object still exists, takeover waits forever. If the API is unreachable, the only safe reaction is not to take over (<strong>fail closed</strong>).</p>
-<p><strong>What works.</strong> Proof that the old machine cannot act, such as a confirmed power-off. This is known as STONITH, &quot;shoot the other node in the head&quot;.</p>
+<p><strong>Why it fails.</strong> The Kubernetes API stores pod objects. It does not report whether the container process is still running. When a pod is <dfn id="term-force-delete">force-deleted</dfn>, its object is removed <a href="https://kubernetes.io/docs/tasks/run-application/force-delete-stateful-set-pod/">without waiting for the kubelet to confirm</a> that the process has stopped. The <dfn id="term-kubelet">kubelet</dfn> is the Kubernetes agent on each machine that starts and stops the containers. A fully consistent read does not change this.</p>
+<p><strong>Cost.</strong> If the process hangs while its object still exists, takeover waits forever. If the API is unreachable, the only safe reaction is not to take over. This rule is called <dfn id="term-fail-closed">fail closed</dfn>: when a check cannot be done, the system refuses the action.</p>
+<p><strong>What works.</strong> Proof that the old machine cannot act, such as a confirmed power-off. This is known as <dfn id="term-stonith">STONITH</dfn>, &quot;shoot the other node in the head&quot;.</p>
 <section class="exercise"><h3>Exercise 9.2: Pod check versus power-off</h3><p>The model in <code>exercises/09/podcheck.qnt</code> keeps the lease next to two views of the pods.</p>
 <div class="scroll"><table>
 <thead>
@@ -89,11 +99,29 @@ invariant epochsUnique = Pods.forall(p =&gt; Pods.forall(q =&gt;
 </tr>
 </tbody></table></div>
 <p>The invariant <code>oneActingLeader</code> is <code>s.acting.size() &lt;= 1</code>: at most one process acts as leader.</p>
-<p>Complete both takeover guards. Predict which one is safe, then:</p>
-<pre><code class="language-bash">quint verify exercises/09/podcheck.qnt --backend=tlc --invariant=oneActingLeader                      # pod check
-quint verify exercises/09/podcheck.qnt --backend=tlc --invariant=oneActingLeader --step=powerOffStep  # power-off
-./check 9.2
+<ol>
+<li><p>Open <code>exercises/09/podcheck.qnt</code> and complete the guards of both takeover actions, <code>takeoverAfterCheck</code> and <code>takeoverAfterPowerOff</code>.</p>
+</li>
+<li><p>Predict which of the two takeovers is safe.</p>
+</li>
+<li><p>Check the pod check:</p>
+<pre><code class="language-bash">quint verify exercises/09/podcheck.qnt --backend=tlc --invariant=oneActingLeader
 </code></pre>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. The violation is the intended result: the trace ends with two processes in <code>acting</code>.</p>
+</li>
+<li><p>Check the power-off with the option <code>--step=powerOffStep</code>:</p>
+<pre><code class="language-bash">quint verify exercises/09/podcheck.qnt --backend=tlc --invariant=oneActingLeader --step=powerOffStep
+</code></pre>
+<p><strong>Expected:</strong> <code>80 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
+</li>
+<li><p>Compare both results with your prediction.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 9.2
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action takeoverAfterCheck(p) = all {
@@ -172,7 +200,7 @@ action takeoverAfterPowerOff(p) = all {
 <h2>Read next</h2>
 <p><a href="https://aws.amazon.com/builders-library/leader-election-in-distributed-systems/">Amazon Builders&#39; Library: Leader election in distributed systems</a></p>
 <p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
-<nav><a href="0008-maps-quantifiers.html">← Maps and quantifiers</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0010-lists.html">Lists →</a></nav>
+<nav><a href="0008-maps-quantifiers.html">← Maps and quantifiers</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0010-lists.html">Lists →</a></nav>
 </main>
 <script src="../assets/course.js"></script>
 </body>

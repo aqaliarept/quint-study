@@ -11,8 +11,8 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 3 of 27</p>
 <h1>Observations: checking that the model makes progress</h1>
 <p><em>After this lesson you can detect a model that is safe only because it does nothing.</em></p>
-<p><strong>Problem.</strong> A protocol that never creates anything satisfies every safety invariant, but it is useless. A model can have the same defect.</p>
-<p><strong>Fix.</strong> Pair each invariant with an <strong>observation</strong>: a state that must be reached in at least one trace.</p>
+<p><strong>Problem.</strong> A <dfn id="term-safety-property">safety property</dfn> states that something bad never happens, and an invariant is one. A protocol that never creates anything satisfies every safety invariant, but it is useless. A model can have the same defect.</p>
+<p><strong>Fix.</strong> Pair each invariant with an <dfn id="term-observation">observation</dfn>: a state that must be reached in at least one trace.</p>
 <pre><code class="language-quint">invariant   neverTwice = created &lt;= 1        // must hold everywhere
 observation recovered  = retries &gt; 0 and ok  // must be reached somewhere
 </code></pre>
@@ -21,7 +21,7 @@ observation recovered  = retries &gt; 0 and ok  // must be reached somewhere
 <li><code>quint run</code> samples random traces and counts how many of them reach each observation.</li>
 <li><code>quint verify --backend=tlc --observation=NAME</code> searches every reachable state. It stops at the first state where <code>NAME</code> is true and prints the trace that leads there. If no reachable state has <code>NAME</code>, it says so and exits with code 1.</li>
 </ul>
-<p><strong>Example.</strong> A request that can fail up to twice and can succeed at any attempt. Save it as <code>attempts.qnt</code> in a folder of your choice, and run the commands below in that folder:</p>
+<aside class="example"><p class="example-title">Example: A request that can fail twice</p><p>A request that can fail up to twice and can succeed at any attempt. Save it as <code>attempts.qnt</code> in a folder of your choice, and run the commands below in that folder:</p>
 <pre><code class="language-quint">module attempts {
   var retries: int
   var ok: bool
@@ -37,8 +37,13 @@ observation recovered  = retries &gt; 0 and ok  // must be reached somewhere
   observation recovered = retries &gt; 0 and ok   // succeeded after at least one failure
 }
 </code></pre>
-<p><strong>Experiment 1: the model as written.</strong></p>
-<pre><code class="language-bash">quint run attempts.qnt
+</aside>
+
+
+
+
+
+<aside class="example"><p class="example-title">Example: Experiment 1: the model as written</p><pre><code class="language-bash">quint run attempts.qnt
 </code></pre>
 <pre><code class="language-text">[State 0] { ok: false, retries: 0 }
 [State 1] { ok: false, retries: 1 }
@@ -69,7 +74,13 @@ State 3: &lt;attemptWorks line 30, col 17 to line 30, col 57 of module attempts&
 [observed] Observed recovered, which stopped the run (467ms).
 </code></pre>
 <p>Read the last line first: <code>recovered</code> is reachable. States 1 to 3 are a trace that reaches it: one failed attempt, then a successful one. In this model no shorter trace exists, because <code>recovered</code> needs at least one failure and one success. The two <code>Error</code> lines come from how Quint runs the search. It gives TLC the invariant &quot;<code>recovered</code> is never true&quot;, and TLC reports the state that breaks it. They do not mean that the model has a bug.</p>
-<p><strong>Experiment 2: a guard that blocks recovery.</strong> Change <code>attemptWorks</code> so that only the first attempt can succeed:</p>
+</aside>
+
+
+
+
+
+<aside class="example"><p class="example-title">Example: Experiment 2: a guard that blocks recovery</p><p>Change <code>attemptWorks</code> so that only the first attempt can succeed:</p>
 <pre><code class="language-quint">  action attemptWorks = all { not(ok), retries == 0, retries&#39; = retries, ok&#39; = true }
 </code></pre>
 <pre><code class="language-bash">quint run attempts.qnt
@@ -89,6 +100,10 @@ recovered was observed in 0 trace(s) out of 10000 explored (0.00%)
 error: Observation not reached
 </code></pre>
 <p>TLC visited all 4 reachable states, and none of them has <code>recovered</code>. This is a definite answer for this model: after a failure, the request can never succeed. The invariant <code>atMostTwoRetries</code> passes in both experiments, so only the observation shows the defect.</p>
+</aside>
+
+
+
 <p><strong>Summary.</strong></p>
 <div class="scroll"><table>
 <thead>
@@ -122,7 +137,8 @@ error: Observation not reached
 <li>A result of <code>[observed]</code> with a trace: <code>recovered</code> is reachable, and no invariant failed in the states that TLC visited until then.</li>
 </ul>
 <p>An <code>[observed]</code> result does not show that the invariants hold in every reachable state, because TLC stopped early. The option <code>--no-invariant</code> turns the invariants off, and TLC then searches for the observation alone.</p>
-<p><strong>Both checks, completely.</strong> The option <code>--search-observations</code> checks the invariants and every observation of the file. The output below is shortened to the result lines:</p>
+<p><strong>Both checks, completely.</strong> The option <code>--search-observations</code> checks the invariants and every observation of the file.</p>
+<aside class="example"><p class="example-title">Example: Searching attempts.qnt for both</p><p>The output below is shortened to the result lines:</p>
 <pre><code class="language-bash">quint verify attempts.qnt --backend=tlc --search-observations
 </code></pre>
 <pre><code class="language-text">6 states generated, 6 distinct states found, 0 states left on queue.
@@ -137,6 +153,10 @@ recovered was observed
 <li>Then it runs one search for each observation of the file and lists each one as observed or not observed.</li>
 <li>An observation that is not reached produces a warning, <code>No reachable state satisfies</code>, but the exit code stays 0. Read the list at the end.</li>
 </ul>
+</aside>
+
+
+
 <h2>Several observations</h2>
 <p>There are three ways to ask about more than one observation:</p>
 <ul>
@@ -166,10 +186,32 @@ recovered was observed
 
 <h2>Exercises</h2>
 <section class="exercise"><h3>Exercise 3.1: A model that does nothing</h3><p><code>exercises/03/dead.qnt</code> passes its invariant. Write the observation, run it, then find the guard that is never true.</p>
+<ol>
+<li><p>Open <code>exercises/03/dead.qnt</code> and write the observation <code>provisioned</code>: the phase is <code>Created</code>.</p>
+</li>
+<li><p>Run random traces:</p>
 <pre><code class="language-bash">quint run exercises/03/dead.qnt
-quint verify exercises/03/dead.qnt --backend=tlc --observation=provisioned   # before the fix: [not observed]; after: [observed]
-./check 3.1
 </code></pre>
+<p><strong>Expected before the fix:</strong> <code>[warning] No violation found, but no trace reached provisioned</code> and <code>provisioned was observed in 0 trace(s) out of 10000 explored (0.00%)</code>. Every trace has 2 states.</p>
+</li>
+<li><p>Search every reachable state for the observation:</p>
+<pre><code class="language-bash">quint verify exercises/03/dead.qnt --backend=tlc --observation=provisioned
+</code></pre>
+<p><strong>Expected before the fix:</strong> <code>[not observed] No reachable state satisfies provisioned</code>, after <code>2 distinct states found</code>.</p>
+</li>
+<li><p>Find the guard that is never true and fix it.</p>
+</li>
+<li><p>Search again:</p>
+<pre><code class="language-bash">quint verify exercises/03/dead.qnt --backend=tlc --observation=provisioned
+</code></pre>
+<p><strong>Expected after the fix:</strong> <code>[observed] Observed provisioned, which stopped the run</code>, with the trace <code>init</code>, <code>reserve</code>, <code>create</code>. If it still prints <code>[not observed]</code>, the guard of <code>create</code> is still false in every state with <code>phase == Busy</code>.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 3.1
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action create = all {
@@ -197,11 +239,30 @@ provisioned was observed in 0 trace(s) out of 10000 explored (0.00%)
 
 
 
-<section class="exercise"><h3>Exercise 3.2: Turn requirements into observations</h3><p>In <code>exercises/03/stories.qnt</code>, write three observations from the three sentences in the file, then <code>./check 3.2</code>. When it passes, print a trace that ends in an orphaned resource:</p>
-<pre><code class="language-bash">quint run exercises/03/stories.qnt --observation=orphan
-quint verify exercises/03/stories.qnt --backend=tlc --observation=orphan   # expect [observed]
-quint verify exercises/03/stories.qnt --backend=tlc --search-observations  # expect [ok], then all three observed
+<section class="exercise"><h3>Exercise 3.2: Turn requirements into observations</h3><ol>
+<li><p>Open <code>exercises/03/stories.qnt</code> and write three observations from the three sentences in the file.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 3.2
 </code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+<li><p>When the checks pass, print a random trace that ends in an orphaned resource:</p>
+<pre><code class="language-bash">quint run exercises/03/stories.qnt --observation=orphan
+</code></pre>
+<p><strong>Expected:</strong> a trace of 4 states that ends with <code>created: 1, phase: Unknown</code>, then <code>[observed] Observed orphan, which stopped the run</code>.</p>
+</li>
+<li><p>Search every reachable state for the orphan:</p>
+<pre><code class="language-bash">quint verify exercises/03/stories.qnt --backend=tlc --observation=orphan
+</code></pre>
+<p><strong>Expected:</strong> <code>[observed] Observed orphan, which stopped the run</code>, with the trace <code>init</code>, <code>reserve</code>, <code>createReplyLost</code>, <code>timeout</code>.</p>
+</li>
+<li><p>Check the invariant and all three observations completely:</p>
+<pre><code class="language-bash">quint verify exercises/03/stories.qnt --backend=tlc --search-observations
+</code></pre>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code>, then a list in which <code>orphan</code>, <code>gaveUpEmpty</code> and <code>replyLost</code> are each marked <code>was observed</code>. If one of them <code>was not observed</code>, its condition describes a state that the protocol cannot reach.</p>
+</li>
+</ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">// &quot;The resource exists, but our database does not know the outcome.&quot;
@@ -231,7 +292,7 @@ observation replyLost = phase == Busy and created == 1
 <h2>Read next</h2>
 <p><a href="https://quint.sh/docs/checking-properties">Quint docs: Observations</a></p>
 <p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
-<nav><a href="0002-invariants.html">← Invariants: finding a duplicate-create bug</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0004-scenarios.html">Runs: writing scenario tests →</a></nav>
+<nav><a href="0002-invariants.html">← Invariants: finding a duplicate-create bug</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0004-scenarios.html">Runs: writing scenario tests →</a></nav>
 </main>
 <script src="../assets/course.js"></script>
 </body>
