@@ -10,7 +10,7 @@
 <main>
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 9 of 27</p>
 <h1>Leases and stale leaders</h1>
-<p><em>After this lesson you can model a leader that has lost its lease but does not know it.</em></p>
+<p><em>After this lesson you can model a leader that has lost its lease and still acts, and decide which evidence proves that it has stopped.</em></p>
 <p><strong>Setup.</strong> The service runs as several service instances in Kubernetes, all with the same code. One of them, the leader, does the work. A lease is leadership with an expiry time. The lease and the election belong to the <dfn id="term-coordination-service">coordination service</dfn>, a system outside the service instances, for example the Kubernetes API with its Lease objects. The leader renews the lease there. If it stops renewing, the coordination service lets another service instance take over.</p>
 <p><strong>Problem.</strong> The old leader is a service instance. It may be paused by garbage collection, frozen with its VM, or cut off from the network. It can keep acting after its lease has expired. The Kubernetes client library states that its leader election <a href="https://pkg.go.dev/k8s.io/client-go/tools/leaderelection">&quot;does not guarantee that only one client is acting as a leader (a.k.a. fencing)&quot;</a>. Two leaders acting at the same time is called <dfn id="term-split-brain">split-brain</dfn>.</p>
 <p><strong>Model.</strong> An <dfn id="term-epoch">epoch</dfn> is a number that grows by one with each new leadership. The model keeps two separate values:</p>

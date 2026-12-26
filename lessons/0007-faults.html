@@ -10,7 +10,7 @@
 <main>
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 7 of 27</p>
 <h1>Modeling faults as actions</h1>
-<p><em>After this lesson you can add crashes, lost replies and timeouts, and keep the invariants true.</em></p>
+<p><em>After this lesson you can model crashes, lost replies, timeouts and refusals as actions, and keep the invariants true.</em></p>
 <p><strong>Faults are actions.</strong> A <dfn id="term-fault">fault</dfn> is a failure in the environment of the protocol, such as a crash or a lost message. Quint has no separate failure mode. A crash is one more action, and <code>any { }</code> can choose it at any point, including the worst one.</p>
 <p><strong>The state.</strong> It has the variables of lesson 6. Two values are new in this lesson: <code>active</code>, the token that the resource record waits for, and <code>failed</code>, the refusals on their way back.</p>
 <div class="scroll"><table>

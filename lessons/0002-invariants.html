@@ -10,7 +10,7 @@
 <main>
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 2 of 27</p>
 <h1>Invariants: finding a duplicate-create bug</h1>
-<p><em>After this lesson you can find, read and fix a duplicate-resource bug.</em></p>
+<p><em>After this lesson you can state a requirement as an invariant, read the counterexample that TLC finds, fix the protocol, and check that the invariant rejects broken variants.</em></p>
 <p><strong>Invariant.</strong> An invariant is a condition that must be true in <em>every</em> reachable state. It states what &quot;correct&quot; means for the system, independently of how the actions are written.</p>
 <aside class="example"><p class="example-title">Example: A bank account</p><p>The account has one variable, <code>balance</code>. It starts at 30, and each withdrawal takes 10. A withdrawal must never take the balance below zero. Save the model as <code>bank.qnt</code>:</p>
 <pre><code class="language-quint">module bank {

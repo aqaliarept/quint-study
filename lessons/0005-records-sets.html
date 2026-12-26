@@ -10,8 +10,8 @@
 <main>
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 5 of 27</p>
 <h1>Records, sets and nondeterministic choice</h1>
-<p><em>After this lesson you can keep the state in one record of sets, and let the checker choose the values.</em></p>
-<p>This lesson introduces only language. Its models are a library that lends books and, in the exercises, a car park and a service desk. Lesson 6 uses the same constructs to model a network call.</p>
+<p><em>After this lesson you can group related values into records, and model a step whose values the model leaves open with nondeterministic choice.</em></p>
+<p>The examples use a library that lends books. The exercises model a car park with three spots, first in plain variables and then in one record, and a service desk that serves three tickets and can put a served ticket back in the queue.</p>
 <h2>Sets</h2>
 <p>A <dfn id="term-set">set</dfn> is a collection of values without order and without duplicates. The type <code>Set[int]</code> is a set of integers.</p>
 <aside class="example"><p class="example-title">Example: A library with two sets</p><p>This library has three books, numbered 1 to 3. Each book is either on the shelf or lent out, so the state is two sets:</p>

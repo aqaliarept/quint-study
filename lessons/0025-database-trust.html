@@ -10,7 +10,7 @@
 <main>
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 25 of 27</p>
 <h1>Async replication and lost commits</h1>
-<p><em>After this lesson you can state what your database must guarantee.</em></p>
+<p><em>After this lesson you can state what the protocol requires from the database, and find the commit that asynchronous replication loses.</em></p>
 <p><strong>Assumption.</strong> Every lesson since 6 assumed that a committed transaction stays committed: lesson 7 relies on the resource record in the database surviving every fault. The protocol&#39;s safety depends on the database. This lesson checks whether that assumption holds.</p>
 <p><strong>Problem.</strong> PostgreSQL can keep a copy of the database on a second server. The <dfn id="term-primary">primary</dfn> is the server that accepts the writes, and the <dfn id="term-standby">standby</dfn> receives a copy of every change from it. When the primary fails, a <dfn id="term-failover">failover</dfn> makes the standby the new primary. PostgreSQL copies the changes with <dfn id="term-asynchronous-replication">asynchronous replication</dfn> by default: the standby receives each commit only after the primary has confirmed it to the service instance. Its manual warns that if the primary crashes, <a href="https://www.postgresql.org/docs/current/warm-standby.html#SYNCHRONOUS-REPLICATION">some committed transactions may not have reached the standby</a>. After failover, the new primary does not have those transactions. For this protocol:</p>
 <ul>

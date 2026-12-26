@@ -10,7 +10,7 @@
 <main>
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 23 of 27</p>
 <h1>Recovery with idempotency keys</h1>
-<p><em>After this lesson you can get automatic recovery without losing safety.</em></p>
+<p><em>After this lesson you can retry from Unknown safely with an idempotency key.</em></p>
 <p><strong>Problem.</strong> Lesson 22 showed that with a black-box API, <code>Unknown</code> may last forever. A different lock design does not fix this. The fix is a stronger <dfn id="term-provider-contract">contract with the provider</dfn>: a guarantee in the provider&#39;s API about what repeated requests do.</p>
 <p><strong>Idempotency keys.</strong> An <dfn id="term-idempotency-key">idempotency key</dfn> is a value that a service instance sends with each create request. The provider stores each key and creates at most one resource per key, so a retry with the same key returns the original result. EC2 calls this a <a href="https://docs.aws.amazon.com/AWSEC2/latest/APIReference/Run_Instance_Idempotency.html">client token</a>. In Quint, the contract is one set operation:</p>
 <pre><code class="language-quint">provider&#39; = { resources: provider.resources.union(Set(key)) }   // adding the same key twice changes nothing

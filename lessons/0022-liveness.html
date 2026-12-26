@@ -10,7 +10,7 @@
 <main>
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 22 of 27</p>
 <h1>Liveness properties and fairness</h1>
-<p><em>After this lesson you can state exactly what the protocol does and doesn't guarantee.</em></p>
+<p><em>After this lesson you can state liveness properties, and the fairness assumptions under which they hold.</em></p>
 <h2>Temporal properties</h2>
 <p><strong>Safety and liveness.</strong> A <dfn id="term-temporal-property">temporal property</dfn> is a condition on a whole execution, written with operators such as <code>always</code> and <code>eventually</code>. All properties so far were safety properties: nothing bad ever happens. Users also need <dfn id="term-liveness-property">liveness</dfn> properties: something good eventually happens. A counterexample to safety is a finite trace that ends in a bad state. A counterexample to liveness is an infinite execution in which the good thing never happens.</p>
 <pre><code class="language-quint">temporal safe = always(created &lt;= 1)

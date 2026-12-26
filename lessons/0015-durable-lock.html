@@ -10,7 +10,7 @@
 <main>
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 15 of 27</p>
 <h1>Durable locks: transaction locks vs committed state</h1>
-<p><em>After this lesson you can explain why a database transaction cannot guard a call to the provider.</em></p>
+<p><em>After this lesson you can explain why a database transaction cannot guard a call to the provider, and replace the transaction lock with a committed Busy state.</em></p>
 <p><strong>Proposal.</strong> Use the database&#39;s <dfn id="term-row-lock">row locks</dfn> to guard the call to the provider. In PostgreSQL each resource record is a row of a table. A row lock is held by one open transaction and keeps other transactions from changing that row:</p>
 <pre><code>BEGIN
 SELECT ... FOR UPDATE      -- lock the record

@@ -11,7 +11,7 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 11 of 27</p>
 <h1>Modules and imports</h1>
 <p><em>After this lesson you can split a model into modules, combine components that own variables, and keep tests in their own module.</em></p>
-<p>This lesson introduces only language. A <dfn id="term-module">module</dfn> is a named group of definitions. It is written with the keyword <code>module</code>, a name, and the definitions between braces. So far every model was one module in one file. Real Quint projects split a model into several modules: a module for shared types, one module per component, separate modules for tests. The Malachite consensus specification, for example, keeps its types, its protocol logic, its state machine and its tests in separate files. From lesson 12 on, the course models are split in the same way.</p>
+<p>A <dfn id="term-module">module</dfn> is a named group of definitions. It is written with the keyword <code>module</code>, a name, and the definitions between braces. So far every model was one module in one file. Real Quint projects split a model into several modules: a module for shared types, one module per component, separate modules for tests. The Malachite consensus specification, for example, keeps its types, its protocol logic, its state machine and its tests in separate files. From lesson 12 on, the course models are split in the same way.</p>
 <p>The examples use a small delivery model with three parcels, a depot and a courier with a van.</p>
 <h2>A module per file</h2>
 <p>A file usually holds one module with the same name as the file. The file <code>types.qnt</code> holds the module <code>types</code>:</p>

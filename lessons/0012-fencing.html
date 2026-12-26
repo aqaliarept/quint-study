@@ -10,7 +10,7 @@
 <main>
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 12 of 27</p>
 <h1>Fencing: the receiver rejects stale requests</h1>
-<p><em>After this lesson you can block stale writes, and identify a check that runs too early.</em></p>
+<p><em>After this lesson you can reject stale writes at the receiver, and find a check that runs in a different step from the call it guards.</em></p>
 <p><strong>Idea.</strong> A zombie cannot be stopped reliably, but its requests can be rejected. Give each leadership a strictly increasing number, the epoch. The leader attaches it to every request, and the <strong>receiver</strong> rejects requests with an older epoch. The receiver is the part of the system that the request changes: the database, the provider, or, in the model of this lesson, a storage. A request with an older epoch is a <dfn id="term-stale-request">stale request</dfn>. This technique is called <dfn id="term-fencing">fencing</dfn>, and Kleppmann calls the number a <dfn id="term-fencing-token">fencing token</dfn>.</p>
 <p><strong>Rule.</strong> An operation is accepted only if its epoch is the active one, and the comparison and the effect happen <strong>in one atomic step</strong>.</p>
 <h2>Candidates for a fencing token</h2>
