@@ -11,13 +11,13 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 6 of 27</p>
 <h1>Atomicity: splitting the network call</h1>
 <p><em>After this lesson you can explain why a network call modelled as one action can hide bugs, and model the call as a sequence of atomic actions that exposes them.</em></p>
-<p><strong>Atomicity.</strong> An action is <dfn id="term-atomic">atomic</dfn>: it happens completely or not at all. Quint takes one action in each step, so in the model other actions run only before or after it. Modeling &quot;send, create and read the reply&quot; as one action therefore assumes that no crash, timeout or failover can happen between those steps. In the real system they can, so the merged action hides the <dfn id="term-race-condition">races</dfn> you need to find: bugs that appear only when events happen in a particular order.</p>
+<p><strong>Atomicity.</strong> In Quint an action is <dfn id="term-atomic">atomic</dfn>: it happens completely or not at all. Quint takes one action in each step, so other actions run only before or after it. A model that takes &quot;send, create and read the reply&quot; as one action therefore assumes that no crash, timeout or failover can happen between those events. In the real system they can, so the merged action hides the <dfn id="term-race-condition">races</dfn> you need to find: bugs that appear only when events happen in a particular order.</p>
 <p><strong>Fix.</strong> Split the request into its stages, and model each move from one stage to the next as a separate action. Other actions, such as a timeout, can then run between two stages.</p>
-<p><strong>Modeling a network request.</strong> Several requests for the same resource can be under way at the same time, for example a first attempt and a retry after a timeout. When a reply arrives, the service must know which request it answers. So each request carries a <dfn id="term-request-identifier">request identifier</dfn>, a value that names this request, and the provider returns the identifier in its reply.</p>
-<p>Services generate such identifiers in different ways. In the service that this course models, the identifier is the resource together with a number. The number comes from a counter in the resource record. It starts at 0 and counts the create requests for that resource only, so each resource has its own counter. The counter is stored in the database, because the database keeps it across restarts of the service. The database increases the counter and returns its new value in one <dfn id="term-transaction">transaction</dfn>: a unit of work that the database applies completely or not at all. The database also runs two transactions that change the same resource record one after the other, so two create requests never get the same number. A transaction takes effect when the database <dfn id="term-commit">commits</dfn> it, which means that the database confirms its changes as final.</p>
-<p>A create request starts with that transaction. It marks the resource record <code>Busy</code>, increases the counter and returns the new value. A retry runs the transaction again and gets the next number.</p>
-<p>A request is identified by its request identifier: the resource together with the number from the counter. This lesson works with a single resource, so the resource part is the same in every identifier, and the model keeps only the number. This number is called a <dfn id="term-token">token</dfn>: the permission to send one create request, used only once. In the model a token is an <code>int</code>, the value of <code>database.counter</code> that the transaction returned. Lesson 27 has several resources, and there a request identifier is a record of the resource and the token.</p>
-<figure class="fsm seq"><svg viewBox="0 0 640 342" role="img" aria-label="Token 1 from the database transaction to the confirmation"><defs><marker id="seq0-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="seq0-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="seq0-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="life" d="M120,44 L120,332"/><g class="n"><rect x="72" y="10" width="96" height="34" rx="8"/><text x="120" y="32" text-anchor="middle">Database</text></g><path class="life" d="M320,44 L320,332"/><g class="n"><rect x="239.8" y="10" width="160.4" height="34" rx="8"/><text x="320" y="32" text-anchor="middle">Service instance</text></g><path class="life" d="M520,44 L520,332"/><g class="n"><rect x="472" y="10" width="96" height="34" rx="8"/><text x="520" y="32" text-anchor="middle">Provider</text></g><path class="e " d="M317,92 L124,92" marker-end="url(#seq0-a)"/><text class="lbl " x="220" y="84" text-anchor="middle">mark resource record Busy, counter + 1</text><path class="e " d="M123,142 L316,142" marker-end="url(#seq0-a)"/><text class="lbl " x="220" y="134" text-anchor="middle">token 1</text><path class="e " d="M323,192 L516,192" marker-end="url(#seq0-a)"/><text class="lbl " x="420" y="184" text-anchor="middle">create, request 1</text><path class="e " d="M517,242 L324,242" marker-end="url(#seq0-a)"/><text class="lbl " x="420" y="234" text-anchor="middle">created, request 1</text><path class="e " d="M317,292 L124,292" marker-end="url(#seq0-a)"/><text class="lbl " x="220" y="284" text-anchor="middle">request 1: resource record Created</text></svg><figcaption><strong>Token 1 in use.</strong></figcaption></figure>
+<p><strong>Request identifiers.</strong> Several requests for the same resource can be under way at the same time, for example a first attempt and a retry after a timeout. When a reply arrives, the service must know which request it answers. So each request carries a <dfn id="term-request-identifier">request identifier</dfn>, a value that names this request, and the provider returns the identifier in its reply.</p>
+<p>In the service that this course models, the request identifier is the resource together with a number. The number comes from a counter in the resource record. It starts at 0 and counts the create requests for that resource only. The counter is stored in the database, because the database keeps it across restarts of the service.</p>
+<p>A create request starts with a <dfn id="term-transaction">transaction</dfn> in the database: a unit of work that the database applies completely or not at all. The transaction marks the resource record <code>Busy</code>, increases the counter and returns the new value. The database runs two transactions that change the same resource record one after the other, so two create requests never get the same number. A transaction takes effect when the database <dfn id="term-commit">commits</dfn> it, which means that the database confirms its changes as final. A retry runs the transaction again and gets the next number.</p>
+<p>This lesson works with a single resource, so the resource part is the same in every request identifier, and the model keeps only the number. This number is called a <dfn id="term-token">token</dfn>: the permission to send one create request, used only once. In the model a token is an <code>int</code>, the value of <code>database.counter</code> that the transaction returned. Lesson 27 has several resources, and there a request identifier is a record of the resource and the token.</p>
+<figure class="fsm seq"><svg viewBox="0 0 640 342" role="img" aria-label="Token 1 from the database transaction to the confirmation"><defs><marker id="seq0-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="seq0-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="seq0-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="life" d="M120,44 L120,332"/><g class="n"><rect x="72" y="10" width="96" height="34" rx="8"/><text x="120" y="32" text-anchor="middle">Database</text></g><path class="life" d="M320,44 L320,332"/><g class="n"><rect x="272" y="10" width="96" height="34" rx="8"/><text x="320" y="32" text-anchor="middle">Service</text></g><path class="life" d="M520,44 L520,332"/><g class="n"><rect x="472" y="10" width="96" height="34" rx="8"/><text x="520" y="32" text-anchor="middle">Provider</text></g><path class="e " d="M317,92 L124,92" marker-end="url(#seq0-a)"/><text class="lbl " x="220" y="84" text-anchor="middle">mark resource record Busy, counter + 1</text><path class="e " d="M123,142 L316,142" marker-end="url(#seq0-a)"/><text class="lbl " x="220" y="134" text-anchor="middle">token 1</text><path class="e " d="M323,192 L516,192" marker-end="url(#seq0-a)"/><text class="lbl " x="420" y="184" text-anchor="middle">create, request 1</text><path class="e " d="M517,242 L324,242" marker-end="url(#seq0-a)"/><text class="lbl " x="420" y="234" text-anchor="middle">created, request 1</text><path class="e " d="M317,292 L124,292" marker-end="url(#seq0-a)"/><text class="lbl " x="220" y="284" text-anchor="middle">request 1: resource record Created</text></svg><figcaption><strong>Token 1 in use.</strong></figcaption></figure>
 
 
 
@@ -27,7 +27,7 @@
 
 
 
-<p><strong>One variable for each part of the system.</strong> The state has one variable for each part on the map above. Each variable is a record of the values that this part holds. Each action is one event at one part of the system: it changes the variable of that part, and the variable <code>network</code> when the part sends or receives a message.</p>
+<p><strong>The state.</strong> The model has one variable for each part on the map above. Each variable is a record of the values that this part holds.</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -57,7 +57,7 @@
 <td><code>created</code>: the resources that it made</td>
 </tr>
 </tbody></table></div>
-<p>For example, the action in which the service sends request <code>t</code> changes two parts:</p>
+<p>Each action is one event at one part of the system: it changes the variable of that part, and the variable <code>network</code> when the part sends or receives a message. For example, the action in which the service sends request <code>t</code> changes the service and the network:</p>
 <pre><code class="language-quint">database&#39; = database,
 service&#39; = { ready: service.ready.exclude(Set(t)) },
 network&#39; = {
@@ -67,11 +67,6 @@ network&#39; = {
 provider&#39; = provider,
 </code></pre>
 <p>The spread <code>...network</code> copies <code>ok</code>. The record <code>service</code> has only one field, so the update writes it completely.</p>
-<aside class="callout"><p class="callout-title">Simplification: sending in one step</p><p>In the real system the service first writes the request to the network and then removes the token from its memory, so these are two events. The model represents a crash between them as <code>serviceSends(t)</code> followed by a crash of the service, which erases the rest of its memory. Lesson 7 adds the crash as an action of its own, <code>serviceCrashesBeforeSend(t)</code>.</p>
-</aside>
-
-
-
 <p><strong>Where a request is.</strong> The model has one set of tokens for each stage: <code>service.ready</code>, <code>network.inFlight</code> and <code>network.ok</code>.</p>
 <aside class="example"><p class="example-title">Example: Request 1 through the stages</p><p>Request 1 moves through them like this:</p>
 <div class="scroll"><table>
@@ -148,51 +143,51 @@ var msgs: Set[Msg]
 
 
 
-<p><strong>Which parts change in one step.</strong> This lesson models each action as atomic: all the variables that the action changes change together in one step. In the real system, each of these steps consists of several events. These are the pairs of parts that the actions of this lesson change:</p>
+
+<aside class="callout"><p class="callout-title">Simplification: each action is one step</p><p>The model takes each action as one atomic step. In the real system, each of these steps consists of several events:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
-<th>Parts that change together</th>
 <th>Action</th>
-<th>What happens in the real system</th>
+<th>Events in the real system</th>
+<th>Why the model can take them as one step</th>
 </tr>
 </thead>
 <tbody><tr>
-<td><code>database</code> and <code>service</code></td>
 <td><code>databaseIssuesToken</code> (6.1), <code>serviceReserves</code> (6.2)</td>
-<td>the service runs the transaction and receives its result, the token</td>
+<td>the service sends the transaction, the database commits it, the service receives the token</td>
+<td>the model assumes that the service learns the result of every commit. Lesson 20 removes this assumption: there, the reply to COMMIT can be lost</td>
 </tr>
 <tr>
-<td><code>service</code> and <code>network</code></td>
 <td><code>serviceSends(t)</code></td>
-<td>the service hands the request to the network</td>
+<td>the service writes the request to the network, then removes the token from its memory</td>
+<td>a crash between the two is <code>serviceSends(t)</code> followed by a crash of the service, which erases its memory. Lesson 7 adds the crash as an action of its own</td>
 </tr>
 <tr>
-<td><code>network</code> and <code>provider</code></td>
 <td><code>providerCreates(t)</code></td>
-<td>the provider takes the request, creates the resource and sends the reply</td>
+<td>the provider receives the request, creates the resource, then sends the reply</td>
+<td>the service cannot tell a reply that the provider has not sent yet from a reply on its way, so <code>network.ok</code> holds both. Lesson 7 adds <code>replyLost(t)</code>, which also covers a provider that crashes before it replies</td>
 </tr>
 <tr>
-<td><code>network</code> and <code>database</code></td>
 <td><code>serviceReadsSuccess(t)</code> (6.2)</td>
-<td>the service reads the reply and commits the result to the resource record</td>
+<td>the service receives the reply, then commits <code>Created</code> to the resource record</td>
+<td>the same assumption as in the first row: the service learns the result of the commit (lesson 20)</td>
 </tr>
 </tbody></table></div>
-<p>The second and third rows follow the rule of one event at one part. The first and the last row simplify it: the service calls the database directly, without messages on the network, so the model assumes that the call and its result happen in one step. Lesson 20 removes this simplification: there, the reply to COMMIT can be lost.</p>
-<aside class="callout"><p class="callout-title">Simplification: creating and replying in one step</p><p>In <code>providerCreates(t)</code> the provider receives the request and sends the reply in one step. The service cannot tell a reply that the provider has not sent yet from a reply on its way, so <code>network.ok</code> holds both. Lesson 7 adds <code>replyLost(t)</code>, which also covers a provider or a service that crashes before the reply is read.</p>
+<p>In the first and the last row the service calls the database directly, without messages on the network.</p>
 </aside>
 
 
 
-<p>The provider and the database are separate systems, and no transaction spans both. So a step that changes <code>provider</code> together with <code>database</code> or <code>service</code> assumes something that the real system cannot do. The models of lessons 1 and 2 have such a step: their <code>providerCreates</code> sets the phase <code>Created</code> in the resource record and increases <code>created</code> at the provider at once. The model that exercise 6.2 starts from has one too, <code>serviceCallsProvider</code>. The split models of this lesson have none.</p>
+<p>The provider and the database are separate systems, and no transaction spans both. A step that changes <code>provider</code> together with <code>database</code> or <code>service</code> therefore assumes something that the real system cannot do. The models of lessons 1 and 2 have such a step: their <code>providerCreates</code> sets the phase <code>Created</code> in the resource record and increases <code>created</code> at the provider at once. The model that exercise 6.2 starts from has one too, <code>serviceCallsProvider</code>. The split models of this lesson have none.</p>
 <p><strong>What the service can read.</strong> The value <code>provider.created</code> counts the resources that exist at the provider. The real service cannot read it; it learns about the provider only from replies. So no guard of an action of the service reads <code>provider.created</code>, and only invariants use it (the comment <code>never used in a guard</code> in lesson 4 states the same rule). Lesson 21 adds one exception: an action that stands for an explicit query to the provider may read what that query returns.</p>
 <p><strong>Model assumptions.</strong> The models of this lesson assume:</p>
 <ul>
 <li>one resource, so one resource record;</li>
 <li>one service: the variable <code>service</code> holds its memory, and <code>service.ready</code> holds the tokens that it has not sent yet;</li>
+<li>each action is one atomic step, with the simplifications listed above;</li>
 <li>the provider creates the resource for every request that reaches it (lesson 7 adds refusals);</li>
 <li>every request reaches the provider and every reply arrives (lesson 7 adds the faults);</li>
-<li>a step changes the database and the memory of the service together: the service learns the result of its transaction in the same step. Lesson 20 drops this assumption: the reply to COMMIT can be lost, and the service is then unsure whether the transaction took effect;</li>
 <li>the database issues at most 3 tokens in exercise 6.1 and at most 2 in exercise 6.2, so that the model has finitely many states.</li>
 </ul>
 <h2>Exercises</h2>
