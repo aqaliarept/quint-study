@@ -10,7 +10,7 @@
 <main>
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 6 of 27</p>
 <h1>Atomicity: splitting the network call</h1>
-<p><em>After this lesson you can model a network call as a sequence of atomic actions, and find the bugs that hide between them.</em></p>
+<p><em>After this lesson you can explain why a network call modelled as one action can hide bugs, and model the call as a sequence of atomic actions that exposes them.</em></p>
 <p><strong>Atomicity.</strong> An action is <dfn id="term-atomic">atomic</dfn>: nothing can happen in the middle of it. Modeling &quot;send, create and read the reply&quot; as one action therefore assumes that no crash, timeout or failover can happen between those steps. In the real system they can, so the merged action hides the <dfn id="term-race-condition">races</dfn> you need to find: bugs that appear only when events happen in a particular order.</p>
 <p><strong>Fix.</strong> Split the request into its stages, and model each move from one stage to the next as a separate action. Other actions, such as a timeout, can then run between two stages.</p>
 <p><strong>Modeling a network request.</strong> The service runs as several service instances (lesson 1). Several requests for the same resource can be under way at the same time: a first attempt, a retry, a request from another service instance. When a reply arrives, the service instance must know which request it answers. So each request carries a <dfn id="term-request-identifier">request identifier</dfn>, a value that names this request, and the provider returns the identifier in its reply.</p>
