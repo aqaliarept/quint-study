@@ -21,12 +21,12 @@
 <tbody><tr>
 <td>Leadership</td>
 <td><code>leaseOwner</code>, <code>epoch</code>, <code>localEpoch</code></td>
-<td>each pod sees only its own <code>localEpoch</code></td>
+<td>each service instance sees only its own <code>localEpoch</code></td>
 </tr>
 <tr>
-<td>Database row</td>
-<td><code>phase</code>, <code>counter</code>, <code>active</code></td>
-<td>any pod, inside a transaction</td>
+<td>Resource record</td>
+<td><code>phase</code>, <code>counter</code></td>
+<td>any service instance, inside a transaction</td>
 </tr>
 <tr>
 <td>Network</td>
@@ -62,12 +62,12 @@
 </tr>
 <tr>
 <td><code>Busy</code>, <code>Unknown</code></td>
-<td>confirmed success of the active token</td>
+<td>confirmed success of the token in <code>counter</code></td>
 <td><code>Created</code></td>
 </tr>
 <tr>
 <td><code>Busy</code>, <code>Unknown</code></td>
-<td>confirmed definitive failure of the active token</td>
+<td>confirmed definitive failure of the token in <code>counter</code></td>
 <td><code>Idle</code></td>
 </tr>
 <tr>

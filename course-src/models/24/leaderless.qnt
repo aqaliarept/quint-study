@@ -9,7 +9,7 @@ module leaderless {
   type Phase = Idle | Busy | Unknown | Created
 
   var database: {                 // the resource record
-    phase: Phase, counter: int, active: int,
+    phase: Phase, counter: int,
     worker: int,                  // the worker that made the latest reservation
   }
   var service: { ready: Set[int] }   // tokens not sent yet; any worker can send them
@@ -20,7 +20,6 @@ module leaderless {
     database' = {
       phase: Idle,
       counter: 0,
-      active: 0,
       worker: 0,
     },
     service' = { ready: Set() },
@@ -41,7 +40,6 @@ module leaderless {
     database' = {
       phase: Busy,
       counter: database.counter + 1,
-      active: database.counter + 1,
       worker: w,
     },
     service' = { ready: service.ready.union(Set(database.counter + 1)) },
@@ -89,11 +87,10 @@ module leaderless {
     provider' = provider,
   }
   action serviceReadsSuccess(t) = all {
-    t == database.active, network.ok.contains(t), database.phase.in(Set(Busy, Unknown)),
+    t == database.counter, network.ok.contains(t), database.phase.in(Set(Busy, Unknown)),
     database' = {
       ...database,
       phase: Created,
-      active: 0,
     },
     service' = service,
     network' = {
@@ -103,11 +100,10 @@ module leaderless {
     provider' = provider,
   }
   action serviceReadsRefusal(t) = all {
-    t == database.active, network.failed.contains(t), database.phase.in(Set(Busy, Unknown)),
+    t == database.counter, network.failed.contains(t), database.phase.in(Set(Busy, Unknown)),
     database' = {
       ...database,
       phase: Idle,
-      active: 0,
     },
     service' = service,
     network' = {

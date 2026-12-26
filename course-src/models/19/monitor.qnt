@@ -5,7 +5,7 @@ module monitor {
   import protocol as P from "./protocol"
 
   // The parts of the protocol state before the last step that the rules below read.
-  var prevDatabase: { phase: P::Phase, counter: int, active: int, epoch: int }
+  var prevDatabase: { phase: P::Phase, counter: int, epoch: int }
   var prevNetwork: { inFlight: Set[int], ok: Set[int], failed: Set[int] }
 
   // Before the first step, prevDatabase and prevNetwork hold the initial values of the protocol.
@@ -14,7 +14,6 @@ module monitor {
     prevDatabase' = {
       phase: P::Idle,
       counter: 0,
-      active: 0,
       epoch: 0,
     },
     prevNetwork' = {
@@ -47,11 +46,11 @@ module monitor {
   invariant epochNeverDecreases = P::database.epoch >= prevDatabase.epoch
 
   // 19.3: the resource record goes from Unknown to Idle only after a confirmed failure
-  // of the active token: prevNetwork.failed contained prevDatabase.active.
+  // of its current token: prevNetwork.failed contained prevDatabase.counter.
 //S
   invariant leavesUnknownOnlyOnFailure =
     (prevDatabase.phase == P::Unknown and P::database.phase == P::Idle)
-      implies prevNetwork.failed.contains(prevDatabase.active)
+      implies prevNetwork.failed.contains(prevDatabase.counter)
 //T
   invariant leavesUnknownOnlyOnFailure = true // TODO
 //E

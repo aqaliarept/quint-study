@@ -6,8 +6,8 @@ The design decisions behind the provisioning protocol, in the order to make them
 
 | Part | In the model | Who can see it |
 |---|---|---|
-| Leadership | `leaseOwner`, `epoch`, `localEpoch` | each pod sees only its own `localEpoch` |
-| Database row | `phase`, `counter`, `active` | any pod, inside a transaction |
+| Leadership | `leaseOwner`, `epoch`, `localEpoch` | each service instance sees only its own `localEpoch` |
+| Resource record | `phase`, `counter` | any service instance, inside a transaction |
 | Network | `ready`, `inFlight`, `ok`, `failed` | nobody directly |
 | Outside world | `created` | **invariants only, never a guard** |
 
@@ -21,8 +21,8 @@ One action per thing that happens without interruption. One DB transaction is on
 |---|---|---|
 | `Idle` | reserve: epoch matches, transaction commits | `Busy` |
 | `Busy` | timeout | `Unknown` |
-| `Busy`, `Unknown` | confirmed success of the active token | `Created` |
-| `Busy`, `Unknown` | confirmed definitive failure of the active token | `Idle` |
+| `Busy`, `Unknown` | confirmed success of the token in `counter` | `Created` |
+| `Busy`, `Unknown` | confirmed definitive failure of the token in `counter` | `Idle` |
 | `Unknown` | timeout, new leader, new epoch, restart | **`Unknown`** |
 
 ## 4. What each mechanism protects against

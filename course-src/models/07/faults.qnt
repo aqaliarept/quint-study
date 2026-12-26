@@ -3,7 +3,7 @@
 module faults {
   type Phase = Idle | Busy | Unknown | Created
 
-  var database: { phase: Phase, counter: int, active: int }          // the resource record
+  var database: { phase: Phase, counter: int }          // the resource record
   var service: { ready: Set[int] }                                   // the memory of the service
   var network: { inFlight: Set[int], ok: Set[int], failed: Set[int] } // requests and replies
   var provider: { created: int }                                     // the resources that exist
@@ -14,7 +14,6 @@ module faults {
     database' = {
       phase: Idle,
       counter: 0,
-      active: 0,
     },
     service' = { ready: Set() },
     network' = {
@@ -30,7 +29,6 @@ module faults {
     database' = {
       phase: Busy,
       counter: database.counter + 1,
-      active: database.counter + 1,
     },
     service' = { ready: service.ready.union(Set(database.counter + 1)) },
     network' = network,
@@ -58,11 +56,10 @@ module faults {
     provider' = { created: provider.created + 1 },
   }
   action serviceReadsSuccess(t) = all {
-    t == database.active, network.ok.contains(t), database.phase.in(Set(Busy, Unknown)),
+    t == database.counter, network.ok.contains(t), database.phase.in(Set(Busy, Unknown)),
     database' = {
       ...database,
       phase: Created,
-      active: 0,
     },
     service' = service,
     network' = {
@@ -159,11 +156,10 @@ module faults {
   // The service reads a refusal for request t.
   action serviceReadsRefusal(t) = all {
 //S
-    t == database.active, network.failed.contains(t), database.phase.in(Set(Busy, Unknown)),
+    t == database.counter, network.failed.contains(t), database.phase.in(Set(Busy, Unknown)),
     database' = {
       ...database,
       phase: Idle,
-      active: 0,
     },
     service' = service,
     network' = network,
@@ -187,7 +183,5 @@ module faults {
   }
 
   invariant noDuplicateResource = provider.created <= 1
-  // The resource record waits for a request exactly when it holds the request's token.
-  invariant activeMeansWaiting = (database.active != 0) iff database.phase.in(Set(Busy, Unknown))
   observation provisioned = database.phase == Created   // the work can be done
 }

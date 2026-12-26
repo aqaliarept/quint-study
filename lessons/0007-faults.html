@@ -12,7 +12,7 @@
 <h1>Modeling faults as actions</h1>
 <p><em>After this lesson you can model crashes, lost replies, timeouts and refusals as actions, and keep the invariants true.</em></p>
 <p><strong>Faults as actions.</strong> A <dfn id="term-fault">fault</dfn> is a failure in the environment of the protocol, such as a crash of the service or the provider, or a lost message. A model represents each fault as an action, next to the actions of the protocol. The step lists the fault in <code>any { }</code>, so the checker can take it at any point of a trace, including the worst one.</p>
-<p><strong>The state.</strong> It has the variables of lesson 6. Two values are new in this lesson: <code>active</code>, the token that the resource record waits for, and <code>failed</code>, the refusals on their way back.</p>
+<p><strong>The state.</strong> It has the variables of lesson 6. One value is new in this lesson: <code>failed</code>, the refusals on their way back.</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -24,7 +24,7 @@
 <tbody><tr>
 <td><code>database</code></td>
 <td>the resource record in the database</td>
-<td><code>phase</code>, <code>counter</code> and <code>active</code></td>
+<td><code>phase</code> and <code>counter</code></td>
 </tr>
 <tr>
 <td><code>service</code></td>
@@ -42,11 +42,41 @@
 <td><code>created</code>: the resources that it made</td>
 </tr>
 </tbody></table></div>
-<figure class="fsm map"><svg viewBox="0 0 760 300" role="img" aria-label="The parts of the system in lesson 7, with active and failed"><defs><marker id="map3-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map3-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map3-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="e " d="M116.0,195.5 L116.0,123.5" marker-end="url(#map3-a)"/><path class="e " d="M144.0,123.5 L144.0,195.5" marker-end="url(#map3-a)"/><path class="e " d="M216.0,223.0 L341.2,223.0" marker-end="url(#map3-a)"/><path class="e new" d="M341.2,247.0 L216.0,247.0" marker-end="url(#map3-n)"/><path class="e " d="M498.8,223.0 L595.0,223.0" marker-end="url(#map3-a)"/><path class="e new" d="M595.0,247.0 L498.8,247.0" marker-end="url(#map3-n)"/><g class="n part "><rect x="53" y="6.5" width="154" height="117" rx="8"/><text class="name" x="130" y="27.5" text-anchor="middle">Database</text><text class="sub" x="130" y="44.5" text-anchor="middle">survives restarts</text><path class="sep" d="M61,52.5 L199,52.5"/><text class="item " x="67" y="67.5">record: phase</text><text class="item " x="67" y="86.5">record: counter</text><text class="item new" x="67" y="105.5">record: active</text></g><g class="n part "><rect x="44" y="195.5" width="172" height="79" rx="8"/><text class="name" x="130" y="216.5" text-anchor="middle">Service</text><text class="sub" x="130" y="233.5" text-anchor="middle">the program we model</text><path class="sep" d="M52,241.5 L208,241.5"/><text class="item " x="58" y="256.5">ready</text></g><g class="n part "><rect x="341.2" y="176.5" width="157.6" height="117" rx="8"/><text class="name" x="420" y="197.5" text-anchor="middle">Network</text><text class="sub" x="420" y="214.5" text-anchor="middle">can lose and delay</text><path class="sep" d="M349.2,222.5 L490.79999999999995,222.5"/><text class="item " x="355.2" y="237.5">inFlight</text><text class="item " x="355.2" y="256.5">ok</text><text class="item new" x="355.2" y="275.5">failed</text></g><g class="n part "><rect x="595" y="195.5" width="130" height="79" rx="8"/><text class="name" x="660" y="216.5" text-anchor="middle">Provider</text><text class="sub" x="660" y="233.5" text-anchor="middle">the cloud API</text><path class="sep" d="M603,241.5 L717,241.5"/><text class="item " x="609" y="256.5">created</text></g><text class="lbl " x="109.0" y="156.0" text-anchor="end"><tspan x="109.0" dy="0">reserve,</tspan><tspan x="109.0" dy="15">confirm</tspan></text><text class="lbl " x="151.0" y="163.5" text-anchor="start"><tspan x="151.0" dy="0">token</tspan></text><text class="lbl " x="278.6" y="216.0" text-anchor="middle"><tspan x="278.6" dy="0">send</tspan></text><text class="lbl new" x="278.6" y="269.0" text-anchor="middle"><tspan x="278.6" dy="0">success or</tspan><tspan x="278.6" dy="15">refusal</tspan></text><text class="lbl " x="546.9" y="216.0" text-anchor="middle"><tspan x="546.9" dy="0">request</tspan></text><text class="lbl new" x="546.9" y="269.0" text-anchor="middle"><tspan x="546.9" dy="0">create or</tspan><tspan x="546.9" dy="15">refuse</tspan></text></svg><figcaption><strong>The parts of the system, lesson 7.</strong> New in colour: <code>active</code>, the token of the request that the resource record waits for, and <code>failed</code>, the refusals on their way back. The phase gains the value <code>Unknown</code>.</figcaption></figure>
+<figure class="fsm map"><svg viewBox="0 0 760 300" role="img" aria-label="The parts of the system in lesson 7, with failed"><defs><marker id="map3-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map3-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map3-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="e " d="M116.0,195.5 L116.0,114.0" marker-end="url(#map3-a)"/><path class="e " d="M144.0,114.0 L144.0,195.5" marker-end="url(#map3-a)"/><path class="e " d="M216.0,223.0 L341.2,223.0" marker-end="url(#map3-a)"/><path class="e new" d="M341.2,247.0 L216.0,247.0" marker-end="url(#map3-n)"/><path class="e " d="M498.8,223.0 L595.0,223.0" marker-end="url(#map3-a)"/><path class="e new" d="M595.0,247.0 L498.8,247.0" marker-end="url(#map3-n)"/><g class="n part "><rect x="53" y="16" width="154" height="98" rx="8"/><text class="name" x="130" y="37" text-anchor="middle">Database</text><text class="sub" x="130" y="54" text-anchor="middle">survives restarts</text><path class="sep" d="M61,62 L199,62"/><text class="item " x="67" y="77">record: phase</text><text class="item " x="67" y="96">record: counter</text></g><g class="n part "><rect x="44" y="195.5" width="172" height="79" rx="8"/><text class="name" x="130" y="216.5" text-anchor="middle">Service</text><text class="sub" x="130" y="233.5" text-anchor="middle">the program we model</text><path class="sep" d="M52,241.5 L208,241.5"/><text class="item " x="58" y="256.5">ready</text></g><g class="n part "><rect x="341.2" y="176.5" width="157.6" height="117" rx="8"/><text class="name" x="420" y="197.5" text-anchor="middle">Network</text><text class="sub" x="420" y="214.5" text-anchor="middle">can lose and delay</text><path class="sep" d="M349.2,222.5 L490.79999999999995,222.5"/><text class="item " x="355.2" y="237.5">inFlight</text><text class="item " x="355.2" y="256.5">ok</text><text class="item new" x="355.2" y="275.5">failed</text></g><g class="n part "><rect x="595" y="195.5" width="130" height="79" rx="8"/><text class="name" x="660" y="216.5" text-anchor="middle">Provider</text><text class="sub" x="660" y="233.5" text-anchor="middle">the cloud API</text><path class="sep" d="M603,241.5 L717,241.5"/><text class="item " x="609" y="256.5">created</text></g><text class="lbl " x="109.0" y="151.3" text-anchor="end"><tspan x="109.0" dy="0">reserve,</tspan><tspan x="109.0" dy="15">confirm</tspan></text><text class="lbl " x="151.0" y="158.8" text-anchor="start"><tspan x="151.0" dy="0">token</tspan></text><text class="lbl " x="278.6" y="216.0" text-anchor="middle"><tspan x="278.6" dy="0">send</tspan></text><text class="lbl new" x="278.6" y="269.0" text-anchor="middle"><tspan x="278.6" dy="0">success or</tspan><tspan x="278.6" dy="15">refusal</tspan></text><text class="lbl " x="546.9" y="216.0" text-anchor="middle"><tspan x="546.9" dy="0">request</tspan></text><text class="lbl new" x="546.9" y="269.0" text-anchor="middle"><tspan x="546.9" dy="0">create or</tspan><tspan x="546.9" dy="15">refuse</tspan></text></svg><figcaption><strong>The parts of the system, lesson 7.</strong> New in colour: <code>failed</code>, the refusals on their way back. The phase gains the value <code>Unknown</code>.</figcaption></figure>
 
 
 
-<p><strong>What a fault does.</strong> A real fault destroys what is kept in one place and leaves the other places as they are. The action for a fault does the same: it changes the variable of that part and leaves the other variables unchanged, as in <code>provider&#39; = provider</code>. So to model a fault, find the place that it destroys, using the table of variables above. The exercises use these faults:</p>
+<p><strong>What a fault does.</strong> A fault affects what is kept in one part of the system and leaves the other parts as they are. The action for a fault does the same: it changes the variable of that part and leaves the other variables unchanged, as in <code>provider&#39; = provider</code>. So to model a fault, find the part that it affects, using the table of variables above. The course models faults in four ways:</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>What the fault does</th>
+<th>How the model represents it</th>
+<th>Examples</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>destroys state in one part</td>
+<td>an action that removes the values this part loses</td>
+<td>a crash of the service (this lesson, lesson 20), a lost reply (this lesson), a database session that ends (lesson 15), a failover that loses commits (lesson 25)</td>
+</tr>
+<tr>
+<td>changes only what a part knows</td>
+<td>an action that changes a value that records knowledge, and leaves the real state as it is</td>
+<td>a timeout (this lesson), an expired lease that the old leader does not notice (lesson 9)</td>
+</tr>
+<tr>
+<td>delivers a message again</td>
+<td>the receiving action leaves the message where it is, so it can be read again</td>
+<td>a refusal that arrives twice (this lesson), a network that keeps every message (lesson 23)</td>
+</tr>
+<tr>
+<td>delays a message, or loses it on the way</td>
+<td>no action: the message stays where it is until the end of the trace</td>
+<td>a request that stays in <code>inFlight</code> (this lesson)</td>
+</tr>
+</tbody></table></div>
+<p>The exercises use these faults:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -71,7 +101,7 @@
 <td>decided in exercise 7.2</td>
 </tr>
 </tbody></table></div>
-<p>A token in <code>ready</code> is a <dfn id="term-grant">grant</dfn>: a permission that the database has issued and the service instance has not used yet. This is where the name <code>serviceCrashesBeforeSend</code> comes from. A fault can also destroy nothing. Then its action changes only what the service instances believe, or nothing at all.</p>
+<p>A token in <code>ready</code> is a <dfn id="term-grant">grant</dfn>: a permission that the database has issued and the service has not used yet. A crash of the service before it sends the request loses the grant: <code>serviceCrashesBeforeSend(t)</code> removes <code>t</code> from <code>ready</code>.</p>
 <p><strong>The resource record in the database survives all of these faults.</strong> The protocol relies on this: <code>Busy</code> is <strong>committed before</strong> the request is sent, so it persists after the service instance, its connection or its lease ends.</p>
 <p><strong>Provider side.</strong> A closed TCP connection or a killed service instance does not cancel anything at the provider. After a timeout, the request may be lost, queued, running, done or refused. The service instance cannot tell which.</p>
 <h2>Leaving Busy and Unknown</h2>
@@ -107,15 +137,11 @@
 </tbody></table></div>
 <p>So <code>serviceReadsRefusal</code> is the only way back to <code>Idle</code>. A timeout is not, because it tells the service instance nothing about the request. A reply that arrives after the timeout still counts: both confirm actions accept the phases <code>Busy</code> and <code>Unknown</code>. Without any reply, a resource record in <code>Unknown</code> stays there. Lessons 21 and 23 show two ways to resolve it.</p>
 <p><strong>Which replies are final.</strong> A <code>202 Accepted</code> is a reply, but the provider is still working on the request. It is neither a success nor a refusal, so it confirms nothing. A reply is <dfn id="term-final-reply">final</dfn> only when the request can have no further effect.</p>
-<p><strong>Which request a reply answers.</strong> A refusal that is delivered a second time arrives after the resource record has moved on. By then the resource record may wait for a new request, so the old refusal says nothing about it. The field <code>active</code> holds the token of the request that the resource record waits for. It is a single token, because the resource record waits for one request at a time: <code>serviceReserves</code> needs the phase <code>Idle</code>, and the resource record returns to <code>Idle</code> only after the request has failed. The resource record accepts a reply only for the request whose token is in <code>active</code>, so a reply to an older request cannot change the resource record. Exercise 7.2 shows the duplicate that the model allows without this check.</p>
-<p><strong>Two fields, one fact.</strong> The resource record is waiting for a request when its phase is <code>Busy</code> or <code>Unknown</code>, and also when <code>active</code> is not 0. The model keeps both: <code>phase</code> also tells <code>Busy</code> from <code>Unknown</code>, and <code>active</code> also tells which token the resource record waits for. The invariant <code>activeMeansWaiting</code> checks that the two never disagree:</p>
-<pre><code class="language-quint">invariant activeMeansWaiting = (database.active != 0) iff database.phase.in(Set(Busy, Unknown))
-</code></pre>
-<p>So every action that moves the resource record into or out of <code>Busy</code> and <code>Unknown</code> must also set or clear <code>active</code>.</p>
+<p><strong>Which request a reply answers.</strong> A refusal that is delivered a second time arrives after the resource record has moved on. By then the resource record may wait for a new request, so the old refusal says nothing about it. The resource record waits for one request at a time: <code>serviceReserves</code> needs the phase <code>Idle</code>, and the resource record returns to <code>Idle</code> only after the request has failed. So while the phase is <code>Busy</code> or <code>Unknown</code>, the resource record waits for the request of the last token issued, and that token is the value of <code>counter</code>. The resource record accepts a reply only for this token, so a reply to an older request cannot change the resource record. Exercise 7.2 shows the duplicate that the model allows without this check.</p>
 <p><strong>Model assumptions.</strong> The model of this lesson assumes:</p>
 <ul>
 <li>one resource, so one resource record;</li>
-<li><strong>one request at a time.</strong> The service gets a new token only from <code>Idle</code>, so the next request starts only after the previous one was refused. This is why <code>active</code> is a single token. The protocol sends the requests for a resource one after another;</li>
+<li><strong>one request at a time.</strong> The service gets a new token only from <code>Idle</code>, so the next request starts only after the previous one was refused. This is why <code>counter</code> alone names the request that the resource record waits for. The protocol sends the requests for a resource one after another;</li>
 <li>one service: the variable <code>service</code> holds its memory. Lesson 9 introduces several service instances, each with a state of its own;</li>
 <li>the provider has exactly two outcomes: it creates the resource or it refuses the request;</li>
 <li>a request that the network loses is represented by a request that stays in <code>inFlight</code> until the end of the trace;</li>
@@ -137,11 +163,7 @@
 </tr>
 <tr>
 <td><code>database.counter</code></td>
-<td>the last token issued</td>
-</tr>
-<tr>
-<td><code>database.active</code></td>
-<td>the token the resource record waits for</td>
+<td>the last token issued, which is also the token of the request that the resource record waits for</td>
 </tr>
 <tr>
 <td><code>service.ready</code>, <code>network.inFlight</code>, <code>network.ok</code></td>
@@ -153,7 +175,7 @@
 </tr>
 <tr>
 <td><code>serviceReadsSuccess(t)</code></td>
-<td>accepts a success for the active token in <code>Busy</code> or <code>Unknown</code></td>
+<td>accepts a success for the token in <code>counter</code> in <code>Busy</code> or <code>Unknown</code></td>
 </tr>
 </tbody></table></div>
 <p>The actions <code>serviceReserves</code>, <code>serviceSends</code>, <code>providerCreates</code> and <code>serviceReadsSuccess</code> are complete.</p>
@@ -226,7 +248,7 @@ action timeoutFires = all {
 <td>sets the phase to <code>Unknown</code>, because the service instances no longer know the outcome</td>
 </tr>
 </tbody></table></div>
-<p> <code>phase</code>, <code>counter</code> and <code>active</code> are the resource record in the database, which survives a crash. <code>inFlight</code> and <code>created</code> are at the provider, which a fault in a service instance cannot change.</p>
+<p>The values <code>phase</code> and <code>counter</code> are the resource record in the database, which survives a crash. <code>inFlight</code> and <code>created</code> are at the provider, which a fault in a service instance cannot change.</p>
 <p><strong>Common mistakes.</strong> <code>replyLost</code> must leave <code>created</code> unchanged: the resource exists whether or not the reply arrives. <code>timeoutFires</code> must leave <code>inFlight</code> unchanged: the provider can still execute the request after the service instance stops waiting. The checker tests both.</p>
 <p><strong>What the checker reaches.</strong> The resource record can end in <code>Unknown</code> in two different situations:</p>
 <div class="scroll"><table>
@@ -255,13 +277,13 @@ action timeoutFires = all {
 <section class="exercise"><h3>Exercise 7.2: Definitive failure</h3><ol>
 <li><p>In the same file, <code>exercises/07/faults.qnt</code>, write <code>providerRefuses</code> and <code>serviceReadsRefusal</code>. For <code>serviceReadsRefusal</code>, decide three things from the rules in &quot;Leaving Busy and Unknown&quot;: which refusals the resource record may accept, in which phases, and what happens to the refusal after a service instance reads it, given that the network can deliver it again.</p>
 </li>
-<li><p>Check both invariants in every reachable state:</p>
-<pre><code class="language-bash">quint verify exercises/07/faults.qnt --backend=tlc --invariant=&#39;noDuplicateResource and activeMeansWaiting&#39;
+<li><p>Check the invariant in every reachable state:</p>
+<pre><code class="language-bash">quint verify exercises/07/faults.qnt --backend=tlc --invariant=noDuplicateResource
 </code></pre>
-<p><strong>Expected:</strong> <code>106 distinct states found</code>, then <code>[ok] No violation found</code>. If <code>activeMeansWaiting</code> fails, <code>serviceReadsRefusal</code> returns to <code>Idle</code> and keeps <code>active</code>.</p>
+<p><strong>Expected:</strong> <code>106 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
 </li>
-<li><p>See what <code>active</code> protects. In <code>serviceReadsRefusal</code>, delete the condition that <code>t</code> is the active token, and run the same command again:</p>
-<pre><code class="language-bash">quint verify exercises/07/faults.qnt --backend=tlc --invariant=&#39;noDuplicateResource and activeMeansWaiting&#39;
+<li><p>See what the token check protects. In <code>serviceReadsRefusal</code>, delete the condition <code>t == database.counter</code>, and run the same command again:</p>
+<pre><code class="language-bash">quint verify exercises/07/faults.qnt --backend=tlc --invariant=noDuplicateResource
 </code></pre>
 <p><strong>Expected:</strong> <code>[violation] Found an issue</code>. In the trace, <code>serviceReadsRefusal</code> runs a second time with an old token while a newer request is in <code>inFlight</code>, and the last state has <code>provider = [created |-&gt; 2]</code>. Put the condition back before you continue.</p>
 </li>
@@ -291,20 +313,19 @@ action timeoutFires = all {
 }
 
 action serviceReadsRefusal(t) = all {
-  t == database.active, network.failed.contains(t), database.phase.in(Set(Busy, Unknown)),
+  t == database.counter, network.failed.contains(t), database.phase.in(Set(Busy, Unknown)),
   database&#39; = {
     ...database,
     phase: Idle,
-    active: 0,
   },
   service&#39; = service,
   network&#39; = network,
   provider&#39; = provider,
 }
 </code></pre>
-<p><strong>Idea.</strong> <code>providerRefuses</code> takes the request out of <code>inFlight</code>, so the provider can no longer execute it, and leaves <code>created</code> unchanged. <code>serviceReadsRefusal</code> returns the resource record to <code>Idle</code> only when the reply for the active token is a refusal. A new <code>serviceReserves</code> with a new token is then safe, because the refused request has no future effect. The refusal is accepted in <code>Unknown</code> as well, since a reply can arrive after the timeout. The refusal stays in <code>failed</code>, because the network can deliver it again. TLC reports <code>[ok]</code> with 106 distinct states, and the checker reaches <code>Created</code> on the second attempt (<code>counter == 2</code>).</p>
+<p><strong>Idea.</strong> <code>providerRefuses</code> takes the request out of <code>inFlight</code>, so the provider can no longer execute it, and leaves <code>created</code> unchanged. <code>serviceReadsRefusal</code> returns the resource record to <code>Idle</code> only when the reply for the token in <code>counter</code> is a refusal. A new <code>serviceReserves</code> with a new token is then safe, because the refused request has no future effect. The refusal is accepted in <code>Unknown</code> as well, since a reply can arrive after the timeout. The refusal stays in <code>failed</code>, because the network can deliver it again. TLC reports <code>[ok]</code> with 106 distinct states, and the checker reaches <code>Created</code> on the second attempt (<code>counter == 2</code>).</p>
 <p><strong>Why <code>network.failed.contains(t)</code> is required.</strong> Replace the guard with the following, so that a timeout alone unlocks the resource record:</p>
-<pre><code class="language-quint">t == database.active, database.phase == Unknown,
+<pre><code class="language-quint">t == database.counter, database.phase == Unknown,
 </code></pre>
 <p>TLC then reports a violation:</p>
 <ol>
@@ -315,7 +336,7 @@ action serviceReadsRefusal(t) = all {
 <li><code>providerCreates(2)</code> and <code>providerCreates(1)</code>: <code>created</code> is 2</li>
 </ol>
 <p>Request 1 was still in <code>inFlight</code> when the resource record returned to <code>Idle</code>.</p>
-<p><strong>Why <code>t == database.active</code> is required.</strong> After <code>serviceReadsRefusal(1)</code>, refusal 1 is still in <code>failed</code>. Without the token check, step 3 finds a run such as this one:</p>
+<p><strong>Why <code>t == database.counter</code> is required.</strong> After <code>serviceReadsRefusal(1)</code>, refusal 1 is still in <code>failed</code>. Without the token check, step 3 finds a run such as this one:</p>
 <ol>
 <li>reserve and send request 1, <code>providerRefuses(1)</code>, <code>serviceReadsRefusal(1)</code>: back to <code>Idle</code></li>
 <li>reserve and send request 2</li>
@@ -324,7 +345,7 @@ action serviceReadsRefusal(t) = all {
 <li><code>providerCreates(2)</code> and <code>providerCreates(3)</code>: <code>created</code> is 2</li>
 </ol>
 <p>The second delivery of refusal 1 unlocked the resource record for request 2, which the provider had not refused.</p>
-<p><strong>About the phase check.</strong> While <code>activeMeansWaiting</code> holds, <code>t == database.active</code> already implies that the phase is <code>Busy</code> or <code>Unknown</code>, because a token is never 0. The phase check protects a model in which the two fields disagree. One test of the check <code>an old refusal unlocks nothing</code> starts from such a state, which this model never reaches: the resource record is <code>Created</code> and <code>active</code> is still 1. Only the phase check disables <code>serviceReadsRefusal(1)</code> there. The other test replays the run above and expects the second <code>serviceReadsRefusal(1)</code> to fail.</p>
+<p><strong>About the phase check.</strong> After <code>serviceReadsRefusal(1)</code> the resource record is <code>Idle</code>, and <code>counter</code> is still 1. A second copy of refusal 1 then passes the token check, and the phase check is what rejects it. Without the phase check TLC still reports <code>[ok]</code>: the second copy would set <code>Idle</code> again and change nothing. The phase check states the rule of &quot;Leaving Busy and Unknown&quot; directly, and it protects states that this model does not reach. One test of the check <code>an old refusal unlocks nothing</code> starts from such a state: the resource record is <code>Created</code>, <code>counter</code> is 1, and refusal 1 is in <code>failed</code>. Only the phase check disables <code>serviceReadsRefusal(1)</code> there. The other test replays the run above and expects the second <code>serviceReadsRefusal(1)</code> to fail.</p>
 </details></section>
 
 

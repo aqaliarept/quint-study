@@ -8,7 +8,7 @@ module protocol {
   type Phase = Idle | Busy | Unknown | Created
 
   var coordination: { leaseOwner: int }                                // the lease (0 means nobody)
-  var database: { phase: Phase, counter: int, active: int, epoch: int } // the resource record
+  var database: { phase: Phase, counter: int, epoch: int } // the resource record
   var instances: int -> { localEpoch: int }                            // the epoch each service instance was elected with
   // The tokens that the database issued and no service instance has sent yet.
   // The model does not say which service instance holds a token: any of them can send it.
@@ -21,7 +21,6 @@ module protocol {
     database' = {
       phase: Idle,
       counter: 0,
-      active: 0,
       epoch: 0,
     },
     instances' = ServiceInstances.mapBy(_ => { localEpoch: 0 }),

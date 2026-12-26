@@ -8,7 +8,7 @@ module protocol {
   type Phase = Idle | Busy | Unknown | Created
 
   var coordination: { leaseOwner: int }                                // the lease (0 means nobody)
-  var database: { phase: Phase, counter: int, active: int, epoch: int } // the resource record
+  var database: { phase: Phase, counter: int, epoch: int } // the resource record
   var instances: int -> { localEpoch: int }                            // the epoch each service instance was elected with
   // The tokens that the database issued and no service instance has sent yet.
   // The model does not say which service instance holds a token: any of them can send it.
@@ -21,7 +21,6 @@ module protocol {
     database' = {
       phase: Idle,
       counter: 0,
-      active: 0,
       epoch: 0,
     },
     instances' = ServiceInstances.mapBy(_ => { localEpoch: 0 }),
@@ -70,7 +69,6 @@ module protocol {
     database' = {
       ...database,
       counter: database.counter + 1,
-      active: database.counter + 1,
       phase: Busy,
     },
     instances' = instances,
@@ -123,12 +121,11 @@ module protocol {
 
   // A service instance reads a success reply for request t.
   action serviceReadsSuccess(t) = all {
-    t == database.active, network.ok.contains(t), database.phase.in(Set(Busy, Unknown)),
+    t == database.counter, network.ok.contains(t), database.phase.in(Set(Busy, Unknown)),
     coordination' = coordination,
     database' = {
       ...database,
       phase: Created,
-      active: 0,
     },
     instances' = instances,
     service' = service,
@@ -140,12 +137,11 @@ module protocol {
   }
   // A service instance reads a refusal for request t.
   action serviceReadsRefusal(t) = all {
-    t == database.active, network.failed.contains(t), database.phase.in(Set(Busy, Unknown)),
+    t == database.counter, network.failed.contains(t), database.phase.in(Set(Busy, Unknown)),
     coordination' = coordination,
     database' = {
       ...database,
       phase: Idle,
-      active: 0,
     },
     instances' = instances,
     service' = service,
@@ -231,7 +227,6 @@ module protocol {
     database' = {
       ...database,
       phase: Idle,
-      active: 0,
     },
     instances' = instances,
     service' = service,
