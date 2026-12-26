@@ -10,8 +10,7 @@
 <main>
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 5 of 27</p>
 <h1>Records, sets and nondeterministic choice</h1>
-<p><em>After this lesson you can group related values into records, and model a step whose values the model leaves open with nondeterministic choice.</em></p>
-<p>The examples use a library that lends books. The exercises model a car park with three spots, first in plain variables and then in one record, and a service desk that serves three tickets and can put a served ticket back in the queue.</p>
+<p><em>After this lesson you can keep collections of values in sets, group related values into records, and model a step whose values the model leaves open with nondeterministic choice.</em></p>
 <h2>Sets</h2>
 <p>A <dfn id="term-set">set</dfn> is a collection of values without order and without duplicates. The type <code>Set[int]</code> is a set of integers.</p>
 <aside class="example"><p class="example-title">Example: A library with two sets</p><p>This library has three books, numbered 1 to 3. Each book is either on the shelf or lent out, so the state is two sets:</p>
@@ -154,7 +153,7 @@ action step = {
 <ul>
 <li>the desk serves at most 5 times in a run: <code>serve</code> requires <code>s.total &lt; 5</code>. In exercise 5.4 a served ticket can go back to the queue, and without this bound <code>total</code> would grow without limit and the model would have infinitely many states.</li>
 </ul>
-<section class="exercise"><h3>Exercise 5.1: Sets</h3><p>The file <code>exercises/05/spots.qnt</code> keeps the car park in two plain variables, as in the section on sets.</p>
+<section class="exercise"><h3>Exercise 5.1: Sets</h3><p>The file <code>exercises/05/spots.qnt</code> models a car park with three spots. It keeps the spots in two plain variables, as in the section on sets.</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -231,7 +230,7 @@ observation twoTaken = taken.size() == 2
 
 
 
-<section class="exercise"><h3>Exercise 5.2: Records</h3><p>The file <code>exercises/05/garage.qnt</code> keeps the car park in one record. The action <code>close</code> is given.</p>
+<section class="exercise"><h3>Exercise 5.2: Records</h3><p>The file <code>exercises/05/garage.qnt</code> keeps the same car park in one record. The action <code>close</code> is given.</p>
 <ol>
 <li><p>Open <code>exercises/05/garage.qnt</code> and complete these three parts:</p>
 <ul>
@@ -287,7 +286,7 @@ action parkIn1 = all {
 
 
 
-<section class="exercise"><h3>Exercise 5.3: Parameters and nondet</h3><p>The file <code>exercises/05/queue.qnt</code> keeps a service desk in one record.</p>
+<section class="exercise"><h3>Exercise 5.3: Parameters and nondet</h3><p>The file <code>exercises/05/queue.qnt</code> models a service desk that serves three tickets from a queue. It keeps the desk in one record.</p>
 <div class="scroll"><table>
 <thead>
 <tr>

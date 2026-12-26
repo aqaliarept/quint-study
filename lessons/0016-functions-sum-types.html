@@ -11,7 +11,6 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 16 of 27</p>
 <h1>Functions and sum types</h1>
 <p><em>After this lesson you can compute replies with functions, give each case of a reply its own data, and react to each case.</em></p>
-<p>The examples and exercises use a box office that sells three seats. A buyer asks for a ticket by name, and the box office replies with a ticket for a seat, or with a refusal and its reason, for example when the name already has a ticket.</p>
 <h2>Strings</h2>
 <p>The type <code>str</code> is text. A value of this type is a <dfn id="term-string">string</dfn>.</p>
 <ul>
@@ -21,7 +20,7 @@
 </ul>
 <p>The models in this course need no other string operations.</p>
 <h2>Functions</h2>
-<p>A <code>pure def</code> with parameters is a <dfn id="term-function">function</dfn>: it computes a value from its arguments and may not read the state.</p>
+<p>A <code>pure def</code> with parameters is a <dfn id="term-function">function</dfn>: it computes a value from its arguments and may not read the state. The examples and exercises model a box office that sells three seats; this function computes how many seats are left after <code>sold</code> sales:</p>
 <pre><code class="language-quint">pure def seatsLeft(sold: int): int = 3 - sold
 </code></pre>
 <p>Each parameter has a type, and the type after <code>)</code> is the type of the result. The call <code>seatsLeft(1)</code> is 2.</p>

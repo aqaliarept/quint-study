@@ -11,7 +11,6 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 8 of 27</p>
 <h1>Maps and quantifiers</h1>
 <p><em>After this lesson you can keep one value per participant in a map, and state properties about all of them.</em></p>
-<p>The examples and exercises use one model: a vote among three voters. Each voter casts a ballot, the vote closes when every voter has voted, and a closed vote can be reopened as a new vote.</p>
 <h2>Lambdas</h2>
 <p>A <dfn id="term-lambda">lambda</dfn> is an operation without a name. It takes a parameter and returns a value:</p>
 <pre><code class="language-quint">x =&gt; x + 1          // takes x and returns x + 1
@@ -20,7 +19,7 @@ _ =&gt; 0              // returns 0 for any argument
 <p>The name <code>_</code> stands for a parameter that the lambda does not use. A lambda is not called on its own here. It is passed to an operation, which applies it to elements of a set or keys of a map.</p>
 <h2>Maps</h2>
 <p>A <dfn id="term-map">map</dfn> assigns a value to each key. The type <code>int -&gt; int</code> is a map from integers to integers.</p>
-<aside class="example"><p class="example-title">Example: Voter 2 chooses option 1</p><p>In the vote, the map <code>ballot</code> records the option each voter chose, with 0 for a voter who has not voted yet:</p>
+<aside class="example"><p class="example-title">Example: Voter 2 chooses option 1</p><p>The examples and exercises model a vote among three voters. The map <code>ballot</code> records the option each voter chose, with 0 for a voter who has not voted yet:</p>
 <pre><code class="language-quint">pure val Voters = Set(1, 2, 3)
 var ballot: int -&gt; int
 
