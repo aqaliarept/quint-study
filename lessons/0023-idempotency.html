@@ -13,7 +13,7 @@
 <p><em>After this lesson you can get automatic recovery without losing safety.</em></p>
 <p><strong>Problem.</strong> Lesson 22 showed that with a black-box API, <code>Unknown</code> may last forever. A different lock design does not fix this. The fix is a stronger <dfn id="term-provider-contract">contract with the provider</dfn>: a guarantee in the provider&#39;s API about what repeated requests do.</p>
 <p><strong>Idempotency keys.</strong> An <dfn id="term-idempotency-key">idempotency key</dfn> is a value that a service instance sends with each create request. The provider stores each key and creates at most one resource per key, so a retry with the same key returns the original result. EC2 calls this a <a href="https://docs.aws.amazon.com/AWSEC2/latest/APIReference/Run_Instance_Idempotency.html">client token</a>. In Quint, the contract is one set operation:</p>
-<pre><code class="language-quint">provider: { resources: s.provider.resources.union(Set(key)) }   // adding the same key twice changes nothing
+<pre><code class="language-quint">provider&#39; = { resources: provider.resources.union(Set(key)) }   // adding the same key twice changes nothing
 </code></pre>
 <p><strong>Consequence.</strong> A retry is now safe, <strong>provided it uses the same key</strong>. Correctness depends on what the key is derived from.</p>
 <h2>Predict first</h2>
@@ -22,11 +22,11 @@
 
 
 <h2>Exercises</h2>
-<p><strong>The file.</strong> In <code>exercises/23/idempotent.qnt</code>, a key is a record of the operation name, the epoch and the attempt number. The state has these fields:</p>
+<p><strong>The file.</strong> In <code>exercises/23/idempotent.qnt</code>, a key is a record of the operation name, the epoch and the attempt number. The state has these variables:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
-<th>Field</th>
+<th>Variable</th>
 <th>Part of the real system</th>
 <th>What it holds</th>
 </tr>
@@ -50,11 +50,11 @@
 <p>Two constructs from earlier lessons appear:</p>
 <ul>
 <li><p>A module-level <code>val</code> (lesson 16) names the key of the current attempt. The action <code>serviceReadsSuccess</code> uses it:</p>
-<pre><code class="language-quint">val key = keyFor(&quot;create-cluster-123&quot;, s.database.epoch, s.database.attempt)
+<pre><code class="language-quint">val key = keyFor(&quot;create-cluster-123&quot;, database.epoch, database.attempt)
 </code></pre>
 </li>
 <li><p>In <code>step</code>, a guarded choice from lesson 5 picks one key that is in flight:</p>
-<pre><code class="language-quint">all { s.network.inFlight != Set(), { nondet k = s.network.inFlight.oneOf() providerCreates(k) } }
+<pre><code class="language-quint">all { network.inFlight != Set(), { nondet k = network.inFlight.oneOf() providerCreates(k) } }
 </code></pre>
 </li>
 </ul>
@@ -130,14 +130,17 @@
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action serviceRetries = all {
-  s.database.phase == Unknown, s.database.attempt &lt; 3,
-  s&#39; = { ...s,
-    database: { ...s.database, phase: Busy, attempt: s.database.attempt + 1 },
-    network: { inFlight: s.network.inFlight.union(Set(keyFor(&quot;create-cluster-123&quot;, s.database.epoch, s.database.attempt + 1))) },
+  database.phase == Unknown, database.attempt &lt; 3,
+  database&#39; = {
+    ...database,
+    phase: Busy,
+    attempt: database.attempt + 1,
   },
+  network&#39; = { inFlight: network.inFlight.union(Set(keyFor(&quot;create-cluster-123&quot;, database.epoch, database.attempt + 1))) },
+  provider&#39; = provider,
 }
 </code></pre>
-<p><strong>Idea.</strong> A retry starts only from <code>Unknown</code>, when the outcome of the previous request is not known. It increments <code>attempt</code> and sends the key of the new attempt. With <code>keyFor</code> from 23.1 this is the same key as before, so the provider creates at most one resource no matter how many copies arrive. TLC reports [ok] for <code>noDuplicateResource</code>. The guard <code>s.database.attempt &lt; 3</code> bounds the number of retries and keeps the state space finite.</p>
+<p><strong>Idea.</strong> A retry starts only from <code>Unknown</code>, when the outcome of the previous request is not known. It increments <code>attempt</code> and sends the key of the new attempt. With <code>keyFor</code> from 23.1 this is the same key as before, so the provider creates at most one resource no matter how many copies arrive. TLC reports [ok] for <code>noDuplicateResource</code>. The guard <code>database.attempt &lt; 3</code> bounds the number of retries and keeps the state space finite.</p>
 <p><strong>Why <code>union</code>.</strong> The earlier request may still be on the network. <code>union</code> keeps it in <code>inFlight</code> next to the retry, so the model still lets the provider receive it.</p>
 <p><strong>With <code>epoch</code> in the key.</strong> TLC reports [violation]. In the counterexample a request is sent, a <code>leaderChanges</code> step raises the epoch, the resource record times out, and <code>serviceRetries</code> sends a key with the new epoch. The set <code>inFlight</code> now holds two keys that differ only in <code>epoch</code>, and two <code>providerCreates</code> steps create two resources.</p>
 </details></section>
@@ -145,14 +148,14 @@
 
 
 <h2>Optional: a network that keeps messages</h2>
-<p>The note in lesson 6 described the message soup that many published specs use: one set <code>msgs</code> holds every message ever sent, and receiving a message does not remove it. Such a network can deliver the same message again at any later step. The model <code>idempotent.qnt</code> above already keeps a key in <code>inFlight</code> after <code>providerCreates</code> for this reason. In <code>exercises/23/msgs.qnt</code> the whole network is one set, <code>msgs</code> in the field <code>network</code>. The field <code>database</code> holds the phase of the resource record, and the field <code>provider</code> holds <code>keys</code>, <code>created</code> and <code>deliveries</code>:</p>
+<p>The note in lesson 6 described the message soup that many published specs use: one set <code>msgs</code> holds every message ever sent, and receiving a message does not remove it. Such a network can deliver the same message again at any later step. The model <code>idempotent.qnt</code> above already keeps a key in <code>inFlight</code> after <code>providerCreates</code> for this reason. In <code>exercises/23/msgs.qnt</code> the whole network is one set, <code>msgs</code> in the variable <code>network</code>. The variable <code>database</code> holds the phase of the resource record, and the variable <code>provider</code> holds <code>keys</code>, <code>created</code> and <code>deliveries</code>:</p>
 <pre><code class="language-quint">type Msg = CreateRequest(str) | CreateOk(str)
-// in State: network: { msgs: Set[Msg] }
+var network: { msgs: Set[Msg] }
 
 action step = any {
   serviceSends,
-  all { s.network.msgs != Set(), {
-    nondet m = s.network.msgs.oneOf()
+  all { network.msgs != Set(), {
+    nondet m = network.msgs.oneOf()
     match m {
       | CreateRequest(k) =&gt; providerCreates(k)
       | CreateOk(k) =&gt; serviceReadsSuccess(k)
@@ -160,7 +163,7 @@ action step = any {
   } },
 }
 </code></pre>
-<p><code>step</code> picks any message in <code>msgs</code> and uses <code>match</code> (lesson 16) to run the action for its type. No action removes a message, so the provider can receive the same <code>CreateRequest</code> several times. The provider counts the requests it receives in <code>deliveries</code>, and the guard <code>s.provider.deliveries &lt; 3</code> bounds them so that the state space stays finite. The model has no timeout and no retry: the network alone repeats the request.</p>
+<p><code>step</code> picks any message in <code>msgs</code> and uses <code>match</code> (lesson 16) to run the action for its type. No action removes a message, so the provider can receive the same <code>CreateRequest</code> several times. The provider counts the requests it receives in <code>deliveries</code>, and the guard <code>provider.deliveries &lt; 3</code> bounds them so that the state space stays finite. The model has no timeout and no retry: the network alone repeats the request.</p>
 <p><strong>Model assumptions.</strong> The model of exercise 23.3 assumes:</p>
 <ul>
 <li>one resource, so one resource record, and one key;</li>
@@ -186,7 +189,7 @@ action step = any {
 <li><p>Check that the provider receives a request twice:</p>
 <pre><code class="language-bash">quint verify exercises/23/msgs.qnt --backend=tlc --observation=deliveredTwice
 </code></pre>
-<p><strong>Expected:</strong> <code>[observed]</code> and a trace whose last state has <code>created |-&gt; 1</code> and <code>deliveries |-&gt; 2</code> in the field <code>provider</code>. TLC also prints <code>Error: Invariant q_noObservation0 is violated</code>; this line is how Quint checks an observation (lesson 3). If it prints <code>[not observed]</code>, check that <code>providerCreates</code> is still enabled for a key that is already in <code>keys</code>.</p>
+<p><strong>Expected:</strong> <code>[observed]</code> and a trace whose last state has <code>created |-&gt; 1</code> and <code>deliveries |-&gt; 2</code> in the variable <code>provider</code>. TLC also prints <code>Error: Invariant q_noObservation0 is violated</code>; this line is how Quint checks an observation (lesson 3). If it prints <code>[not observed]</code>, check that <code>providerCreates</code> is still enabled for a key that is already in <code>keys</code>.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 23.3
@@ -197,18 +200,17 @@ action step = any {
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action providerCreates(k) = all {
-  s.provider.deliveries &lt; 3,
-  s&#39; = { ...s,
-    provider: {
-      deliveries: s.provider.deliveries + 1,
-      keys: s.provider.keys.union(Set(k)),
-      created: if (s.provider.keys.contains(k)) s.provider.created else s.provider.created + 1,
-    },
-    network: { msgs: s.network.msgs.union(Set(CreateOk(k))) },
+  provider.deliveries &lt; 3,
+  database&#39; = database,
+  provider&#39; = {
+    deliveries: provider.deliveries + 1,
+    keys: provider.keys.union(Set(k)),
+    created: if (provider.keys.contains(k)) provider.created else provider.created + 1,
   },
+  network&#39; = { msgs: network.msgs.union(Set(CreateOk(k))) },
 }
 </code></pre>
-<p><strong>Before the fix.</strong> TLC reports [violation] after 3 steps: <code>serviceSends</code>, then two steps in which the provider receives the same <code>CreateRequest</code>. In the last state, the field <code>provider</code> has <code>created |-&gt; 2</code> and <code>deliveries |-&gt; 2</code>.</p>
+<p><strong>Before the fix.</strong> TLC reports [violation] after 3 steps: <code>serviceSends</code>, then two steps in which the provider receives the same <code>CreateRequest</code>. In the last state, the variable <code>provider</code> has <code>created |-&gt; 2</code> and <code>deliveries |-&gt; 2</code>.</p>
 <p><strong>Idea.</strong> <code>keys</code> is the provider&#39;s record of the keys it has handled, like <code>resources</code> in <code>idempotent.qnt</code>. A request with a known key creates nothing, but it still gets a reply, because the service instance may not have received the first reply. TLC finds 8 distinct states and reports [ok]. <code>deliveredTwice</code> is a state in which the provider received the request twice and one resource exists. [observed] shows that the duplicate delivery happens in this model and that the key absorbs it.</p>
 <p><strong>What the check tests.</strong> Two deliveries of the same key create one resource. Two different keys still create two resources. A received request stays in <code>msgs</code>. TLC checks <code>noDuplicateResource</code> and the observation <code>deliveredTwice</code>.</p>
 </details></section>
@@ -269,7 +271,7 @@ action step = any {
 <p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
 <nav><a href="0022-liveness.html">← Liveness properties and fairness</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0024-leaderless.html">Desired state without a leader →</a></nav>
 </main>
-<script type="application/json" id="quiz-code">{"l23-key-contract":"provider: { resources: s.provider.resources.union(Set(key)) }   // adding the same key twice changes nothing"}</script>
+<script type="application/json" id="quiz-code">{"l23-key-contract":"provider' = { resources: provider.resources.union(Set(key)) }   // adding the same key twice changes nothing"}</script>
 <script src="../assets/course.js"></script>
 </body>
 </html>

@@ -62,7 +62,7 @@
 <div class="scroll"><table>
 <thead>
 <tr>
-<th>Field</th>
+<th>Variable</th>
 <th>Part of the real system</th>
 <th>What it holds</th>
 </tr>
@@ -83,7 +83,7 @@
 <td><code>replies</code>: replies on their way back</td>
 </tr>
 </tbody></table></div>
-<p>The service instances have no field: the model names each request by the epoch of its leader.</p>
+<p>The service instances have no variable: the model names each request by the epoch of its leader.</p>
 <p><strong>Model assumptions.</strong> The model of this lesson assumes:</p>
 <ul>
 <li>no database and no resource record: the model keeps only the gateway, the requests at the provider, the replies and the log of effects;</li>
@@ -121,22 +121,33 @@
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action gatewayAdmits(e) = all {
-  s.provider.log.length() &lt; 4,
-  s.gateway.mode == Open, e == s.gateway.active, not(s.gateway.pending.contains(e)),
-  s&#39; = { ...s,
-    gateway: { ...s.gateway, pending: s.gateway.pending.union(Set(e)) },
-    provider: { ...s.provider, atApi: s.provider.atApi.union(Set(e)) },
+  provider.log.length() &lt; 4,
+  gateway.mode == Open, e == gateway.active, not(gateway.pending.contains(e)),
+  gateway&#39; = {
+    ...gateway,
+    pending: gateway.pending.union(Set(e)),
   },
+  provider&#39; = {
+    ...provider,
+    atApi: provider.atApi.union(Set(e)),
+  },
+  network&#39; = network,
 }
 
 action gatewayActivates = all {
-  s.gateway.mode == Frozen, s.gateway.pending == Set(),
-  s&#39; = { ...s, gateway: { ...s.gateway, mode: Open, active: s.gateway.active + 1 } },
+  gateway.mode == Frozen, gateway.pending == Set(),
+  gateway&#39; = {
+    ...gateway,
+    mode: Open,
+    active: gateway.active + 1,
+  },
+  provider&#39; = provider,
+  network&#39; = network,
 }
 
 observation stuck = and {
-  s.gateway.mode == Frozen, s.gateway.pending != Set(),
-  s.provider.atApi == Set(), s.network.replies == Set(),
+  gateway.mode == Frozen, gateway.pending != Set(),
+  provider.atApi == Set(), network.replies == Set(),
 }
 </code></pre>
 <p><strong>Idea.</strong> The action <code>gatewayAdmits</code> lets only the active epoch through, one request at a time, and only while the gateway is <code>Open</code>. The action <code>gatewayActivates</code> checks the gateway&#39;s own books, <code>gateway.pending</code>. It does not look at <code>provider.atApi</code>, because the gateway cannot see what the provider is still processing. A request leaves <code>pending</code> only through <code>gatewayConfirms</code>, which needs its reply. So when <code>gatewayActivates</code> runs, every admitted request has already taken effect, and every later effect belongs to the new epoch. TLC checks all 219 reachable states and reports <code>[ok]</code> for <code>noStaleEffect</code>.</p>
@@ -157,7 +168,7 @@ observation stuck = and {
 <li><code>providerExecutes(1)</code></li>
 <li><code>replyLost(1)</code></li>
 </ol>
-<p>Other runs can print another 4-step order. From there no action except <code>s&#39; = s</code> is enabled:</p>
+<p>Other runs can print another 4-step order. From there no action except the step that keeps every variable unchanged is enabled:</p>
 <ul>
 <li>The action <code>gatewayAdmits</code> needs <code>Open</code>.</li>
 <li>The action <code>gatewayActivates</code> needs an empty <code>pending</code>.</li>

@@ -15,7 +15,11 @@ module needle {
   var last: int
   var fragile: bool
 
-  action init = all { todo' = Nodes, last' = Nodes.size() + 1, fragile' = true }
+  action init = all {
+    todo' = Nodes,
+    last' = Nodes.size() + 1,
+    fragile' = true,
+  }
 
   action upgrade(n) = all {
     todo.contains(n),

@@ -66,11 +66,11 @@ COMMIT                     -- unlock
 </tr>
 </tbody></table></div>
 <p><strong>Trade-off.</strong> A lock that is never removed automatically keeps the protocol safe, but it can block the resource forever. Someone has to release it, after checking that no request is <dfn id="term-in-flight">in flight</dfn>, that is, sent and still without a final outcome.</p>
-<p>The model of exercise 15.1 holds both designs in one file, with the same state. The state has one field for each part of the system, as in lessons 7 and 9:</p>
+<p>The model of exercise 15.1 holds both designs in one file, with the same state:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
-<th>Field</th>
+<th>Variable</th>
 <th>Part of the real system</th>
 <th>What it holds</th>
 </tr>
@@ -114,7 +114,7 @@ COMMIT                     -- unlock
 <li><p>Check the first design, the transaction lock in <code>lockStep</code>:</p>
 <pre><code class="language-bash">quint verify exercises/15/dblock.qnt --backend=tlc --invariant=noDuplicateResource --step=lockStep
 </code></pre>
-<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. The trace sends the request twice and ends with <code>provider |-&gt; [created |-&gt; 2]</code>.</p>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. The trace sends the request twice and ends with <code>provider = [created |-&gt; 2]</code>.</p>
 </li>
 <li><p>In the same file, write the second design, the durable lock: the actions <code>serviceReserves</code> and <code>serviceCompletes</code>.</p>
 </li>
@@ -137,25 +137,35 @@ COMMIT                     -- unlock
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action serviceReserves(p) = all {
-  s.database.lockedBy == 0, s.database.record == Idle, s.database.attempts &lt; 3,
-  s&#39; = { ...s,
-    database: { ...s.database, record: Busy, attempts: s.database.attempts + 1 },
-    instances: s.instances.set(p, { maySend: true }),
+  database.lockedBy == 0, database.record == Idle, database.attempts &lt; 3,
+  database&#39; = {
+    ...database,
+    record: Busy,
+    attempts: database.attempts + 1,
   },
+  instances&#39; = instances.set(p, { maySend: true }),
+  network&#39; = network,
+  provider&#39; = provider,
 }
 
 action serviceCompletes(p) = all {
-  s.database.record == Busy, s.network.ok.contains(p),
-  s&#39; = { ...s,
-    database: { ...s.database, record: Done },
-    network: { ...s.network, ok: s.network.ok.exclude(Set(p)) },
+  database.record == Busy, network.ok.contains(p),
+  database&#39; = {
+    ...database,
+    record: Done,
   },
+  instances&#39; = instances,
+  network&#39; = {
+    ...network,
+    ok: network.ok.exclude(Set(p)),
+  },
+  provider&#39; = provider,
 }
 </code></pre>
 <p><strong>Idea.</strong> The action <code>serviceReserves</code> has the same guards as <code>serviceLocks</code>. The difference is the update: it writes <code>record: Busy</code> and leaves <code>lockedBy</code> at 0.</p>
 <ul>
 <li>The action <code>sessionEnds</code> only resets <code>database.lockedBy</code>, so it cannot undo <code>Busy</code>.</li>
-<li>While the resource record is <code>Busy</code>, the guard <code>s.database.record == Idle</code> blocks every further <code>serviceReserves</code>.</li>
+<li>While the resource record is <code>Busy</code>, the guard <code>database.record == Idle</code> blocks every further <code>serviceReserves</code>.</li>
 <li>The action <code>serviceCompletes</code> moves the resource record to <code>Done</code>, and no action returns it to <code>Idle</code>.</li>
 </ul>
 <p>So <code>serviceReserves</code> succeeds at most once, and at most one request is ever sent. TLC checks all 8 reachable states and reports <code>[ok]</code>.</p>
@@ -163,11 +173,11 @@ action serviceCompletes(p) = all {
 <ol>
 <li><code>serviceLocks(1)</code></li>
 <li><code>serviceSends(1)</code></li>
-<li><code>providerCreates(1)</code>: <code>provider |-&gt; [created |-&gt; 1]</code></li>
+<li><code>providerCreates(1)</code>: <code>provider = [created |-&gt; 1]</code></li>
 <li><code>sessionEnds</code></li>
 <li><code>serviceLocks(1)</code></li>
 <li><code>serviceSends(1)</code></li>
-<li><code>providerCreates(1)</code>: <code>provider |-&gt; [created |-&gt; 2]</code></li>
+<li><code>providerCreates(1)</code>: <code>provider = [created |-&gt; 2]</code></li>
 </ol>
 <p>The resource record is still <code>Idle</code> after the session dies, because the transaction never committed anything. The lock was the only record of the request, and <code>sessionEnds</code> removed it. TLC uses service instance 1 for both attempts. With service instance 2 in the second attempt, the trace has the same length.</p>
 </details></section>

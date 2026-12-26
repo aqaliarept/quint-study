@@ -41,12 +41,12 @@ quint -r f.qnt::moduleName                     # REPL
 <td>sum type: <code>Seat</code> carries an <code>int</code></td>
 </tr>
 <tr>
-<td><code>type S = { n: int, seen: Set[int] }</code></td>
+<td><code>type R = { n: int, seen: Set[int] }</code></td>
 <td>record</td>
 </tr>
 <tr>
-<td><code>var s: S</code></td>
-<td>state variable</td>
+<td><code>var database: R</code></td>
+<td>state variable, one for each part of the system</td>
 </tr>
 <tr>
 <td><code>pure val Max = 3</code></td>
@@ -57,11 +57,11 @@ quint -r f.qnt::moduleName                     # REPL
 <td>function that cannot see the state</td>
 </tr>
 <tr>
-<td><code>val full = s.n == Max</code>, <code>def has(t) = ...</code></td>
+<td><code>val full = database.n == Max</code>, <code>def has(t) = ...</code></td>
 <td>reads the state</td>
 </tr>
 <tr>
-<td><code>action a(t) = all { guard, s&#39; = ... }</code></td>
+<td><code>action a(t) = all { guard, database&#39; = ..., network&#39; = ... }</code></td>
 <td>changes the state</td>
 </tr>
 <tr>
@@ -82,11 +82,11 @@ quint -r f.qnt::moduleName                     # REPL
 </tr>
 </tbody></table></div>
 <h2>Actions</h2>
-<pre><code class="language-quint">all { g1, g2, s&#39; = ... }               // all must succeed
-any { a, b }                           // one of them happens
-nondet t = S.oneOf()                   // scheduler picks; S must not be empty
-s&#39; = { ...s, n: s.n + 1 }              // change one field, keep the rest
-s&#39; = s                                 // do nothing
+<pre><code class="language-quint">all { g1, g2, database&#39; = ..., network&#39; = ... }   // all must succeed; every variable is assigned
+any { a, b }                                      // one of them happens
+nondet t = S.oneOf()                              // scheduler picks; S must not be empty
+database&#39; = { ...database, n: database.n + 1 }    // change one field, keep the rest
+network&#39; = network                                // leave a variable unchanged
 </code></pre>
 <pre><code class="language-quint">match r { | Seat(n) =&gt; n | Full =&gt; 0 }  // one branch per case; `_` matches the rest
 </code></pre>

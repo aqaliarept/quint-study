@@ -38,9 +38,9 @@ One action per thing that happens without interruption. One DB transaction is on
 ## 5. Properties to write
 
 ```quint
-invariant noDuplicateResource = s.created <= 1
-invariant effectBudget = s.created + s.ready.size() + s.inFlight.size() <= 1
-observation blockedAfterFailover = staleLeaderExists and s.phase == Unknown
+invariant noDuplicateResource = provider.created <= 1
+invariant effectBudget = provider.created + service.ready.size() + network.inFlight.size() <= 1
+observation blockedAfterFailover = staleLeaderExists and database.phase == Unknown
 ```
 
 Then add a known bug (`operatorResets`) and check that the tool reports a violation. If it does not, the model or the invariant is too weak.

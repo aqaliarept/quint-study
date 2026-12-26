@@ -75,7 +75,7 @@
 <td>the model that combines both components, with the invariant</td>
 </tr>
 </tbody></table></div>
-<p>Each module has one variable for each part of the system that it models, named like the part on the map, as the state fields of lessons 7 and 9. The module <code>storage</code> imports no other module. Its action <code>storageAccepts(e)</code> therefore cannot read <code>coordination.epoch</code> or <code>coordination.leaseOwner</code>: it knows only its own variable and the epoch <code>e</code> that arrives with a write. The module boundary enforces what a real storage can know.</p>
+<p>Each module has one variable for each part of the system that it models, named like the part on the map. The module <code>storage</code> imports no other module. Its action <code>storageAccepts(e)</code> therefore cannot read <code>coordination.epoch</code> or <code>coordination.leaseOwner</code>: it knows only its own variable and the epoch <code>e</code> that arrives with a write. The module boundary enforces what a real storage can know.</p>
 <figure class="fsm map"><svg viewBox="0 0 760 300" role="img" aria-label="The parts of the system in lesson 12: the coordination service, the service instances and the storage"><defs><marker id="map5-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map5-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map5-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="e new" d="M130.0,185.5 L130.0,109.0" marker-end="url(#map5-n)"/><path class="e skip" d="M217.1,225.0 L341.2,225.0" marker-end="url(#map5-a)"/><path class="e skip" d="M498.8,225.0 L595.0,225.0" marker-end="url(#map5-a)"/><path class="e " d="M420.0,102.3 L217.1,188.2" marker-end="url(#map5-a)"/><g class="n part "><rect x="420" y="11" width="200" height="98" rx="8"/><text class="name" x="520" y="32" text-anchor="middle">Coordination service</text><text class="sub" x="520" y="49" text-anchor="middle">holds the lease</text><path class="sep" d="M428,57 L612,57"/><text class="item " x="434" y="72">leaseOwner</text><text class="item " x="434" y="91">epoch</text></g><g class="n part "><rect x="42.900000000000006" y="185.5" width="174.2" height="79" rx="8"/><text class="name" x="130" y="206.5" text-anchor="middle">Service instances</text><text class="sub" x="130" y="223.5" text-anchor="middle">one is the leader</text><path class="sep" d="M50.900000000000006,231.5 L209.1,231.5"/><text class="item " x="56.900000000000006" y="246.5">localEpoch</text></g><g class="n part new"><rect x="65" y="11" width="130" height="98" rx="8"/><text class="name" x="130" y="32" text-anchor="middle">Storage</text><text class="sub" x="130" y="49" text-anchor="middle">the receiver</text><path class="sep" d="M73,57 L187,57"/><text class="item new" x="79" y="72">highest</text><text class="item new" x="79" y="91">log</text></g><g class="n part skip"><rect x="341.2" y="200" width="157.6" height="50" rx="8"/><text class="name" x="420" y="221" text-anchor="middle">Network</text><text class="sub" x="420" y="238" text-anchor="middle">can lose and delay</text></g><g class="n part skip"><rect x="595" y="200" width="130" height="50" rx="8"/><text class="name" x="660" y="221" text-anchor="middle">Provider</text><text class="sub" x="660" y="238" text-anchor="middle">the cloud API</text></g><text class="lbl new" x="137.0" y="143.8" text-anchor="start"><tspan x="137.0" dy="0">write with</tspan><tspan x="137.0" dy="15">epoch</tspan></text><text class="lbl " x="373.6" y="157.2" text-anchor="middle"><tspan x="373.6" dy="0">elect: lease</tspan><tspan x="373.6" dy="15">and epoch</tspan></text></svg><figcaption><strong>The parts of the system, lesson 12.</strong> New in colour: the storage, the receiver of the writes. It keeps the highest epoch that it has accepted (<code>highest</code>) and the epochs of the accepted writes in order (<code>log</code>). A service instance sends each write with its <code>localEpoch</code>. The storage cannot read the state of the coordination service. Grey and dashed: the parts that the model of exercise 12.1 leaves out.</figcaption></figure>
 
 
@@ -120,7 +120,10 @@
 <pre><code class="language-quint">action storageAccepts(e: int): bool = all {
   storage.log.length() &lt; 4,
   e &gt;= storage.highest,
-  storage&#39; = { highest: e, log: storage.log.append(e) },
+  storage&#39; = {
+    highest: e,
+    log: storage.log.append(e),
+  },
 }
 </code></pre>
 <p><strong>Before the fix.</strong> TLC reports a trace like this one: <code>coordinationElects(2)</code> gives service instance 2 epoch 1, <code>leaseExpires</code>, <code>coordinationElects(1)</code> gives service instance 1 epoch 2, service instance 1 writes with epoch 2, then service instance 2 writes with epoch 1. The log is <code>[2, 1]</code>, and <code>noStaleWrite</code> fails.</p>
@@ -137,7 +140,7 @@
 <pre><code>if (lease.isValid(epoch)) { api.execute(request) }
 </code></pre>
 <p><strong>Problem.</strong> Between the check and the call, the proxy can pause and leadership can change. This is a <dfn id="term-time-of-check-to-time-of-use">time of check to time of use</dfn> (TOCTOU) race. Checking again just before sending makes the window smaller but never removes it.</p>
-<section class="exercise"><h3>Exercise 12.2: Split the check from the call</h3><p>The model in <code>exercises/12/toctou.qnt</code> has only the proxy, the provider&#39;s API and the current epoch. The state has one field for each part of the system.</p>
+<section class="exercise"><h3>Exercise 12.2: Split the check from the call</h3><p>The model in <code>exercises/12/toctou.qnt</code> has only the proxy, the provider&#39;s API and the current epoch.</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -195,23 +198,33 @@
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action proxyChecks(e) = all {
-  e == s.coordination.active, s.provider.log.length() &lt; 4,
-  s&#39; = { ...s, proxy: { checked: s.proxy.checked.union(Set(e)) } },
+  e == coordination.active, provider.log.length() &lt; 4,
+  coordination&#39; = coordination,
+  proxy&#39; = { checked: proxy.checked.union(Set(e)) },
+  provider&#39; = provider,
 }
 action proxyForwards(e) = all {
-  s.proxy.checked.contains(e), s.provider.log.length() &lt; 4,
-  s&#39; = { ...s,
-    proxy: { checked: s.proxy.checked.exclude(Set(e)) },
-    provider: { log: s.provider.log.append(e) },
-  },
+  proxy.checked.contains(e), provider.log.length() &lt; 4,
+  coordination&#39; = coordination,
+  proxy&#39; = { checked: proxy.checked.exclude(Set(e)) },
+  provider&#39; = { log: provider.log.append(e) },
 }
 
 action step = {
   nondet e = Epochs.oneOf()
-  any { leaderChanges, proxyChecks(e), proxyForwards(e), s&#39; = s }
+  any {
+    leaderChanges,
+    proxyChecks(e),
+    proxyForwards(e),
+    all {
+      coordination&#39; = coordination,
+      proxy&#39; = proxy,
+      provider&#39; = provider,
+    },
+  }
 }
 </code></pre>
-<p><strong>Idea.</strong> The action <code>proxyChecks</code> is the <code>lease.isValid(epoch)</code> call and <code>proxyForwards</code> is <code>api.execute(request)</code>. Between the two steps, any other action can run. The action <code>proxyForwards</code> does not check <code>e == s.coordination.active</code> again, because the provider has no epoch to compare.</p>
+<p><strong>Idea.</strong> The action <code>proxyChecks</code> is the <code>lease.isValid(epoch)</code> call and <code>proxyForwards</code> is <code>api.execute(request)</code>. Between the two steps, any other action can run. The action <code>proxyForwards</code> does not check <code>e == coordination.active</code> again, because the provider has no epoch to compare.</p>
 <p><strong>What TLC finds.</strong> Before the split, TLC reports <code>[ok]</code> with 55 distinct states. After the split it reports <code>[violation]</code>. One failing sequence that TLC prints is <code>proxyChecks(1)</code>, <code>leaderChanges</code>, <code>proxyChecks(2)</code>, <code>proxyForwards(2)</code>, <code>proxyForwards(1)</code>. The request from epoch 1 passed its check while epoch 1 was active and reaches the provider after a request from epoch 2. The log is <code>[2, 1]</code>. Other runs print a similar sequence with a second <code>leaderChanges</code>, for example with the log <code>[3, 1]</code>.</p>
 <p><strong>Why another check does not help.</strong> A second <code>proxyChecks</code> just before <code>proxyForwards</code> is a separate step as well, so <code>leaderChanges</code> can still run between it and <code>proxyForwards</code>. The race is removed only if the receiver checks the epoch in the same step as the effect, as in 12.1, or if no new epoch can start while a checked request is still pending.</p>
 </details></section>

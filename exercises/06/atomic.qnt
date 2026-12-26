@@ -8,48 +8,58 @@
 module atomic {
   type Phase = Idle | Busy | Created
 
-  // One field for each part of the system, as in exercise 6.1.
-  type State = {
-    database: { phase: Phase, counter: int },         // the resource record
-    service: { ready: Set[int] },                     // the memory of the service
-    network: { inFlight: Set[int], ok: Set[int] },    // requests and replies
-    provider: { created: int },                       // the resources that exist
-  }
-  var s: State
+  var database: { phase: Phase, counter: int }         // the resource record
+  var service: { ready: Set[int] }                     // the memory of the service
+  var network: { inFlight: Set[int], ok: Set[int] }    // requests and replies
+  var provider: { created: int }                       // the resources that exist
 
   pure val Tokens = 1.to(2)
 
-  action init = s' = {
-    database: { phase: Idle, counter: 0 },
-    service: { ready: Set() },
-    network: { inFlight: Set(), ok: Set() },
-    provider: { created: 0 },
+  action init = all {
+    database' = {
+      phase: Idle,
+      counter: 0,
+    },
+    service' = { ready: Set() },
+    network' = {
+      inFlight: Set(),
+      ok: Set(),
+    },
+    provider' = { created: 0 },
   }
 
   action serviceReserves = all {
-    s.database.phase == Idle, s.database.counter < 2,
-    s' = { ...s,
-      database: { phase: Busy, counter: s.database.counter + 1 },
-      service: { ready: Set(s.database.counter + 1) },
+    database.phase == Idle, database.counter < 2,
+    database' = {
+      phase: Busy,
+      counter: database.counter + 1,
     },
+    service' = { ready: Set(database.counter + 1) },
+    network' = network,
+    provider' = provider,
   }
 
   // Looks careful: every request not sent yet is cancelled before unlocking.
   action timeoutFiresAndResets = all {
-    s.database.phase == Busy,
-    s' = { ...s,
-      database: { ...s.database, phase: Idle },
-      service: { ready: Set() },
+    database.phase == Busy,
+    database' = {
+      ...database,
+      phase: Idle,
     },
+    service' = { ready: Set() },
+    network' = network,
+    provider' = provider,
   }
 
   action serviceCallsProvider(t) = all {
-    s.database.phase == Busy, s.service.ready.contains(t),
-    s' = { ...s,
-      database: { ...s.database, phase: Created },
-      service: { ready: Set() },
-      provider: { created: s.provider.created + 1 },
+    database.phase == Busy, service.ready.contains(t),
+    database' = {
+      ...database,
+      phase: Created,
     },
+    service' = { ready: Set() },
+    network' = network,
+    provider' = { created: provider.created + 1 },
   }
 
   action step = {
@@ -57,5 +67,5 @@ module atomic {
     any { serviceReserves, timeoutFiresAndResets, serviceCallsProvider(t) }
   }
 
-  invariant noDuplicateResource = s.provider.created <= 1
+  invariant noDuplicateResource = provider.created <= 1
 }

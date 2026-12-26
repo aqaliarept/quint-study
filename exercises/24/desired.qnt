@@ -7,34 +7,44 @@
 module desired {
   pure val Workers = Set(1, 2)
 
-  // One field for each part of the system.
-  type State = {
-    database: { desired: int },       // version the user wants, grows with every edit
-    workers: int -> { read: int },    // version each worker read last, 0 = none
-    provider: {
-      applied: int,                   // version at the provider
-      newest: int,                    // history, for the invariant only: highest ever applied
-    },
+  var database: { desired: int }       // version the user wants, grows with every edit
+  var workers: int -> { read: int }    // version each worker read last, 0 = none
+  var provider: {
+    applied: int,                      // version at the provider
+    newest: int,                       // history, for the invariant only: highest ever applied
   }
-  var s: State
 
-  action init = s' = {
-    database: { desired: 1 },
-    workers: Workers.mapBy(_ => { read: 0 }),
-    provider: { applied: 0, newest: 0 },
+  action init = all {
+    database' = { desired: 1 },
+    workers' = Workers.mapBy(_ => { read: 0 }),
+    provider' = {
+      applied: 0,
+      newest: 0,
+    },
   }
 
   action userEdits = all {
-    s.database.desired < 4,
-    s' = { ...s, database: { desired: s.database.desired + 1 } },
+    database.desired < 4,
+    database' = { desired: database.desired + 1 },
+    workers' = workers,
+    provider' = provider,
   }
-  action workerReadsDesired(w) = s' = { ...s, workers: s.workers.set(w, { read: s.database.desired }) }
+  action workerReadsDesired(w) = all {
+    database' = database,
+    workers' = workers.set(w, { read: database.desired }),
+    provider' = provider,
+  }
 
   action workerApplies(w) = {
-    val v = s.workers.get(w).read
+    val v = workers.get(w).read
     all {
       v > 0,
-      s' = { ...s, provider: { applied: v, newest: if (v > s.provider.newest) v else s.provider.newest } },
+      database' = database,
+      workers' = workers,
+      provider' = {
+        applied: v,
+        newest: if (v > provider.newest) v else provider.newest,
+      },
     }
   }
 
@@ -43,5 +53,5 @@ module desired {
     any { userEdits, workerReadsDesired(w), workerApplies(w) }
   }
 
-  invariant neverGoesBack = s.provider.applied == s.provider.newest
+  invariant neverGoesBack = provider.applied == provider.newest
 }

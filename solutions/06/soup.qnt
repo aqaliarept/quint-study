@@ -1,49 +1,53 @@
-// Exercise 6.1: one record, several sets. Run: ./check 6.1
+// Exercise 6.1: one variable per part, several sets. Run: ./check 6.1
 // A token is a single-use permission to send one create request.
 module soup {
-  // One field for each part of the system. An action names the parts it changes
-  // and copies the others with ...s.
-  type State = {
-    database: { counter: int },                       // last token issued
-    service: { ready: Set[int] },                     // issued, not sent yet
-    network: { inFlight: Set[int], ok: Set[int] },    // sent, outcome unknown to us; success replies on their way back
-    provider: { created: int },                       // what really exists at the provider
-  }
-  var s: State
+  var database: { counter: int }                       // last token issued
+  var service: { ready: Set[int] }                     // issued, not sent yet
+  var network: { inFlight: Set[int], ok: Set[int] }    // sent, outcome unknown to us; success replies on their way back
+  var provider: { created: int }                       // what really exists at the provider
 
   pure val Tokens = 1.to(3)
 
-  action init = s' = {
-    database: { counter: 0 },
-    service: { ready: Set() },
-    network: { inFlight: Set(), ok: Set() },
-    provider: { created: 0 },
+  action init = all {
+    database' = { counter: 0 },
+    service' = { ready: Set() },
+    network' = {
+      inFlight: Set(),
+      ok: Set(),
+    },
+    provider' = { created: 0 },
   }
 
   action databaseIssuesToken = all {
-    s.database.counter < 3,
-    s' = { ...s,
-      database: { counter: s.database.counter + 1 },
-      service: { ready: s.service.ready.union(Set(s.database.counter + 1)) },
-    },
+    database.counter < 3,
+    database' = { counter: database.counter + 1 },
+    service' = { ready: service.ready.union(Set(database.counter + 1)) },
+    network' = network,
+    provider' = provider,
   }
 
   // The service sends the create request that carries token t.
   action serviceSends(t) = all {
-    s.service.ready.contains(t),
-    s' = { ...s,
-      service: { ready: s.service.ready.exclude(Set(t)) },
-      network: { ...s.network, inFlight: s.network.inFlight.union(Set(t)) },
+    service.ready.contains(t),
+    database' = database,
+    service' = { ready: service.ready.exclude(Set(t)) },
+    network' = {
+      ...network,
+      inFlight: network.inFlight.union(Set(t)),
     },
+    provider' = provider,
   }
 
   // The provider executes request t and answers with a success reply.
   action providerCreates(t) = all {
-    s.network.inFlight.contains(t),
-    s' = { ...s,
-      network: { inFlight: s.network.inFlight.exclude(Set(t)), ok: s.network.ok.union(Set(t)) },
-      provider: { created: s.provider.created + 1 },
+    network.inFlight.contains(t),
+    database' = database,
+    service' = service,
+    network' = {
+      inFlight: network.inFlight.exclude(Set(t)),
+      ok: network.ok.union(Set(t)),
     },
+    provider' = { created: provider.created + 1 },
   }
 
   action step = {
@@ -53,8 +57,8 @@ module soup {
 
   // A token is never in two places at once.
   invariant singleUse = and {
-    s.service.ready.intersect(s.network.inFlight) == Set(),
-    s.service.ready.intersect(s.network.ok) == Set(),
-    s.network.inFlight.intersect(s.network.ok) == Set(),
+    service.ready.intersect(network.inFlight) == Set(),
+    service.ready.intersect(network.ok) == Set(),
+    network.inFlight.intersect(network.ok) == Set(),
   }
 }

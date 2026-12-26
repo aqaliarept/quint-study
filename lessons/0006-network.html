@@ -26,11 +26,11 @@
 
 
 
-<p><strong>One field for each part of the system.</strong> From this lesson on, the state of a provisioning model is one record with one field for each part of the system, the same parts as on the map above. Each field is a record of the values that this part holds. An action names the parts that it changes and copies the others with <code>...s</code>, so the code of an action shows which parts of the system it touches.</p>
+<p><strong>One variable for each part of the system.</strong> The state has one variable for each part on the map above. Each variable is a record of the values that this part holds. Every action assigns all four variables, so its code shows which parts it changes and which it leaves as they are.</p>
 <div class="scroll"><table>
 <thead>
 <tr>
-<th>Field</th>
+<th>Variable</th>
 <th>Part of the real system</th>
 <th>What it holds</th>
 </tr>
@@ -57,12 +57,15 @@
 </tr>
 </tbody></table></div>
 <p>For example, the action in which the service sends request <code>t</code> changes two parts:</p>
-<pre><code class="language-quint">s&#39; = { ...s,
-  service: { ready: s.service.ready.exclude(Set(t)) },
-  network: { ...s.network, inFlight: s.network.inFlight.union(Set(t)) },
-}
+<pre><code class="language-quint">database&#39; = database,
+service&#39; = { ready: service.ready.exclude(Set(t)) },
+network&#39; = {
+  ...network,
+  inFlight: network.inFlight.union(Set(t)),
+},
+provider&#39; = provider,
 </code></pre>
-<p>The outer <code>...s</code> copies <code>database</code> and <code>provider</code>, and <code>...s.network</code> copies <code>ok</code>. The field <code>service</code> has only one value, so the update writes it completely.</p>
+<p>The spread <code>...network</code> copies <code>ok</code>. The record <code>service</code> has only one field, so the update writes it completely.</p>
 <p><strong>Where a request is.</strong> In the model a token is an <code>int</code>, and <code>database.counter</code> is the counter in the resource record. The provisioning models before lesson 27 have one resource, so the number alone identifies a request. Lesson 27 has several resources, and its token holds the resource and the number. The model has one set of tokens for each stage: <code>service.ready</code>, <code>network.inFlight</code> and <code>network.ok</code>.</p>
 <aside class="example"><p class="example-title">Example: Request 1 through the stages</p><p>Request 1 moves through them like this:</p>
 <div class="scroll"><table>
@@ -143,13 +146,13 @@ var msgs: Set[Msg]
 <p><strong>Model assumptions.</strong> The models of this lesson assume:</p>
 <ul>
 <li>one resource, so one resource record;</li>
-<li>the service instances are not modelled one by one: the field <code>service</code> stands for all of them, <code>service.ready</code> holds the tokens of all service instances together, and the model does not say which service instance sends a token;</li>
+<li>the service instances are not modelled one by one: the variable <code>service</code> stands for all of them, <code>service.ready</code> holds the tokens of all service instances together, and the model does not say which service instance sends a token;</li>
 <li>the provider creates the resource for every request that reaches it and never refuses one (lesson 7 adds refusals);</li>
 <li>nothing is lost: every request reaches the provider and every reply arrives (lesson 7 adds the faults);</li>
 <li>the database issues at most 3 tokens in exercise 6.1 and at most 2 in exercise 6.2, so that the model has finitely many states.</li>
 </ul>
 <h2>Exercises</h2>
-<section class="exercise"><h3>Exercise 6.1: Token transitions</h3><p>In <code>exercises/06/soup.qnt</code> the state is one record with the fields <code>database</code>, <code>service</code>, <code>network</code> and <code>provider</code>, as in the table of fields above.</p>
+<section class="exercise"><h3>Exercise 6.1: Token transitions</h3><p>In <code>exercises/06/soup.qnt</code> the state has the variables <code>database</code>, <code>service</code>, <code>network</code> and <code>provider</code> of the table above.</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -191,28 +194,34 @@ var msgs: Set[Msg]
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action serviceSends(t) = all {
-  s.service.ready.contains(t),
-  s&#39; = { ...s,
-    service: { ready: s.service.ready.exclude(Set(t)) },
-    network: { ...s.network, inFlight: s.network.inFlight.union(Set(t)) },
+  service.ready.contains(t),
+  database&#39; = database,
+  service&#39; = { ready: service.ready.exclude(Set(t)) },
+  network&#39; = {
+    ...network,
+    inFlight: network.inFlight.union(Set(t)),
   },
+  provider&#39; = provider,
 }
 
 action providerCreates(t) = all {
-  s.network.inFlight.contains(t),
-  s&#39; = { ...s,
-    network: { inFlight: s.network.inFlight.exclude(Set(t)), ok: s.network.ok.union(Set(t)) },
-    provider: { created: s.provider.created + 1 },
+  network.inFlight.contains(t),
+  database&#39; = database,
+  service&#39; = service,
+  network&#39; = {
+    inFlight: network.inFlight.exclude(Set(t)),
+    ok: network.ok.union(Set(t)),
   },
+  provider&#39; = { created: provider.created + 1 },
 }
 
 invariant singleUse = and {
-  s.service.ready.intersect(s.network.inFlight) == Set(),
-  s.service.ready.intersect(s.network.ok) == Set(),
-  s.network.inFlight.intersect(s.network.ok) == Set(),
+  service.ready.intersect(network.inFlight) == Set(),
+  service.ready.intersect(network.ok) == Set(),
+  network.inFlight.intersect(network.ok) == Set(),
 }
 </code></pre>
-<p><strong>Idea.</strong> Each action moves token <code>t</code> from one set to the next: the guard requires <code>t</code> in the source set, and the update removes it there and adds it to the target set. Because <code>serviceSends(t)</code> removes <code>t</code> from <code>service.ready</code>, a second <code>serviceSends(t)</code> is disabled, so each token is sent at most once. The action <code>providerCreates(t)</code> requires <code>t</code> in <code>network.inFlight</code>, so the provider creates nothing for a token that was never sent. The update of <code>providerCreates</code> writes the whole <code>network</code> record, because it changes both of its values. <code>singleUse</code> states that no token is in two sets at once, with one line for each of the three pairs.</p>
+<p><strong>Idea.</strong> Each action moves token <code>t</code> from one set to the next: the guard requires <code>t</code> in the source set, and the update removes it there and adds it to the target set. Because <code>serviceSends(t)</code> removes <code>t</code> from <code>service.ready</code>, a second <code>serviceSends(t)</code> is disabled, so each token is sent at most once. The action <code>providerCreates(t)</code> requires <code>t</code> in <code>network.inFlight</code>, so the provider creates nothing for a token that was never sent. The update of <code>providerCreates</code> writes the whole <code>network</code> record, because it changes both of its fields. <code>singleUse</code> states that no token is in two sets at once, with one line for each of the three pairs.</p>
 <p><strong>What the check tests.</strong> Four scenario tests for <code>serviceSends</code> and <code>providerCreates</code>, <code>singleUse</code> on the model, and three broken steps. Each broken step puts token 1 into one pair of sets, starting from the initial state where all sets are empty. An invariant that omits one pair passes the broken step for that pair. TLC finds 40 distinct states and reports <code>[ok]</code>.</p>
 </details></section>
 
@@ -264,7 +273,7 @@ invariant singleUse = and {
 <li><p>Check every reachable state again:</p>
 <pre><code class="language-bash">quint verify exercises/06/atomic.qnt --backend=tlc --invariant=noDuplicateResource
 </code></pre>
-<p><strong>Expected after the split:</strong> a violation: <code>[violation] Found an issue</code> and a counterexample of about 9 states whose last state has <code>provider |-&gt; [created |-&gt; 2]</code>. If it still prints <code>[ok] No violation found</code>, <code>serviceCallsProvider</code> is still in <code>step</code>, or one of the three new actions is missing from it.</p>
+<p><strong>Expected after the split:</strong> a violation: <code>[violation] Found an issue</code> and a counterexample of about 9 states whose last state has <code>provider = [created |-&gt; 2]</code>. If it still prints <code>[ok] No violation found</code>, <code>serviceCallsProvider</code> is still in <code>step</code>, or one of the three new actions is missing from it.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 6.2
@@ -275,27 +284,39 @@ invariant singleUse = and {
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action serviceSends(t) = all {
-  s.service.ready.contains(t),
-  s&#39; = { ...s,
-    service: { ready: s.service.ready.exclude(Set(t)) },
-    network: { ...s.network, inFlight: s.network.inFlight.union(Set(t)) },
+  service.ready.contains(t),
+  database&#39; = database,
+  service&#39; = { ready: service.ready.exclude(Set(t)) },
+  network&#39; = {
+    ...network,
+    inFlight: network.inFlight.union(Set(t)),
   },
+  provider&#39; = provider,
 }
 
 action providerCreates(t) = all {
-  s.network.inFlight.contains(t),
-  s&#39; = { ...s,
-    network: { inFlight: s.network.inFlight.exclude(Set(t)), ok: s.network.ok.union(Set(t)) },
-    provider: { created: s.provider.created + 1 },
+  network.inFlight.contains(t),
+  database&#39; = database,
+  service&#39; = service,
+  network&#39; = {
+    inFlight: network.inFlight.exclude(Set(t)),
+    ok: network.ok.union(Set(t)),
   },
+  provider&#39; = { created: provider.created + 1 },
 }
 
 action serviceReadsSuccess(t) = all {
-  s.database.phase == Busy, s.network.ok.contains(t),
-  s&#39; = { ...s,
-    database: { ...s.database, phase: Created },
-    network: { ...s.network, ok: s.network.ok.exclude(Set(t)) },
+  database.phase == Busy, network.ok.contains(t),
+  database&#39; = {
+    ...database,
+    phase: Created,
   },
+  service&#39; = service,
+  network&#39; = {
+    ...network,
+    ok: network.ok.exclude(Set(t)),
+  },
+  provider&#39; = provider,
 }
 
 action step = {
@@ -312,11 +333,11 @@ action step = {
 <li><code>timeoutFiresAndResets</code></li>
 <li><code>serviceReserves</code></li>
 <li><code>serviceSends(2)</code></li>
-<li><code>providerCreates(2)</code>, ending with <code>provider |-&gt; [created |-&gt; 2]</code></li>
+<li><code>providerCreates(2)</code>, ending with <code>provider = [created |-&gt; 2]</code></li>
 </ol>
 <p>The order and length differ between runs, but every counterexample ends with two resources.
 The protocol had this bug from the start. The atomic model could not represent it, because in that model no timeout can happen between sending and creating.</p>
-<p><strong>What the check tests.</strong> After <code>serviceReserves</code>, the actions <code>serviceSends(1)</code>, <code>providerCreates(1)</code> and <code>serviceReadsSuccess(1)</code> must be three separate steps with the expected intermediate states. After <code>serviceSends(1)</code>, <code>timeoutFiresAndResets</code> must still leave token 1 in <code>network.inFlight</code>. The command <code>quint run</code> must find a state with <code>s.provider.created &gt; 1</code>.</p>
+<p><strong>What the check tests.</strong> After <code>serviceReserves</code>, the actions <code>serviceSends(1)</code>, <code>providerCreates(1)</code> and <code>serviceReadsSuccess(1)</code> must be three separate steps with the expected intermediate states. After <code>serviceSends(1)</code>, <code>timeoutFiresAndResets</code> must still leave token 1 in <code>network.inFlight</code>. The command <code>quint run</code> must find a state with <code>provider.created &gt; 1</code>.</p>
 </details></section>
 
 

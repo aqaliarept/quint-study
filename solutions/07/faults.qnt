@@ -3,91 +3,138 @@
 module faults {
   type Phase = Idle | Busy | Unknown | Created
 
-  // One field for each part of the system. An action names the parts it changes
-  // and copies the others with ...s.
-  type State = {
-    database: { phase: Phase, counter: int, active: int },             // the resource record
-    service: { ready: Set[int] },                                      // the memory of the service
-    network: { inFlight: Set[int], ok: Set[int], failed: Set[int] },   // requests and replies
-    provider: { created: int },                                        // the resources that exist
-  }
-  var s: State
+  var database: { phase: Phase, counter: int, active: int }          // the resource record
+  var service: { ready: Set[int] }                                   // the memory of the service
+  var network: { inFlight: Set[int], ok: Set[int], failed: Set[int] } // requests and replies
+  var provider: { created: int }                                     // the resources that exist
 
   pure val Tokens = 1.to(3)
 
-  action init = s' = {
-    database: { phase: Idle, counter: 0, active: 0 },
-    service: { ready: Set() },
-    network: { inFlight: Set(), ok: Set(), failed: Set() },
-    provider: { created: 0 },
+  action init = all {
+    database' = {
+      phase: Idle,
+      counter: 0,
+      active: 0,
+    },
+    service' = { ready: Set() },
+    network' = {
+      inFlight: Set(),
+      ok: Set(),
+      failed: Set(),
+    },
+    provider' = { created: 0 },
   }
 
   action serviceReserves = all {
-    s.database.phase == Idle, s.database.counter < 3,
-    s' = { ...s,
-      database: { phase: Busy, counter: s.database.counter + 1, active: s.database.counter + 1 },
-      service: { ready: s.service.ready.union(Set(s.database.counter + 1)) },
+    database.phase == Idle, database.counter < 3,
+    database' = {
+      phase: Busy,
+      counter: database.counter + 1,
+      active: database.counter + 1,
     },
+    service' = { ready: service.ready.union(Set(database.counter + 1)) },
+    network' = network,
+    provider' = provider,
   }
   action serviceSends(t) = all {
-    s.service.ready.contains(t),
-    s' = { ...s,
-      service: { ready: s.service.ready.exclude(Set(t)) },
-      network: { ...s.network, inFlight: s.network.inFlight.union(Set(t)) },
+    service.ready.contains(t),
+    database' = database,
+    service' = { ready: service.ready.exclude(Set(t)) },
+    network' = {
+      ...network,
+      inFlight: network.inFlight.union(Set(t)),
     },
+    provider' = provider,
   }
   action providerCreates(t) = all {
-    s.network.inFlight.contains(t),
-    s' = { ...s,
-      network: { ...s.network, inFlight: s.network.inFlight.exclude(Set(t)), ok: s.network.ok.union(Set(t)) },
-      provider: { created: s.provider.created + 1 },
+    network.inFlight.contains(t),
+    database' = database,
+    service' = service,
+    network' = {
+      ...network,
+      inFlight: network.inFlight.exclude(Set(t)),
+      ok: network.ok.union(Set(t)),
     },
+    provider' = { created: provider.created + 1 },
   }
   action serviceReadsSuccess(t) = all {
-    t == s.database.active, s.network.ok.contains(t), s.database.phase.in(Set(Busy, Unknown)),
-    s' = { ...s,
-      database: { ...s.database, phase: Created, active: 0 },
-      network: { ...s.network, ok: s.network.ok.exclude(Set(t)) },
+    t == database.active, network.ok.contains(t), database.phase.in(Set(Busy, Unknown)),
+    database' = {
+      ...database,
+      phase: Created,
+      active: 0,
     },
+    service' = service,
+    network' = {
+      ...network,
+      ok: network.ok.exclude(Set(t)),
+    },
+    provider' = provider,
   }
 
   // --- 7.1: three faults ---
 
   // The service crashes after the database commit and before it sends the request.
   action serviceCrashesBeforeSend(t) = all {
-    s.service.ready.contains(t),
-    s' = { ...s, service: { ready: s.service.ready.exclude(Set(t)) } },
+    service.ready.contains(t),
+    database' = database,
+    service' = { ready: service.ready.exclude(Set(t)) },
+    network' = network,
+    provider' = provider,
   }
 
   // The reply to request t is lost in the network, or the service crashes
   // while it waits for the reply.
   action replyLost(t) = all {
-    s.network.ok.contains(t) or s.network.failed.contains(t),
-    s' = { ...s,
-      network: { ...s.network, ok: s.network.ok.exclude(Set(t)), failed: s.network.failed.exclude(Set(t)) },
+    network.ok.contains(t) or network.failed.contains(t),
+    database' = database,
+    service' = service,
+    network' = {
+      ...network,
+      ok: network.ok.exclude(Set(t)),
+      failed: network.failed.exclude(Set(t)),
     },
+    provider' = provider,
   }
 
   // The service stops waiting for the reply.
   action timeoutFires = all {
-    s.database.phase == Busy,
-    s' = { ...s, database: { ...s.database, phase: Unknown } },
+    database.phase == Busy,
+    database' = {
+      ...database,
+      phase: Unknown,
+    },
+    service' = service,
+    network' = network,
+    provider' = provider,
   }
 
   // --- 7.2: definitive failure ---
 
   // The provider refuses request t for good.
   action providerRefuses(t) = all {
-    s.network.inFlight.contains(t),
-    s' = { ...s,
-      network: { ...s.network, inFlight: s.network.inFlight.exclude(Set(t)), failed: s.network.failed.union(Set(t)) },
+    network.inFlight.contains(t),
+    database' = database,
+    service' = service,
+    network' = {
+      ...network,
+      inFlight: network.inFlight.exclude(Set(t)),
+      failed: network.failed.union(Set(t)),
     },
+    provider' = provider,
   }
 
   // The service reads a refusal for request t.
   action serviceReadsRefusal(t) = all {
-    t == s.database.active, s.network.failed.contains(t), s.database.phase.in(Set(Busy, Unknown)),
-    s' = { ...s, database: { ...s.database, phase: Idle, active: 0 } },
+    t == database.active, network.failed.contains(t), database.phase.in(Set(Busy, Unknown)),
+    database' = {
+      ...database,
+      phase: Idle,
+      active: 0,
+    },
+    service' = service,
+    network' = network,
+    provider' = provider,
   }
 
   action step = {
@@ -99,8 +146,8 @@ module faults {
     }
   }
 
-  invariant noDuplicateResource = s.provider.created <= 1
+  invariant noDuplicateResource = provider.created <= 1
   // The resource record waits for a request exactly when it holds the request's token.
-  invariant activeMeansWaiting = (s.database.active != 0) iff s.database.phase.in(Set(Busy, Unknown))
-  observation provisioned = s.database.phase == Created   // the work can be done
+  invariant activeMeansWaiting = (database.active != 0) iff database.phase.in(Set(Busy, Unknown))
+  observation provisioned = database.phase == Created   // the work can be done
 }

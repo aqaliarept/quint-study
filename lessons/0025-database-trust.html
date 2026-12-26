@@ -25,7 +25,7 @@
 <div class="scroll"><table>
 <thead>
 <tr>
-<th>Field</th>
+<th>Variable</th>
 <th>Part of the real system</th>
 <th>What it holds</th>
 </tr>
@@ -80,9 +80,15 @@
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action databaseAcknowledges = all {
-  s.service.waiting,
-  s.database.standby == s.database.primary,   // the new guard
-  s&#39; = { ...s, service: { waiting: false, grants: s.service.grants + 1, acked: s.database.primary.counter } },
+  service.waiting,
+  database.standby == database.primary,   // the new guard
+  database&#39; = database,
+  service&#39; = {
+    waiting: false,
+    grants: service.grants + 1,
+    acked: database.primary.counter,
+  },
+  provider&#39; = provider,
 }
 </code></pre>
 <p><strong>The lost commit.</strong> Without the guard, TLC finds this sequence (the printed trace may begin with an extra <code>databaseFailsOver</code>):</p>

@@ -8,32 +8,47 @@ module gate {
   import logic.* from "./logic"
   export logic.*
 
-  // One field for each part of the system. Each service instance has its own entry in instances.
-  type State = {
-    coordination: { leaseOwner: int, leaseEpoch: int },  // the election
-    instances: int -> { localEpoch: int },               // the epoch each service instance was given
-    database: {
-      record: ResourceRecord,  // the resource record
-      grantedTo: int,          // service instance that got the latest token (only for grantInGap)
-    },
+  // Each service instance has its own entry in instances.
+  var coordination: { leaseOwner: int, leaseEpoch: int }  // the election
+  var instances: int -> { localEpoch: int }               // the epoch each service instance was given
+  var database: {
+    record: ResourceRecord,  // the resource record
+    grantedTo: int,          // service instance that got the latest token (only for grantInGap)
   }
-  var s: State
 
-  action init = s' = {
-    coordination: { leaseOwner: 0, leaseEpoch: 0 },
-    instances: ServiceInstances.mapBy(_ => { localEpoch: 0 }),
-    database: { record: { epoch: 0, counter: 0, phase: Idle }, grantedTo: 0 },
+  action init = all {
+    coordination' = {
+      leaseOwner: 0,
+      leaseEpoch: 0,
+    },
+    instances' = ServiceInstances.mapBy(_ => { localEpoch: 0 }),
+    database' = {
+      record: {
+        epoch: 0,
+        counter: 0,
+        phase: Idle,
+      },
+      grantedTo: 0,
+    },
   }
 
   action coordinationElects(p) = all {
-    s.coordination.leaseOwner == 0, s.coordination.leaseEpoch < 3,
-    s' = { ...s,
-      coordination: { leaseOwner: p, leaseEpoch: s.coordination.leaseEpoch + 1 },
-      instances: s.instances.set(p, { localEpoch: s.coordination.leaseEpoch + 1 }),
+    coordination.leaseOwner == 0, coordination.leaseEpoch < 3,
+    coordination' = {
+      leaseOwner: p,
+      leaseEpoch: coordination.leaseEpoch + 1,
     },
+    instances' = instances.set(p, { localEpoch: coordination.leaseEpoch + 1 }),
+    database' = database,
   }
   action leaseExpires = all {
-    s.coordination.leaseOwner != 0, s' = { ...s, coordination: { ...s.coordination, leaseOwner: 0 } },
+    coordination.leaseOwner != 0,
+    coordination' = {
+      ...coordination,
+      leaseOwner: 0,
+    },
+    instances' = instances,
+    database' = database,
   }
 
   // 17.2 (a): service instance p registers its epoch in the database, so that the database
@@ -41,36 +56,74 @@ module gate {
   // A request of an older leader may still be running at this moment.
   action serviceActivates(p) = all {
 //S
-    s.instances.get(p).localEpoch > s.database.record.epoch,
-    s' = { ...s,
-      database: { ...s.database, record: { ...s.database.record, epoch: s.instances.get(p).localEpoch } },
+    instances.get(p).localEpoch > database.record.epoch,
+    coordination' = coordination,
+    instances' = instances,
+    database' = {
+      ...database,
+      record: {
+        ...database.record,
+        epoch: instances.get(p).localEpoch,
+      },
     },
 //T
-    false, s' = { ...s }, // TODO
+    false, // TODO
+    coordination' = coordination,
+    instances' = instances,
+    database' = database,
 //E
   }
 
   action serviceRequestsToken(p) = all {
-    s.instances.get(p).localEpoch > 0, s.database.record.counter < 3,
-    match answer(s.database.record, s.instances.get(p).localEpoch) {
-      | Granted(n) => s' = { ...s,
-          database: { record: { ...s.database.record, counter: n, phase: Busy }, grantedTo: p },
+    instances.get(p).localEpoch > 0, database.record.counter < 3,
+    match answer(database.record, instances.get(p).localEpoch) {
+      | Granted(n) => all {
+          coordination' = coordination,
+          instances' = instances,
+          database' = {
+            record: {
+              ...database.record,
+              counter: n,
+              phase: Busy,
+            },
+            grantedTo: p,
+          },
         }
-      | _ => s' = s     // refused: nothing changes
+      | _ => all {     // refused: nothing changes
+          coordination' = coordination,
+          instances' = instances,
+          database' = database,
+        }
     },
   }
 
   // The running request finishes, and its outcome is recorded.
   action requestCompletes = all {
-    s.database.record.phase == Busy,
-    s' = { ...s, database: { ...s.database, record: { ...s.database.record, phase: Idle } } },
+    database.record.phase == Busy,
+    coordination' = coordination,
+    instances' = instances,
+    database' = {
+      ...database,
+      record: {
+        ...database.record,
+        phase: Idle,
+      },
+    },
   }
 
   action step = {
     nondet p = ServiceInstances.oneOf()
     any {
-      coordinationElects(p), leaseExpires, serviceActivates(p), serviceRequestsToken(p),
-      requestCompletes, s' = s,
+      coordinationElects(p),
+      leaseExpires,
+      serviceActivates(p),
+      serviceRequestsToken(p),
+      requestCompletes,
+      all {
+        coordination' = coordination,
+        instances' = instances,
+        database' = database,
+      },
     }
   }
 
@@ -78,9 +131,9 @@ module gate {
   // and its request is still running.
 //S
   observation grantInGap = and {
-    s.database.record.phase == Busy,
+    database.record.phase == Busy,
     ServiceInstances.exists(p =>
-      p == s.database.grantedTo and s.instances.get(p).localEpoch < s.coordination.leaseEpoch),
+      p == database.grantedTo and instances.get(p).localEpoch < coordination.leaseEpoch),
   }
 //T
   observation grantInGap = false // TODO
@@ -88,18 +141,23 @@ module gate {
 
   // 17.2 (c): the database never holds an epoch that the election did not issue.
 //S
-  invariant onlyIssuedEpochs = s.database.record.epoch <= s.coordination.leaseEpoch
+  invariant onlyIssuedEpochs = database.record.epoch <= coordination.leaseEpoch
 //T
   invariant onlyIssuedEpochs = true // TODO
 //E
 
   // The forbidden shortcut: after StaleLeader, a service instance invents its own new epoch.
   action serviceSelfPromotes(p) = all {
-    s.instances.get(p).localEpoch > 0, s.instances.get(p).localEpoch < s.database.record.epoch,
-    s.database.record.epoch < 4,
-    s' = { ...s,
-      instances: s.instances.set(p, { localEpoch: s.database.record.epoch + 1 }),
-      database: { ...s.database, record: { ...s.database.record, epoch: s.database.record.epoch + 1 } },
+    instances.get(p).localEpoch > 0, instances.get(p).localEpoch < database.record.epoch,
+    database.record.epoch < 4,
+    coordination' = coordination,
+    instances' = instances.set(p, { localEpoch: database.record.epoch + 1 }),
+    database' = {
+      ...database,
+      record: {
+        ...database.record,
+        epoch: database.record.epoch + 1,
+      },
     },
   }
   action selfPromoteStep = {

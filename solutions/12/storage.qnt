@@ -7,13 +7,19 @@ module storage {
     log: List[int],    // epochs of accepted writes, in order
   }
 
-  action init = storage' = { highest: 0, log: List() }
+  action init = storage' = {
+    highest: 0,
+    log: List(),
+  }
 
   // 12.1: accept a write with epoch e only if no newer epoch was accepted.
   action storageAccepts(e: int): bool = all {
     storage.log.length() < 4,
     e >= storage.highest,
-    storage' = { highest: e, log: storage.log.append(e) },
+    storage' = {
+      highest: e,
+      log: storage.log.append(e),
+    },
   }
 
   action stutter = storage' = storage

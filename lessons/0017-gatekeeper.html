@@ -97,11 +97,11 @@
 </tr>
 </tbody></table></div>
 <p>The function <code>answer</code> takes the resource record and an epoch and returns an answer, so it can be tested without any state. The action <code>serviceRequestsToken</code> in <code>gate</code> calls it with the current resource record.</p>
-<p>The state in <code>gate</code> has one field for each part of the system, as in lesson 9:</p>
+<p>The state in <code>gate</code>:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
-<th>Field</th>
+<th>Variable</th>
 <th>Part of the real system</th>
 <th>What it holds</th>
 </tr>
@@ -188,22 +188,31 @@
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action serviceActivates(p) = all {
-  s.instances.get(p).localEpoch &gt; s.database.record.epoch,
-  s&#39; = { ...s,
-    database: { ...s.database, record: { ...s.database.record, epoch: s.instances.get(p).localEpoch } },
+  instances.get(p).localEpoch &gt; database.record.epoch,
+  coordination&#39; = coordination,
+  instances&#39; = instances,
+  database&#39; = {
+    ...database,
+    record: {
+      ...database.record,
+      epoch: instances.get(p).localEpoch,
+    },
   },
 }
 
 observation grantInGap = and {
-  s.database.record.phase == Busy,
+  database.record.phase == Busy,
   ServiceInstances.exists(p =&gt;
-    p == s.database.grantedTo and s.instances.get(p).localEpoch &lt; s.coordination.leaseEpoch),
+    p == database.grantedTo and instances.get(p).localEpoch &lt; coordination.leaseEpoch),
 }
 
-invariant onlyIssuedEpochs = s.database.record.epoch &lt;= s.coordination.leaseEpoch
+invariant onlyIssuedEpochs = database.record.epoch &lt;= coordination.leaseEpoch
 </code></pre>
 <p><strong><code>serviceActivates</code>.</strong> The guard <code>&gt;</code> makes registration move only forwards. Without this guard, service instance 1 could register epoch 1 again after service instance 2 registered epoch 2, and the resource record would accept service instance 1&#39;s requests once more. The new resource record is built with the spread:</p>
-<pre><code class="language-quint">{ ...s.database.record, epoch: s.instances.get(p).localEpoch }
+<pre><code class="language-quint">{
+  ...database.record,
+  epoch: instances.get(p).localEpoch,
+}
 </code></pre>
 <p>The spread copies <code>counter</code> and <code>phase</code>, so a <code>Busy</code> resource record stays <code>Busy</code> while the old request may still be running.</p>
 <p><strong><code>grantInGap</code>.</strong> It describes the window between election and activation:</p>

@@ -16,22 +16,32 @@ module provisioning {
   pure val Tokens = tuples(Resources, 1.to(MaxAttempt))
     .map(((r, a)) => { resource: r, attempt: a })
 
-  // One field for each part of the system.
-  type State = {
-    coordination: { leaseOwner: int, leaseEpoch: int },       // the coordination service (Kubernetes)
-    instances: int -> { localEpoch: int },                    // one entry per service instance
-    database: { dbEpoch: int, records: str -> ResourceRecord },   // the database (PostgreSQL)
-    service: { ready: Set[Token] },   // tokens not sent yet; any service instance can send them
-    network: { inFlight: Set[Token], ok: Set[Token], failed: Set[Token] },
-    provider: { created: str -> int },
-  }
-  var s: State
+  var coordination: { leaseOwner: int, leaseEpoch: int }       // the coordination service (Kubernetes)
+  var instances: int -> { localEpoch: int }                    // one entry per service instance
+  var database: { dbEpoch: int, records: str -> ResourceRecord }   // the database (PostgreSQL)
+  var service: { ready: Set[Token] }   // tokens not sent yet; any service instance can send them
+  var network: { inFlight: Set[Token], ok: Set[Token], failed: Set[Token] }
+  var provider: { created: str -> int }
 
-  // TODO: initial, init, the actions, step, operatorResets(r), unsafeStep,
-  //       two invariants and two observations.
-  // Start with initial, init and coordinationElects, typecheck, then grow one action at a time.
-  action init = s' = s
-  action step = s' = s
+  // TODO: init, the actions, step, operatorResets(r),
+  //       unsafeStep, two invariants and two observations.
+  // Start with init and coordinationElects, typecheck, then grow one action at a time.
+  action init = all {
+    coordination' = coordination,
+    instances' = instances,
+    database' = database,
+    service' = service,
+    network' = network,
+    provider' = provider,
+  }
+  action step = all {
+    coordination' = coordination,
+    instances' = instances,
+    database' = database,
+    service' = service,
+    network' = network,
+    provider' = provider,
+  }
 }
 
 // The configuration of the requirements: two service instances, two resources, two epochs, two attempts.

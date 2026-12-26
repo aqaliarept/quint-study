@@ -16,123 +16,204 @@ module provisioning {
   pure val Tokens = tuples(Resources, 1.to(MaxAttempt))
     .map(((r, a)) => { resource: r, attempt: a })
 
-  // One field for each part of the system.
-  type State = {
-    coordination: { leaseOwner: int, leaseEpoch: int },       // the coordination service (Kubernetes)
-    instances: int -> { localEpoch: int },                    // one entry per service instance
-    database: { dbEpoch: int, records: str -> ResourceRecord },   // the database (PostgreSQL)
-    service: { ready: Set[Token] },   // tokens not sent yet; any service instance can send them
-    network: { inFlight: Set[Token], ok: Set[Token], failed: Set[Token] },
-    provider: { created: str -> int },
-  }
-  var s: State
+  var coordination: { leaseOwner: int, leaseEpoch: int }       // the coordination service (Kubernetes)
+  var instances: int -> { localEpoch: int }                    // one entry per service instance
+  var database: { dbEpoch: int, records: str -> ResourceRecord }   // the database (PostgreSQL)
+  var service: { ready: Set[Token] }   // tokens not sent yet; any service instance can send them
+  var network: { inFlight: Set[Token], ok: Set[Token], failed: Set[Token] }
+  var provider: { created: str -> int }
 
 //S
-  pure val initial: State = {
-    coordination: { leaseOwner: 0, leaseEpoch: 0 },
-    instances: ServiceInstances.mapBy(_ => { localEpoch: 0 }),
-    database: { dbEpoch: 0, records: Resources.mapBy(_ => { phase: Idle, attempt: 0 }) },
-    service: { ready: Set() },
-    network: { inFlight: Set(), ok: Set(), failed: Set() },
-    provider: { created: Resources.mapBy(_ => 0) },
+  action init = all {
+    coordination' = {
+      leaseOwner: 0,
+      leaseEpoch: 0,
+    },
+    instances' = ServiceInstances.mapBy(_ => { localEpoch: 0 }),
+    database' = {
+      dbEpoch: 0,
+      records: Resources.mapBy(_ => { phase: Idle, attempt: 0 }),
+    },
+    service' = { ready: Set() },
+    network' = {
+      inFlight: Set(),
+      ok: Set(),
+      failed: Set(),
+    },
+    provider' = { created: Resources.mapBy(_ => 0) },
   }
 
-  action init = s' = initial
-
   action coordinationElects(p) = all {
-    s.coordination.leaseOwner == 0, s.coordination.leaseEpoch < MaxEpoch,
-    s' = { ...s,
-      coordination: { leaseOwner: p, leaseEpoch: s.coordination.leaseEpoch + 1 },
-      instances: s.instances.set(p, { localEpoch: s.coordination.leaseEpoch + 1 }),
+    coordination.leaseOwner == 0, coordination.leaseEpoch < MaxEpoch,
+    coordination' = {
+      leaseOwner: p,
+      leaseEpoch: coordination.leaseEpoch + 1,
     },
+    instances' = instances.set(p, { localEpoch: coordination.leaseEpoch + 1 }),
+    database' = database,
+    service' = service,
+    network' = network,
+    provider' = provider,
   }
 
   action leaseExpires = all {
-    s.coordination.leaseOwner != 0,
-    s' = { ...s, coordination: { ...s.coordination, leaseOwner: 0 } },
+    coordination.leaseOwner != 0,
+    coordination' = {
+      ...coordination,
+      leaseOwner: 0,
+    },
+    instances' = instances,
+    database' = database,
+    service' = service,
+    network' = network,
+    provider' = provider,
   }
 
   action serviceActivates(p) = all {
-    s.instances.get(p).localEpoch > s.database.dbEpoch,
-    s' = { ...s, database: { ...s.database, dbEpoch: s.instances.get(p).localEpoch } },
+    instances.get(p).localEpoch > database.dbEpoch,
+    coordination' = coordination,
+    instances' = instances,
+    database' = {
+      ...database,
+      dbEpoch: instances.get(p).localEpoch,
+    },
+    service' = service,
+    network' = network,
+    provider' = provider,
   }
 
   action serviceReserves(p, r) = {
-    val record = s.database.records.get(r)
+    val record = database.records.get(r)
     val n = record.attempt + 1
     all {
-      s.instances.get(p).localEpoch > 0, s.instances.get(p).localEpoch == s.database.dbEpoch,
+      instances.get(p).localEpoch > 0, instances.get(p).localEpoch == database.dbEpoch,
       record.phase == Idle, record.attempt < MaxAttempt,
-      s' = { ...s,
-        database: { ...s.database, records: s.database.records.set(r, { phase: Busy, attempt: n }) },
-        service: { ready: s.service.ready.union(Set({ resource: r, attempt: n })) },
+      coordination' = coordination,
+      instances' = instances,
+      database' = {
+        ...database,
+        records: database.records.set(r, { phase: Busy, attempt: n }),
       },
+      service' = { ready: service.ready.union(Set({ resource: r, attempt: n })) },
+      network' = network,
+      provider' = provider,
     }
   }
 
   action serviceSends(t) = all {
-    s.service.ready.contains(t),
-    s' = { ...s,
-      service: { ready: s.service.ready.exclude(Set(t)) },
-      network: { ...s.network, inFlight: s.network.inFlight.union(Set(t)) },
+    service.ready.contains(t),
+    coordination' = coordination,
+    instances' = instances,
+    database' = database,
+    service' = { ready: service.ready.exclude(Set(t)) },
+    network' = {
+      ...network,
+      inFlight: network.inFlight.union(Set(t)),
     },
+    provider' = provider,
   }
 
   action providerCreates(t) = all {
-    s.network.inFlight.contains(t),
-    s' = { ...s,
-      network: { ...s.network, inFlight: s.network.inFlight.exclude(Set(t)), ok: s.network.ok.union(Set(t)) },
-      provider: { created: s.provider.created.setBy(t.resource, n => n + 1) },
+    network.inFlight.contains(t),
+    coordination' = coordination,
+    instances' = instances,
+    database' = database,
+    service' = service,
+    network' = {
+      ...network,
+      inFlight: network.inFlight.exclude(Set(t)),
+      ok: network.ok.union(Set(t)),
     },
+    provider' = { created: provider.created.setBy(t.resource, n => n + 1) },
   }
 
   action providerRefuses(t) = all {
-    s.network.inFlight.contains(t),
-    s' = { ...s,
-      network: { ...s.network, inFlight: s.network.inFlight.exclude(Set(t)), failed: s.network.failed.union(Set(t)) },
+    network.inFlight.contains(t),
+    coordination' = coordination,
+    instances' = instances,
+    database' = database,
+    service' = service,
+    network' = {
+      ...network,
+      inFlight: network.inFlight.exclude(Set(t)),
+      failed: network.failed.union(Set(t)),
     },
+    provider' = provider,
   }
 
   // Is t the operation that its resource record is waiting for?
   def isPending(t) = {
-    val record = s.database.records.get(t.resource)
+    val record = database.records.get(t.resource)
     record.phase.in(Set(Busy, Unknown)) and record.attempt == t.attempt
   }
 
   action serviceReadsSuccess(t) = all {
-    isPending(t), s.network.ok.contains(t),
-    s' = { ...s,
-      network: { ...s.network, ok: s.network.ok.exclude(Set(t)) },
-      database: { ...s.database,
-        records: s.database.records.set(t.resource, { phase: Created, attempt: t.attempt }) },
+    isPending(t), network.ok.contains(t),
+    coordination' = coordination,
+    instances' = instances,
+    database' = {
+      ...database,
+      records: database.records.set(t.resource, { phase: Created, attempt: t.attempt }),
     },
+    service' = service,
+    network' = {
+      ...network,
+      ok: network.ok.exclude(Set(t)),
+    },
+    provider' = provider,
   }
 
   action serviceReadsRefusal(t) = all {
-    isPending(t), s.network.failed.contains(t),
-    s' = { ...s,
-      network: { ...s.network, failed: s.network.failed.exclude(Set(t)) },
-      database: { ...s.database,
-        records: s.database.records.set(t.resource, { phase: Idle, attempt: t.attempt }) },
+    isPending(t), network.failed.contains(t),
+    coordination' = coordination,
+    instances' = instances,
+    database' = {
+      ...database,
+      records: database.records.set(t.resource, { phase: Idle, attempt: t.attempt }),
     },
+    service' = service,
+    network' = {
+      ...network,
+      failed: network.failed.exclude(Set(t)),
+    },
+    provider' = provider,
   }
 
   action serviceCrashesBeforeSend(t) = all {
-    s.service.ready.contains(t),
-    s' = { ...s, service: { ready: s.service.ready.exclude(Set(t)) } },
+    service.ready.contains(t),
+    coordination' = coordination,
+    instances' = instances,
+    database' = database,
+    service' = { ready: service.ready.exclude(Set(t)) },
+    network' = network,
+    provider' = provider,
   }
 
   action replyLost(t) = all {
-    s.network.ok.contains(t) or s.network.failed.contains(t),
-    s' = { ...s,
-      network: { ...s.network, ok: s.network.ok.exclude(Set(t)), failed: s.network.failed.exclude(Set(t)) },
+    network.ok.contains(t) or network.failed.contains(t),
+    coordination' = coordination,
+    instances' = instances,
+    database' = database,
+    service' = service,
+    network' = {
+      ...network,
+      ok: network.ok.exclude(Set(t)),
+      failed: network.failed.exclude(Set(t)),
     },
+    provider' = provider,
   }
 
   action timeoutFires(r) = all {
-    s.database.records.get(r).phase == Busy,
-    s' = { ...s, database: { ...s.database,
-      records: s.database.records.setBy(r, record => { ...record, phase: Unknown }) } },
+    database.records.get(r).phase == Busy,
+    coordination' = coordination,
+    instances' = instances,
+    database' = {
+      ...database,
+      records: database.records.setBy(r, record => { ...record, phase: Unknown }),
+    },
+    service' = service,
+    network' = network,
+    provider' = provider,
   }
 
   action step = {
@@ -144,15 +225,29 @@ module provisioning {
       serviceSends(t), providerCreates(t), providerRefuses(t),
       serviceReadsSuccess(t), serviceReadsRefusal(t),
       serviceCrashesBeforeSend(t), replyLost(t), timeoutFires(r),
-      s' = s,
+      all {
+        coordination' = coordination,
+        instances' = instances,
+        database' = database,
+        service' = service,
+        network' = network,
+        provider' = provider,
+      },
     }
   }
 
   // An operator resets an Unknown resource record by hand, without evidence.
   action operatorResets(r) = all {
-    s.database.records.get(r).phase == Unknown,
-    s' = { ...s, database: { ...s.database,
-      records: s.database.records.setBy(r, record => { ...record, phase: Idle }) } },
+    database.records.get(r).phase == Unknown,
+    coordination' = coordination,
+    instances' = instances,
+    database' = {
+      ...database,
+      records: database.records.setBy(r, record => { ...record, phase: Idle }),
+    },
+    service' = service,
+    network' = network,
+    provider' = provider,
   }
 
   action unsafeStep = {
@@ -160,22 +255,36 @@ module provisioning {
     any { step, operatorResets(r) }
   }
 
-  invariant noDuplicateResource = Resources.forall(r => s.provider.created.get(r) <= 1)
+  invariant noDuplicateResource = Resources.forall(r => provider.created.get(r) <= 1)
 
   invariant effectBudget = Resources.forall(r =>
-    s.provider.created.get(r)
-      + s.service.ready.union(s.network.inFlight).filter(t => t.resource == r).size() <= 1)
+    provider.created.get(r)
+      + service.ready.union(network.inFlight).filter(t => t.resource == r).size() <= 1)
 
-  observation activationGap = s.coordination.leaseEpoch > s.database.dbEpoch and s.database.dbEpoch > 0
+  observation activationGap = coordination.leaseEpoch > database.dbEpoch and database.dbEpoch > 0
 
   observation isolatedFailure =
-    s.database.records.get("vm").phase == Unknown and s.database.records.get("disk").phase == Created
+    database.records.get("vm").phase == Unknown and database.records.get("disk").phase == Created
 //T
-  // TODO: initial, init, the actions, step, operatorResets(r), unsafeStep,
-  //       two invariants and two observations.
-  // Start with initial, init and coordinationElects, typecheck, then grow one action at a time.
-  action init = s' = s
-  action step = s' = s
+  // TODO: init, the actions, step, operatorResets(r),
+  //       unsafeStep, two invariants and two observations.
+  // Start with init and coordinationElects, typecheck, then grow one action at a time.
+  action init = all {
+    coordination' = coordination,
+    instances' = instances,
+    database' = database,
+    service' = service,
+    network' = network,
+    provider' = provider,
+  }
+  action step = all {
+    coordination' = coordination,
+    instances' = instances,
+    database' = database,
+    service' = service,
+    network' = network,
+    provider' = provider,
+  }
 //E
 }
 

@@ -7,58 +7,97 @@ module failover {
   type Phase = Idle | Busy
   type ResourceRecord = { phase: Phase, counter: int }
 
-  // One field for each part of the system.
-  type State = {
-    database: {
-      primary: ResourceRecord,    // the resource record on the primary database
-      standby: ResourceRecord,    // its copy on the standby database
-      failovers: int,
-    },
-    service: {
-      waiting: bool,      // a service instance waits for the answer to its COMMIT
-      acked: int,         // highest counter value any service instance was told
-      grants: int,        // permissions that service instances hold
-    },
-    provider: { created: int },
+  var database: {
+    primary: ResourceRecord,    // the resource record on the primary database
+    standby: ResourceRecord,    // its copy on the standby database
+    failovers: int,
   }
-  var s: State
+  var service: {
+    waiting: bool,      // a service instance waits for the answer to its COMMIT
+    acked: int,         // highest counter value any service instance was told
+    grants: int,        // permissions that service instances hold
+  }
+  var provider: { created: int }
 
-  action init = s' = {
-    database: { primary: { phase: Idle, counter: 0 }, standby: { phase: Idle, counter: 0 }, failovers: 0 },
-    service: { waiting: false, acked: 0, grants: 0 },
-    provider: { created: 0 },
+  action init = all {
+    database' = {
+      primary: {
+        phase: Idle,
+        counter: 0,
+      },
+      standby: {
+        phase: Idle,
+        counter: 0,
+      },
+      failovers: 0,
+    },
+    service' = {
+      waiting: false,
+      acked: 0,
+      grants: 0,
+    },
+    provider' = { created: 0 },
   }
 
   action serviceReserves = all {
-    s.database.primary.phase == Idle,
-    s' = { ...s,
-      database: { ...s.database, primary: { phase: Busy, counter: s.database.primary.counter + 1 } },
-      service: { ...s.service, waiting: true },
+    database.primary.phase == Idle,
+    database' = {
+      ...database,
+      primary: {
+        phase: Busy,
+        counter: database.primary.counter + 1,
+      },
     },
+    service' = {
+      ...service,
+      waiting: true,
+    },
+    provider' = provider,
   }
 
-  action databaseReplicates = s' = { ...s, database: { ...s.database, standby: s.database.primary } }
+  action databaseReplicates = all {
+    database' = {
+      ...database,
+      standby: database.primary,
+    },
+    service' = service,
+    provider' = provider,
+  }
 
   action databaseAcknowledges = all {
-    s.service.waiting,
-    s' = { ...s, service: { waiting: false, grants: s.service.grants + 1, acked: s.database.primary.counter } },
+    service.waiting,
+    database' = database,
+    service' = {
+      waiting: false,
+      grants: service.grants + 1,
+      acked: database.primary.counter,
+    },
+    provider' = provider,
   }
 
   // The primary dies. The service instance that was waiting gets an error instead of an answer.
   action databaseFailsOver = all {
-    s.database.failovers < 2,
-    s' = { ...s,
-      database: { ...s.database, primary: s.database.standby, failovers: s.database.failovers + 1 },
-      service: { ...s.service, waiting: false },
+    database.failovers < 2,
+    database' = {
+      ...database,
+      primary: database.standby,
+      failovers: database.failovers + 1,
     },
+    service' = {
+      ...service,
+      waiting: false,
+    },
+    provider' = provider,
   }
 
   action serviceSendsAndProviderCreates = all {
-    s.service.grants > 0,
-    s' = { ...s,
-      service: { ...s.service, grants: s.service.grants - 1 },
-      provider: { created: s.provider.created + 1 },
+    service.grants > 0,
+    database' = database,
+    service' = {
+      ...service,
+      grants: service.grants - 1,
     },
+    provider' = { created: provider.created + 1 },
   }
 
   action step = any {
@@ -66,6 +105,6 @@ module failover {
     serviceSendsAndProviderCreates,
   }
 
-  invariant noDuplicateResource = s.provider.created + s.service.grants <= 1
-  invariant numbersNeverGoBack = s.database.primary.counter >= s.service.acked
+  invariant noDuplicateResource = provider.created + service.grants <= 1
+  invariant numbersNeverGoBack = database.primary.counter >= service.acked
 }

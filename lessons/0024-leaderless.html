@@ -66,17 +66,22 @@
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action workerApplies(w) = {
-  val v = s.workers.get(w).read
+  val v = workers.get(w).read
   all {
     v &gt; 0,
-    v &gt;= s.provider.applied,   // the new guard
-    s&#39; = { ...s, provider: { applied: v, newest: if (v &gt; s.provider.newest) v else s.provider.newest } },
+    v &gt;= provider.applied,   // the new guard
+    database&#39; = database,
+    workers&#39; = workers,
+    provider&#39; = {
+      applied: v,
+      newest: if (v &gt; provider.newest) v else provider.newest,
+    },
   }
 }
 </code></pre>
 <p><strong>Idea.</strong> The provider accepts a version only if it is not older than the version it already has. This is the atomic comparison that ETag with <code>If-Match</code> provides. With the guard, TLC reports [ok] (174 distinct states).</p>
 <p><strong>Without the guard.</strong> TLC finds the scenario from the lesson: worker 1 reads version 1, the user edits, worker 2 reads version 2 and applies it, then worker 1 applies version 1. <code>applied</code> drops to 1 while <code>newest</code> is 2.</p>
-<p><strong>Why <code>&gt;=</code>.</strong> With <code>v &gt; s.provider.applied</code>, applying the same version a second time is rejected, and the check &quot;repeating the same version is still allowed&quot; fails. A worker repeats the current version after a restart or a lost reply, and that request has to succeed.</p>
+<p><strong>Why <code>&gt;=</code>.</strong> With <code>v &gt; provider.applied</code>, applying the same version a second time is rejected, and the check &quot;repeating the same version is still allowed&quot; fails. A worker repeats the current version after a restart or a lost reply, and that request has to succeed.</p>
 </details></section>
 
 
@@ -125,7 +130,7 @@
 <p><strong>Model assumptions.</strong> The model of exercise 24.2 in <code>exercises/24/leaderless.qnt</code> assumes:</p>
 <ul>
 <li>one resource, so one resource record;</li>
-<li>two workers. Only <code>workerReserves(w)</code> names the worker. Any worker can send a token, read a reply or time out, as in lesson 7, and the tokens in <code>ready</code> are kept in the field <code>service</code>, which no single worker owns;</li>
+<li>two workers. Only <code>workerReserves(w)</code> names the worker. Any worker can send a token, read a reply or time out, as in lesson 7, and the tokens in <code>ready</code> are kept in the variable <code>service</code>, which no single worker owns;</li>
 <li>no leader: there is no lease and no epoch, and <code>workerReserves</code> checks only the resource record;</li>
 <li>one request at a time, as in lesson 7: a worker reserves only from <code>Idle</code>;</li>
 <li>a token in <code>ready</code> or a reply can be lost (<code>tokenOrReplyLost</code>), a lost request stays in <code>inFlight</code>, and a <code>Busy</code> resource record can time out (<code>timeoutFires</code>). The network does not duplicate a refusal;</li>
@@ -157,14 +162,19 @@
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action workerReserves(w) = all {
-  s.database.phase == Idle, s.database.counter &lt; 3,
-  s&#39; = { ...s,
-    database: { phase: Busy, counter: s.database.counter + 1, active: s.database.counter + 1, worker: w },
-    service: { ready: s.service.ready.union(Set(s.database.counter + 1)) },
+  database.phase == Idle, database.counter &lt; 3,
+  database&#39; = {
+    phase: Busy,
+    counter: database.counter + 1,
+    active: database.counter + 1,
+    worker: w,
   },
+  service&#39; = { ready: service.ready.union(Set(database.counter + 1)) },
+  network&#39; = network,
+  provider&#39; = provider,
 }
 </code></pre>
-<p><strong>Idea.</strong> The check <code>s.database.phase == Idle</code> and the change to <code>Busy</code> form one transaction. The worker that commits first moves the resource record to <code>Busy</code>, and <code>workerReserves</code> is then disabled for both workers. The guard does not mention <code>w</code>, so the two workers are treated identically.</p>
+<p><strong>Idea.</strong> The check <code>database.phase == Idle</code> and the change to <code>Busy</code> form one transaction. The worker that commits first moves the resource record to <code>Busy</code>, and <code>workerReserves</code> is then disabled for both workers. The guard does not mention <code>w</code>, so the two workers are treated identically.</p>
 <p><strong>TLC result.</strong> <code>effectBudget</code> holds: [ok], 85 distinct states. A permission is issued only while the resource record is <code>Idle</code>. The resource record returns to <code>Idle</code> only through <code>serviceReadsRefusal</code>, which requires the provider&#39;s rejection of the active token, so nothing of that token is ready or in flight any more. A lost permission or a timeout leaves the resource record in <code>Busy</code> or <code>Unknown</code>, and no further reservation is possible.</p>
 <p><strong>Without the phase check.</strong> If <code>workerReserves</code> checks only <code>counter &lt; 3</code>, TLC finds <code>workerReserves(1)</code> followed by <code>workerReserves(1)</code>, with <code>service |-&gt; [ready |-&gt; {1, 2}]</code>. A single worker is enough to violate <code>effectBudget</code>, so the protection comes from the resource record and does not depend on how many workers exist.</p>
 </details></section>

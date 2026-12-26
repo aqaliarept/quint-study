@@ -76,11 +76,11 @@
 </tbody></table></div>
 <p>Releasing is simpler. If the reply to <code>Busy → Done</code> is lost, the update can be repeated any number of times. It names the exact request and has the same result every time. Retry the database update. Do not resend the HTTP request to the provider.</p>
 <p><strong>Retries inside the HTTP client.</strong> Many HTTP client libraries retry a failed request on their own, for example after a connection reset. Such a retry is a second send of the same permission, and the protocol does not see it. Turn these automatic retries off for create requests, unless the provider&#39;s API is <dfn id="term-idempotent">idempotent</dfn>: a repeated request has the same effect as one request (lesson 23).</p>
-<section class="exercise"><h3>Exercise 20.1: Recheck, then send</h3><p>In <code>exercises/20/commit.qnt</code>, the state has one field for each part of the system, as in lesson 7:</p>
+<section class="exercise"><h3>Exercise 20.1: Recheck, then send</h3><p>The state of <code>exercises/20/commit.qnt</code>:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
-<th>Field</th>
+<th>Variable</th>
 <th>Part of the real system</th>
 <th>What it holds</th>
 </tr>
@@ -144,7 +144,7 @@
 <td>the service instance restarted and remembers nothing</td>
 </tr>
 </tbody></table></div>
-<p>The actions <code>commitAcknowledged</code>, <code>commitAckLost</code> and <code>commitNeverHappened</code> are the three outcomes of a commit. In the last two the service instance ends in <code>Unsure</code>, so it cannot tell them apart. The guard <code>s.service.sent &lt; 2</code> in the two send actions allows at most 2 requests in all. A duplicate needs only 2, and the bound keeps the model finite, so TLC also finishes for the unsafe steps (lesson 14). The bound reads <code>service.sent</code> instead of <code>provider.created</code>, because no guard of the service may read the provider&#39;s state (lesson 6).</p>
+<p>The actions <code>commitAcknowledged</code>, <code>commitAckLost</code> and <code>commitNeverHappened</code> are the three outcomes of a commit. In the last two the service instance ends in <code>Unsure</code>, so it cannot tell them apart. The guard <code>service.sent &lt; 2</code> in the two send actions allows at most 2 requests in all. A duplicate needs only 2, and the bound keeps the model finite, so TLC also finishes for the unsafe steps (lesson 14). The bound reads <code>service.sent</code> instead of <code>provider.created</code>, because no guard of the service may read the provider&#39;s state (lesson 6).</p>
 <p>The file also contains two unsafe shortcuts, <code>hastyStep</code> and <code>resumeStep</code>.</p>
 <figure class="fsm map"><svg viewBox="0 0 760 300" role="img" aria-label="The parts of the system in lesson 20: the memory of each service instance and the resource record"><defs><marker id="map10-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map10-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map10-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="e " d="M116.0,195.5 L116.0,104.5" marker-end="url(#map10-a)"/><path class="e new" d="M144.0,104.5 L144.0,195.5" marker-end="url(#map10-n)"/><path class="e " d="M219.6,235.0 L348.4,235.0" marker-end="url(#map10-a)"/><path class="e " d="M491.6,235.0 L595.0,235.0" marker-end="url(#map10-a)"/><g class="n part "><rect x="53" y="25.5" width="154" height="79" rx="8"/><text class="name" x="130" y="46.5" text-anchor="middle">Database</text><text class="sub" x="130" y="63.5" text-anchor="middle">survives restarts</text><path class="sep" d="M61,71.5 L199,71.5"/><text class="item " x="67" y="86.5">resource record</text></g><g class="n part "><rect x="40.39999999999999" y="195.5" width="179.20000000000002" height="79" rx="8"/><text class="name" x="130" y="216.5" text-anchor="middle">Service instances</text><text class="sub" x="130" y="233.5" text-anchor="middle">copies of the service</text><path class="sep" d="M48.39999999999999,241.5 L211.60000000000002,241.5"/><text class="item new" x="54.39999999999999" y="256.5">memory</text></g><g class="n part "><rect x="348.4" y="195.5" width="143.2" height="79" rx="8"/><text class="name" x="420" y="216.5" text-anchor="middle">Network</text><text class="sub" x="420" y="233.5" text-anchor="middle">carries requests</text><path class="sep" d="M356.4,241.5 L483.59999999999997,241.5"/><text class="item " x="362.4" y="256.5">inFlight</text></g><g class="n part "><rect x="595" y="195.5" width="130" height="79" rx="8"/><text class="name" x="660" y="216.5" text-anchor="middle">Provider</text><text class="sub" x="660" y="233.5" text-anchor="middle">the cloud API</text><path class="sep" d="M603,241.5 L717,241.5"/><text class="item " x="609" y="256.5">created</text></g><text class="lbl " x="109.0" y="146.5" text-anchor="end"><tspan x="109.0" dy="0">COMMIT,</tspan><tspan x="109.0" dy="15">read the resource record</tspan></text><text class="lbl new" x="151.0" y="146.5" text-anchor="start"><tspan x="151.0" dy="0">commit reply,</tspan><tspan x="151.0" dy="15">can be lost</tspan></text><text class="lbl " x="284.0" y="228.0" text-anchor="middle"><tspan x="284.0" dy="0">send</tspan></text><text class="lbl " x="543.3" y="228.0" text-anchor="middle"><tspan x="543.3" dy="0">request</tspan></text></svg><figcaption><strong>The parts of the system, lesson 20.</strong> New in colour: the memory of each service instance (<code>memory</code>), which a restart erases, and the reply of the database to <code>COMMIT</code>, which can be lost. The resource record holds the number of the service instance that reserved it, or 0 for <code>Idle</code>. The model has no replies from the provider. The field <code>service.sent</code> only bounds the model and is not shown.</figcaption></figure>
 
@@ -177,29 +177,37 @@
 <li><p>Run the first unsafe shortcut, which sends while unsure:</p>
 <pre><code class="language-bash">quint verify exercises/20/commit.qnt --backend=tlc --invariant=oneEffect --step=hastyStep
 </code></pre>
-<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. The trace contains <code>serviceSendsWhileUnsure</code> and ends with two requests in flight: <code>network |-&gt; [inFlight |-&gt; 2]</code>.</p>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. The trace contains <code>serviceSendsWhileUnsure</code> and ends with two requests in flight: <code>network = [inFlight |-&gt; 2]</code>.</p>
 </li>
 <li><p>Run the second unsafe shortcut, which resumes after a restart:</p>
 <pre><code class="language-bash">quint verify exercises/20/commit.qnt --backend=tlc --invariant=oneEffect --step=resumeStep
 </code></pre>
-<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. The trace contains <code>serviceRestarts(1)</code> and <code>serviceResumesAfterRestart(1)</code>, and ends with <code>network |-&gt; [inFlight |-&gt; 2]</code>.</p>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. The trace contains <code>serviceRestarts(1)</code> and <code>serviceResumesAfterRestart(1)</code>, and ends with <code>network = [inFlight |-&gt; 2]</code>.</p>
 </li>
 </ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action serviceFindsOwnRecord(p) = all {
-  memoryOf(p) == Unsure, s.database.record == p,
-  s&#39; = { ...s, instances: remember(p, MaySend) },
+  memoryOf(p) == Unsure, database.record == p,
+  database&#39; = database,
+  instances&#39; = remember(p, MaySend),
+  service&#39; = service,
+  network&#39; = network,
+  provider&#39; = provider,
 }
 
 action serviceFindsOtherRecord(p) = all {
-  memoryOf(p) == Unsure, s.database.record != p,
-  s&#39; = { ...s, instances: remember(p, Nothing) },
+  memoryOf(p) == Unsure, database.record != p,
+  database&#39; = database,
+  instances&#39; = remember(p, Nothing),
+  service&#39; = service,
+  network&#39; = network,
+  provider&#39; = provider,
 }
 
-invariant oneEffect = s.provider.created + s.network.inFlight &lt;= 1
+invariant oneEffect = provider.created + network.inFlight &lt;= 1
 </code></pre>
-<p><strong>Idea.</strong> Both actions require <code>Unsure</code>. Only a service instance that knows it has not sent may turn a reservation into a permission. <code>Unsure</code> means the service instance asked, lost the answer, and has not sent. <code>Sent</code> and <code>Restarted</code> are excluded, which the test &quot;only an unsure service instance may recheck&quot; checks. The resource record decides the rest: <code>s.database.record == p</code> means the commit happened, so the service instance may send. Any other value, including 0, means the service instance has no permission and starts over.</p>
+<p><strong>Idea.</strong> Both actions require <code>Unsure</code>. Only a service instance that knows it has not sent may turn a reservation into a permission. <code>Unsure</code> means the service instance asked, lost the answer, and has not sent. <code>Sent</code> and <code>Restarted</code> are excluded, which the test &quot;only an unsure service instance may recheck&quot; checks. The resource record decides the rest: <code>database.record == p</code> means the commit happened, so the service instance may send. Any other value, including 0, means the service instance has no permission and starts over.</p>
 <p><strong><code>oneEffect</code>.</strong> It counts requests in flight together with resources that exist. It fails when the second request is sent, before the provider creates anything. TLC checks all 72 reachable states of <code>step</code> and reports <code>[ok]</code>.</p>
 <p><strong>What TLC finds for the shortcuts.</strong></p>
 <div class="scroll"><table>
@@ -213,12 +221,12 @@ invariant oneEffect = s.provider.created + s.network.inFlight &lt;= 1
 <tbody><tr>
 <td><code>hastyStep</code></td>
 <td><code>serviceCommits(1)</code>, <code>commitAcknowledged(1)</code>, <code>serviceSends(1)</code>, <code>serviceCommits(2)</code>, <code>commitNeverHappened(2)</code>, <code>serviceSendsWhileUnsure(2)</code></td>
-<td>service instance 2&#39;s commit never happened, but it sends anyway: `network</td>
+<td>service instance 2&#39;s commit never happened, but it sends anyway: `network = [inFlight</td>
 </tr>
 <tr>
 <td><code>resumeStep</code></td>
 <td><code>serviceCommits(1)</code>, <code>commitAcknowledged(1)</code>, <code>serviceSends(1)</code>, <code>serviceRestarts(1)</code>, <code>serviceResumesAfterRestart(1)</code>, <code>serviceSends(1)</code></td>
-<td>the resource record is still service instance 1&#39;s, but service instance 1 already sent before the restart: `network</td>
+<td>the resource record is still service instance 1&#39;s, but service instance 1 already sent before the restart: `network = [inFlight</td>
 </tr>
 </tbody></table></div>
 <p>In both traces the resource record holds one reservation, service instance 1&#39;s, and two requests are in flight. The resource record shows who was granted permission. It does not show whether that permission was already used.</p>
@@ -249,7 +257,7 @@ invariant oneEffect = s.provider.created + s.network.inFlight &lt;= 1
 <p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
 <nav><a href="0019-protocol.html">← Assembling the full protocol</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0021-evidence.html">Manual recovery from Unknown →</a></nav>
 </main>
-<script type="application/json" id="quiz-code">{"l19-effect-budget":"invariant effectBudget = s.provider.created + s.service.ready.size() + s.network.inFlight.size() \u003c= 1\n\nobservation blockedAfterFailover = and {\n  ServiceInstances.exists(p => s.instances.get(p).localEpoch > 0 and s.instances.get(p).localEpoch \u003c s.database.epoch),\n  s.database.phase == Unknown,\n}\n\naction operatorResets = all {\n  s.database.phase == Unknown, s' = { ...s, database: { ...s.database, phase: Idle, active: 0 } },\n}"}</script>
+<script type="application/json" id="quiz-code">{"l19-effect-budget":"invariant effectBudget = provider.created + service.ready.size() + network.inFlight.size() \u003c= 1\n\nobservation blockedAfterFailover = and {\n  ServiceInstances.exists(p => instances.get(p).localEpoch > 0 and instances.get(p).localEpoch \u003c database.epoch),\n  database.phase == Unknown,\n}\n\naction operatorResets = all {\n  database.phase == Unknown,\n  coordination' = coordination,\n  database' = {\n    ...database,\n    phase: Idle,\n    active: 0,\n  },\n  instances' = instances,\n  service' = service,\n  network' = network,\n  provider' = provider,\n}"}</script>
 <script src="../assets/course.js"></script>
 </body>
 </html>

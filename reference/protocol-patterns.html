@@ -112,9 +112,9 @@
 </tr>
 </tbody></table></div>
 <h2>5. Properties to write</h2>
-<pre><code class="language-quint">invariant noDuplicateResource = s.created &lt;= 1
-invariant effectBudget = s.created + s.ready.size() + s.inFlight.size() &lt;= 1
-observation blockedAfterFailover = staleLeaderExists and s.phase == Unknown
+<pre><code class="language-quint">invariant noDuplicateResource = provider.created &lt;= 1
+invariant effectBudget = provider.created + service.ready.size() + network.inFlight.size() &lt;= 1
+observation blockedAfterFailover = staleLeaderExists and database.phase == Unknown
 </code></pre>
 <p>Then add a known bug (<code>operatorResets</code>) and check that the tool reports a violation. If it does not, the model or the invariant is too weak.</p>
 <h2>6. Faults checklist</h2>

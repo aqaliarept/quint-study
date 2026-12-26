@@ -6,13 +6,9 @@ module idempotent {
   type Phase = Idle | Busy | Unknown | Created
   type Key = { operation: str, epoch: int, attempt: int }
 
-  // One field for each part of the system.
-  type State = {
-    database: { phase: Phase, epoch: int, attempt: int },   // the resource record and the leader epoch
-    network: { inFlight: Set[Key] },     // a key may be re-sent, so this is a set of keys
-    provider: { resources: Set[Key] },   // one resource per distinct key
-  }
-  var s: State
+  var database: { phase: Phase, epoch: int, attempt: int }   // the resource record and the leader epoch
+  var network: { inFlight: Set[Key] }     // a key may be re-sent, so this is a set of keys
+  var provider: { resources: Set[Key] }   // one resource per distinct key
 
   // 23.1: which of these may the key depend on? Put 0 in the fields that must
   // NOT influence it. Everything that stays changes the key between retries.
@@ -23,39 +19,58 @@ module idempotent {
     { operation: operation, epoch: epoch, attempt: attempt }
 //E
 
-  val key = keyFor("create-cluster-123", s.database.epoch, s.database.attempt)
+  val key = keyFor("create-cluster-123", database.epoch, database.attempt)
 
-  action init = s' = {
-    database: { phase: Idle, epoch: 1, attempt: 0 },
-    network: { inFlight: Set() },
-    provider: { resources: Set() },
+  action init = all {
+    database' = {
+      phase: Idle,
+      epoch: 1,
+      attempt: 0,
+    },
+    network' = { inFlight: Set() },
+    provider' = { resources: Set() },
   }
 
   // A new leader takes over and raises the epoch.
   action leaderChanges = all {
-    s.database.epoch < 3,
-    s' = { ...s, database: { ...s.database, epoch: s.database.epoch + 1 } },
+    database.epoch < 3,
+    database' = {
+      ...database,
+      epoch: database.epoch + 1,
+    },
+    network' = network,
+    provider' = provider,
   }
 
   action serviceSends = all {
-    s.database.phase == Idle,
-    s' = { ...s,
-      database: { ...s.database, phase: Busy, attempt: 1 },
-      network: { inFlight: Set(keyFor("create-cluster-123", s.database.epoch, 1)) },
+    database.phase == Idle,
+    database' = {
+      ...database,
+      phase: Busy,
+      attempt: 1,
     },
+    network' = { inFlight: Set(keyFor("create-cluster-123", database.epoch, 1)) },
+    provider' = provider,
   }
 
   // The provider handles a key. Adding an existing key to a set changes nothing:
   // that IS the idempotency contract. The request may also be duplicated on the
   // network, so the key stays in flight.
   action providerCreates(k) = all {
-    s.network.inFlight.contains(k),
-    s' = { ...s, provider: { resources: s.provider.resources.union(Set(k)) } },
+    network.inFlight.contains(k),
+    database' = database,
+    network' = network,
+    provider' = { resources: provider.resources.union(Set(k)) },
   }
 
   action timeoutFires = all {
-    s.database.phase == Busy,
-    s' = { ...s, database: { ...s.database, phase: Unknown } },
+    database.phase == Busy,
+    database' = {
+      ...database,
+      phase: Unknown,
+    },
+    network' = network,
+    provider' = provider,
   }
 
   // 23.2: a service instance does not know the outcome, so it sends the request again
@@ -63,27 +78,42 @@ module idempotent {
   // most 3 attempts.
   action serviceRetries = all {
 //S
-    s.database.phase == Unknown, s.database.attempt < 3,
-    s' = { ...s,
-      database: { ...s.database, phase: Busy, attempt: s.database.attempt + 1 },
-      network: { inFlight: s.network.inFlight.union(Set(keyFor("create-cluster-123", s.database.epoch, s.database.attempt + 1))) },
+    database.phase == Unknown, database.attempt < 3,
+    database' = {
+      ...database,
+      phase: Busy,
+      attempt: database.attempt + 1,
     },
+    network' = { inFlight: network.inFlight.union(Set(keyFor("create-cluster-123", database.epoch, database.attempt + 1))) },
+    provider' = provider,
 //T
-    false, s' = { ...s }, // TODO
+    false, // TODO
+    database' = database,
+    network' = network,
+    provider' = provider,
 //E
   }
 
   action serviceReadsSuccess = all {
-    s.database.phase == Busy, s.provider.resources.contains(key),
-    s' = { ...s, database: { ...s.database, phase: Created } },
+    database.phase == Busy, provider.resources.contains(key),
+    database' = {
+      ...database,
+      phase: Created,
+    },
+    network' = network,
+    provider' = provider,
   }
 
   action step = any {
     leaderChanges, serviceSends, timeoutFires, serviceRetries, serviceReadsSuccess,
-    all { s.network.inFlight != Set(), { nondet k = s.network.inFlight.oneOf() providerCreates(k) } },
-    s' = s,
+    all { network.inFlight != Set(), { nondet k = network.inFlight.oneOf() providerCreates(k) } },
+    all {
+      database' = database,
+      network' = network,
+      provider' = provider,
+    },
   }
 
-  invariant noDuplicateResource = s.provider.resources.size() <= 1
-  observation recovered = s.database.phase == Created and s.database.attempt > 1
+  invariant noDuplicateResource = provider.resources.size() <= 1
+  observation recovered = database.phase == Created and database.attempt > 1
 }

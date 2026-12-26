@@ -3,10 +3,20 @@
 module monitor {
   import provisioning(ServiceInstances = Set(1, 2), Resources = Set("vm", "disk"), MaxEpoch = 2, MaxAttempt = 2) as P from "./provisioning"
 
-  var prev: P::State    // the protocol state before the last step
+  // The parts of the protocol state before the last step that the rules below read.
+  var prevDatabase: { dbEpoch: int, records: str -> P::ResourceRecord }
+  var prevNetwork: { inFlight: Set[P::Token], ok: Set[P::Token], failed: Set[P::Token] }
 
-  // TODO: init, step and unsafeStep, each of which also sets prev;
-  //       the value now; the invariants createdIsFinal and leavesUnknownOnlyOnFailure.
-  action init = all { P::init, prev' = P::s }
-  action step = all { prev' = prev, P::step }
+  // TODO: init, step and unsafeStep, each of which also sets prevDatabase and prevNetwork;
+  //       the invariants createdIsFinal and leavesUnknownOnlyOnFailure.
+  action init = all {
+    P::init,
+    prevDatabase' = P::database,
+    prevNetwork' = P::network,
+  }
+  action step = all {
+    prevDatabase' = prevDatabase,
+    prevNetwork' = prevNetwork,
+    P::step,
+  }
 }

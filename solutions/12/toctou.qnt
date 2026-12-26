@@ -6,40 +6,53 @@
 //   proxyForwards(e): e leaves `proxy.checked`; e is appended to `provider.log`
 // Use both in `step` instead of proxyChecksAndForwards. Run: ./check 12.2
 module toctou {
-  // One field for each part of the system.
-  type State = {
-    coordination: { active: int },  // the current epoch
-    proxy: { checked: Set[int] },   // requests that passed the check, by epoch
-    provider: { log: List[int] },   // effects at the provider, in order
-  }
-  var s: State
+  var coordination: { active: int }  // the current epoch
+  var proxy: { checked: Set[int] }   // requests that passed the check, by epoch
+  var provider: { log: List[int] }   // effects at the provider, in order
 
   pure val Epochs = 1.to(3)
 
-  action init = s' = { coordination: { active: 1 }, proxy: { checked: Set() }, provider: { log: List() } }
+  action init = all {
+    coordination' = { active: 1 },
+    proxy' = { checked: Set() },
+    provider' = { log: List() },
+  }
   action leaderChanges = all {
-    s.coordination.active < 3, s' = { ...s, coordination: { active: s.coordination.active + 1 } },
+    coordination.active < 3,
+    coordination' = { active: coordination.active + 1 },
+    proxy' = proxy,
+    provider' = provider,
   }
 
   action proxyChecks(e) = all {
-    e == s.coordination.active, s.provider.log.length() < 4,
-    s' = { ...s, proxy: { checked: s.proxy.checked.union(Set(e)) } },
+    e == coordination.active, provider.log.length() < 4,
+    coordination' = coordination,
+    proxy' = { checked: proxy.checked.union(Set(e)) },
+    provider' = provider,
   }
   action proxyForwards(e) = all {
-    s.proxy.checked.contains(e), s.provider.log.length() < 4,
-    s' = { ...s,
-      proxy: { checked: s.proxy.checked.exclude(Set(e)) },
-      provider: { log: s.provider.log.append(e) },
-    },
+    proxy.checked.contains(e), provider.log.length() < 4,
+    coordination' = coordination,
+    proxy' = { checked: proxy.checked.exclude(Set(e)) },
+    provider' = { log: provider.log.append(e) },
   }
 
   action step = {
     nondet e = Epochs.oneOf()
-    any { leaderChanges, proxyChecks(e), proxyForwards(e), s' = s }
+    any {
+      leaderChanges,
+      proxyChecks(e),
+      proxyForwards(e),
+      all {
+        coordination' = coordination,
+        proxy' = proxy,
+        provider' = provider,
+      },
+    }
   }
 
   // No effect of an old epoch lands after an effect of a newer one.
   invariant noStaleEffect =
-    s.provider.log.indices().forall(i => s.provider.log.indices().forall(j =>
-      i < j implies s.provider.log[i] <= s.provider.log[j]))
+    provider.log.indices().forall(i => provider.log.indices().forall(j =>
+      i < j implies provider.log[i] <= provider.log[j]))
 }

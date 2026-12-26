@@ -50,7 +50,7 @@
 <div class="scroll"><table>
 <thead>
 <tr>
-<th>Field</th>
+<th>Variable</th>
 <th>Part of the real system</th>
 <th>What it holds</th>
 </tr>
@@ -143,48 +143,78 @@
 
 <p>The full model is in <code>solutions/19/protocol.qnt</code>. These are the parts that carry the design:</p>
 <pre><code class="language-quint">action serviceReserves(p) = all {
-  s.instances.get(p).localEpoch &gt; 0,
-  s.instances.get(p).localEpoch == s.database.epoch,
-  s.database.phase == Idle,
-  s.database.counter &lt; Tokens.size(),
-  s&#39; = { ...s,
-    database: { ...s.database, counter: s.database.counter + 1, active: s.database.counter + 1, phase: Busy },
-    service: { ready: s.service.ready.union(Set(s.database.counter + 1)) },
+  instances.get(p).localEpoch &gt; 0,
+  instances.get(p).localEpoch == database.epoch,
+  database.phase == Idle,
+  database.counter &lt; Tokens.size(),
+  coordination&#39; = coordination,
+  database&#39; = {
+    ...database,
+    counter: database.counter + 1,
+    active: database.counter + 1,
+    phase: Busy,
   },
+  instances&#39; = instances,
+  service&#39; = { ready: service.ready.union(Set(database.counter + 1)) },
+  network&#39; = network,
+  provider&#39; = provider,
 }
 
 action serviceSends(t) = all {
-  s.service.ready.contains(t),
-  s&#39; = { ...s,
-    service: { ready: s.service.ready.exclude(Set(t)) },
-    network: { ...s.network, inFlight: s.network.inFlight.union(Set(t)) },
+  service.ready.contains(t),
+  coordination&#39; = coordination,
+  database&#39; = database,
+  instances&#39; = instances,
+  service&#39; = { ready: service.ready.exclude(Set(t)) },
+  network&#39; = {
+    ...network,
+    inFlight: network.inFlight.union(Set(t)),
   },
+  provider&#39; = provider,
 }
 
 action serviceReadsSuccess(t) = all {
-  t == s.database.active, s.network.ok.contains(t), s.database.phase.in(Set(Busy, Unknown)),
-  s&#39; = { ...s,
-    database: { ...s.database, phase: Created, active: 0 },
-    network: { ...s.network, ok: s.network.ok.exclude(Set(t)) },
+  t == database.active, network.ok.contains(t), database.phase.in(Set(Busy, Unknown)),
+  coordination&#39; = coordination,
+  database&#39; = {
+    ...database,
+    phase: Created,
+    active: 0,
   },
+  instances&#39; = instances,
+  service&#39; = service,
+  network&#39; = {
+    ...network,
+    ok: network.ok.exclude(Set(t)),
+  },
+  provider&#39; = provider,
 }
-// serviceReadsRefusal: the same guards with s.network.failed, and phase: Idle
+// serviceReadsRefusal: the same guards with network.failed, and phase: Idle
 
 action timeoutFires = all {
-  s.database.phase == Busy, s&#39; = { ...s, database: { ...s.database, phase: Unknown } },
+  database.phase == Busy,
+  coordination&#39; = coordination,
+  database&#39; = {
+    ...database,
+    phase: Unknown,
+  },
+  instances&#39; = instances,
+  service&#39; = service,
+  network&#39; = network,
+  provider&#39; = provider,
 }
 </code></pre>
 <p><strong>Design decisions.</strong></p>
 <ul>
 <li><strong><code>serviceReserves</code> is one transaction.</strong> The epoch check, the <code>Idle</code> check, the counter, <code>active</code>, <code>Busy</code> and the token are all written in one step. No other action can run between the check and the write.</li>
 <li><strong><code>localEpoch &gt; 0</code>.</strong> In the initial state every service instance has epoch 0 and the election is at epoch 0, so the check <code>localEpoch == database.epoch</code> alone would let a service instance that was never elected reserve.</li>
-<li><strong><code>localEpoch == database.epoch</code>.</strong> Election and activation are one step in this model, so the current epoch is <code>s.database.epoch</code>. A replaced leader fails this check and gets no new token.</li>
+<li><strong><code>localEpoch == database.epoch</code>.</strong> Election and activation are one step in this model, so the current epoch is <code>database.epoch</code>. A replaced leader fails this check and gets no new token.</li>
 <li><strong><code>serviceSends</code> has no epoch guard.</strong> A zombie can still send a token it already holds. The test &quot;a zombie can still send its old token&quot; checks this. <code>Busy</code> makes this safe, because no second token exists while the first may still be sent.</li>
 <li><strong>Confirmations accept <code>Busy</code> and <code>Unknown</code>.</strong> A late reply in <code>Unknown</code> is the evidence that ends <code>Unknown</code>. Only <code>serviceReadsSuccess</code> and <code>serviceReadsRefusal</code> move the resource record out of <code>Unknown</code>.</li>
 <li><strong><code>created</code> appears in no guard.</strong> It records what happened at the provider, which no service instance can read.</li>
 </ul>
 <p>TLC checks all 1033 reachable states and reports <code>[ok]</code> for <code>noDuplicateResource</code>.</p>
-<p><strong>About <code>t == s.database.active</code>.</strong> TLC also reports <code>[ok]</code> if you remove it from both confirm actions, because <code>Busy</code> allows only one outstanding token in this model, and <code>serviceReadsRefusal</code> removes the refusal that it reads, so no old refusal is left in <code>failed</code>. In lesson 7 the refusal stays in <code>failed</code> after <code>serviceReadsRefusal</code>, and there the same removal gives the duplicate of exercise 7.2. Keep the check anyway. It makes each confirmation depend on the token the resource record is waiting for, so the action stays correct in a variant where several tokens can be outstanding, such as <code>unsafeStep</code> in 19.2.</p>
+<p><strong>About <code>t == database.active</code>.</strong> TLC also reports <code>[ok]</code> if you remove it from both confirm actions, because <code>Busy</code> allows only one outstanding token in this model, and <code>serviceReadsRefusal</code> removes the refusal that it reads, so no old refusal is left in <code>failed</code>. In lesson 7 the refusal stays in <code>failed</code> after <code>serviceReadsRefusal</code>, and there the same removal gives the duplicate of exercise 7.2. Keep the check anyway. It makes each confirmation depend on the token the resource record is waiting for, so the action stays correct in a variant where several tokens can be outstanding, such as <code>unsafeStep</code> in 19.2.</p>
 </details></section>
 
 
@@ -203,22 +233,32 @@ action timeoutFires = all {
 <pre><code class="language-bash">quint verify exercises/19/protocol.qnt --backend=tlc \
   --step=unsafeStep --invariant=noDuplicateResource
 </code></pre>
-<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. A trace of about 10 states that ends with <code>provider |-&gt; [created |-&gt; 2]</code>.</p>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. A trace of about 10 states that ends with <code>provider = [created |-&gt; 2]</code>.</p>
 </li>
 <li><p>Examine the counterexample and compare it with the analysis after this exercise.</p>
 </li>
 </ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
-<pre><code class="language-quint">invariant effectBudget = s.provider.created + s.service.ready.size() + s.network.inFlight.size() &lt;= 1
+<pre><code class="language-quint">invariant effectBudget = provider.created + service.ready.size() + network.inFlight.size() &lt;= 1
 
 observation blockedAfterFailover = and {
-  ServiceInstances.exists(p =&gt; s.instances.get(p).localEpoch &gt; 0 and s.instances.get(p).localEpoch &lt; s.database.epoch),
-  s.database.phase == Unknown,
+  ServiceInstances.exists(p =&gt; instances.get(p).localEpoch &gt; 0 and instances.get(p).localEpoch &lt; database.epoch),
+  database.phase == Unknown,
 }
 
 action operatorResets = all {
-  s.database.phase == Unknown, s&#39; = { ...s, database: { ...s.database, phase: Idle, active: 0 } },
+  database.phase == Unknown,
+  coordination&#39; = coordination,
+  database&#39; = {
+    ...database,
+    phase: Idle,
+    active: 0,
+  },
+  instances&#39; = instances,
+  service&#39; = service,
+  network&#39; = network,
+  provider&#39; = provider,
 }
 </code></pre>
 <p><strong><code>effectBudget</code>.</strong> It counts the resources that exist and everything that can still create one: tokens in <code>ready</code> and requests in <code>inFlight</code>.</p>
@@ -260,24 +300,43 @@ action operatorResets = all {
 
 <p>There is <strong>no split-brain</strong>. One healthy leader with a timeout is enough to cause the duplicate. Safety therefore does not depend on leader election. It depends on when <code>Busy</code> is released. <code>effectBudget</code> detects the problem earlier, when the extra <em>permission</em> is issued and before any duplicate is created.</p>
 <h2>A monitor for transitions</h2>
-<p>An invariant looks at one state. Some rules are about a step: the resource record may leave <code>Unknown</code> for <code>Idle</code> only after the provider confirmed a failure. The bug <code>operatorResets</code> of exercise 19.2 breaks exactly this rule. The ChonkyBFT specification checks such rules with a module <code>state_monitor</code>. It imports the protocol under a name, adds a variable with the previous state, and states invariants that compare both states.</p>
+<p>An invariant looks at one state. Some rules are about a step: the resource record may leave <code>Unknown</code> for <code>Idle</code> only after the provider confirmed a failure. The bug <code>operatorResets</code> of exercise 19.2 breaks exactly this rule. The ChonkyBFT specification checks such rules with a module <code>state_monitor</code>. It imports the protocol under a name, adds variables with the previous values of the protocol&#39;s variables, and states invariants that compare the previous and the current values.</p>
 <aside class="example"><p class="example-title">Example: The monitor for the protocol</p><p>The file <code>exercises/19/monitor.qnt</code> does the same for this protocol:</p>
 <pre><code class="language-quint">module monitor {
   import protocol as P from &quot;./protocol&quot;
 
-  var prev: P::State
+  var prevDatabase: { phase: P::Phase, counter: int, active: int, epoch: int }
+  var prevNetwork: { inFlight: Set[int], ok: Set[int], failed: Set[int] }
 
-  action init = all { P::init, prev&#39; = P::initial }
-  action unsafeStep = all { prev&#39; = P::s, P::unsafeStep }
+  action init = all {
+    P::init,
+    prevDatabase&#39; = {
+      phase: P::Idle,
+      counter: 0,
+      active: 0,
+      epoch: 0,
+    },
+    prevNetwork&#39; = {
+      inFlight: Set(),
+      ok: Set(),
+      failed: Set(),
+    },
+  }
 
-  val now = P::s
-  invariant epochNeverDecreases = now.database.epoch &gt;= prev.database.epoch
+  action unsafeStep = all {
+    prevDatabase&#39; = P::database,
+    prevNetwork&#39; = P::network,
+    P::unsafeStep,
+  }
+
+  invariant epochNeverDecreases = P::database.epoch &gt;= prevDatabase.epoch
 }
 </code></pre>
 <ul>
-<li>The value <code>initial</code> is the initial state of the protocol, as a <code>pure val</code> in <code>protocol.qnt</code>. The action <code>init</code> of the protocol assigns it, and the monitor stores it in <code>prev</code>.</li>
-<li>The type <code>P::State</code> and the <dfn id="term-constructor">constructors</dfn> <code>P::Unknown</code> and <code>P::Idle</code> come from the protocol, with the prefix of the import. A constructor is the name of one case of a sum type.</li>
-<li>A state of the monitor is a pair of the previous and the current protocol state, so the monitor has more states than the protocol: 3,723 against 1,033.</li>
+<li>The rules of this lesson read only the resource record and the network, so the monitor keeps the previous values of <code>database</code> and <code>network</code> and no others. Before the first step they hold the initial values of the protocol.</li>
+<li>The variables of the protocol are <code>P::database</code>, <code>P::network</code> and so on. A step of the monitor copies them into <code>prevDatabase</code> and <code>prevNetwork</code> and lets the protocol take its step, so after the step the two variables hold the values before it.</li>
+<li>The type <code>P::Phase</code> and the <dfn id="term-constructor">constructors</dfn> <code>P::Unknown</code> and <code>P::Idle</code> come from the protocol, with the prefix of the import. A constructor is the name of one case of a sum type.</li>
+<li>A state of the monitor holds the previous resource record and network together with the current protocol state, so the monitor has more states than the protocol: 2,977 against 1,033.</li>
 </ul>
 </aside>
 
@@ -286,19 +345,19 @@ action operatorResets = all {
 
 
 <section class="exercise"><h3>Exercise 19.3: A monitor for transitions</h3><ol>
-<li><p>Open <code>exercises/19/monitor.qnt</code> and complete the action <code>step</code>: store the current protocol state in <code>prev</code>, and let the protocol take a step.</p>
+<li><p>Open <code>exercises/19/monitor.qnt</code> and complete the action <code>step</code>: store the current values of <code>P::database</code> and <code>P::network</code> in <code>prevDatabase</code> and <code>prevNetwork</code>, and let the protocol take a step.</p>
 </li>
-<li><p>Complete the invariant <code>leavesUnknownOnlyOnFailure</code>: if the resource record was <code>Unknown</code> in <code>prev</code> and is <code>Idle</code> now, then <code>prev.network.failed</code> contained <code>prev.database.active</code>.</p>
+<li><p>Complete the invariant <code>leavesUnknownOnlyOnFailure</code>: if the resource record was <code>Unknown</code> in <code>prevDatabase</code> and is <code>Idle</code> now, then <code>prevNetwork.failed</code> contained <code>prevDatabase.active</code>.</p>
 </li>
 <li><p>Check both transition rules with the normal step:</p>
 <pre><code class="language-bash">quint verify exercises/19/monitor.qnt --backend=tlc --invariant=&#39;epochNeverDecreases and leavesUnknownOnlyOnFailure&#39;
 </code></pre>
-<p><strong>Expected:</strong> <code>3723 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
+<p><strong>Expected:</strong> <code>2977 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
 </li>
 <li><p>Run the monitor with the unsafe reset:</p>
 <pre><code class="language-bash">quint verify exercises/19/monitor.qnt --backend=tlc --invariant=leavesUnknownOnlyOnFailure --step=unsafeStep
 </code></pre>
-<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. TLC labels every step of the monitor <code>unsafeStep</code>, so look at the last state. There, the phase in <code>prev</code> is <code>Unknown</code>, the phase in the protocol state <code>P_s</code> is <code>Idle</code>, and the field <code>failed</code> of <code>network</code> is empty.</p>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. TLC labels every step of the monitor <code>unsafeStep</code>, so look at the last state. There, the phase in <code>prevDatabase</code> is <code>Unknown</code>, the phase in <code>P_database</code> is <code>Idle</code>, and the field <code>failed</code> of <code>prevNetwork</code> is empty.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 19.3
@@ -309,18 +368,19 @@ action operatorResets = all {
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action step = all {
-  prev&#39; = P::s,
+  prevDatabase&#39; = P::database,
+  prevNetwork&#39; = P::network,
   P::step,
 }
 
 invariant leavesUnknownOnlyOnFailure =
-  (prev.database.phase == P::Unknown and now.database.phase == P::Idle)
-    implies prev.network.failed.contains(prev.database.active)
+  (prevDatabase.phase == P::Unknown and P::database.phase == P::Idle)
+    implies prevNetwork.failed.contains(prevDatabase.active)
 </code></pre>
-<p><strong>Idea.</strong> In each step, <code>prev&#39;</code> receives the current state and the protocol computes the next one. After the step, <code>prev</code> holds the state before it, and <code>now</code> the state after it, so an invariant over both is a rule about the step. In the protocol, only <code>serviceReadsRefusal</code> moves the resource record from <code>Unknown</code> to <code>Idle</code>, and its guard requires the failure of the active token. TLC reports <code>[ok]</code> with 3,723 distinct states. With <code>unsafeStep</code>, TLC finds a trace in which <code>operatorResets</code> moves the resource record to <code>Idle</code> while <code>network.failed</code> is empty.</p>
+<p><strong>Idea.</strong> In each step, <code>prevDatabase&#39;</code> and <code>prevNetwork&#39;</code> receive the current values and the protocol computes the next state. After the step, <code>prevDatabase</code> and <code>prevNetwork</code> hold the values before it, and <code>P::database</code> and <code>P::network</code> the values after it, so an invariant over both is a rule about the step. In the protocol, only <code>serviceReadsRefusal</code> moves the resource record from <code>Unknown</code> to <code>Idle</code>, and its guard requires the failure of the active token. TLC reports <code>[ok]</code> with 2,977 distinct states. With <code>unsafeStep</code>, TLC finds a trace in which <code>operatorResets</code> moves the resource record to <code>Idle</code> while <code>prevNetwork.failed</code> is empty.</p>
 <p><strong>What the check tests.</strong></p>
 <ul>
-<li>The command <code>quint run</code> must reach a state where <code>prev.database.epoch == 1</code>, which needs <code>prev</code> to follow the protocol.</li>
+<li>The command <code>quint run</code> must reach a state where <code>prevDatabase.epoch == 1</code>, which needs <code>prevDatabase</code> to follow the protocol.</li>
 <li>TLC checks both transition rules with <code>step</code>.</li>
 <li>TLC must find a violation of <code>leavesUnknownOnlyOnFailure</code> with <code>unsafeStep</code>.</details></li>
 </ul>

@@ -9,43 +9,51 @@ module bounded {
   pure val ServiceInstances = Set(1, 2)
   const MaxEpoch: int
 
-  // One field for each part of the system, as in lesson 9.
-  type State = {
-    coordination: { owner: int, epoch: int },  // the lease (0 = nobody) and the newest epoch
-    instances: int -> { localEpoch: int },     // the epoch each service instance believes it holds
-  }
-  var s: State
+  var coordination: { owner: int, epoch: int }  // the lease (0 = nobody) and the newest epoch
+  var instances: int -> { localEpoch: int }     // the epoch each service instance believes it holds
 
-  action init = s' = {
-    coordination: { owner: 0, epoch: 0 },
-    instances: ServiceInstances.mapBy(_ => { localEpoch: 0 }),
+  action init = all {
+    coordination' = {
+      owner: 0,
+      epoch: 0,
+    },
+    instances' = ServiceInstances.mapBy(_ => { localEpoch: 0 }),
   }
 
   action coordinationElects(p) = all {
-    s.coordination.owner == 0,
+    coordination.owner == 0,
 //S
-    s.coordination.epoch < MaxEpoch,
+    coordination.epoch < MaxEpoch,
 //T
 //E
-    s' = {
-      coordination: { owner: p, epoch: s.coordination.epoch + 1 },
-      instances: s.instances.set(p, { localEpoch: s.coordination.epoch + 1 }),
+    coordination' = {
+      owner: p,
+      epoch: coordination.epoch + 1,
     },
+    instances' = instances.set(p, { localEpoch: coordination.epoch + 1 }),
   }
 
   action leaseExpires = all {
-    s.coordination.owner != 0, s' = { ...s, coordination: { ...s.coordination, owner: 0 } },
+    coordination.owner != 0,
+    coordination' = {
+      ...coordination,
+      owner: 0,
+    },
+    instances' = instances,
   }
 
   // `stay` changes nothing: the model may remain in any state (see lesson 9).
-  action stay = s' = s
+  action stay = all {
+    coordination' = coordination,
+    instances' = instances,
+  }
 
   action step = {
     nondet p = ServiceInstances.oneOf()
     any { coordinationElects(p), leaseExpires, stay }
   }
 
-  invariant neverAhead = ServiceInstances.forall(p => s.instances.get(p).localEpoch <= s.coordination.epoch)
+  invariant neverAhead = ServiceInstances.forall(p => instances.get(p).localEpoch <= coordination.epoch)
 }
 
 module bounded3 {

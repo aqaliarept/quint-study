@@ -5,105 +5,172 @@
 module evidence {
   type Phase = Idle | Busy | Unknown | Created
 
-  // One field for each part of the system. An action names the parts it changes
-  // and copies the others with ...s.
-  type State = {
-    database: { phase: Phase, attempts: int },   // the resource record, and the attempts (only for the bound)
-    service: { ready: int },   // permissions held by (possibly paused) service instances
-    provider: {
-      inFlight: int,           // requests the provider accepted but has not finished
-      created: int,            // the resources that exist
-    },
-    operator: {
-      instanceGone: bool,      // evidence 1: the old service instance is confirmed dead
-      apiQuiet: bool,          // evidence 2: the provider has nothing in progress
-    },
+  var database: { phase: Phase, attempts: int }   // the resource record, and the attempts (only for the bound)
+  var service: { ready: int }   // permissions held by (possibly paused) service instances
+  var provider: {
+    inFlight: int,           // requests the provider accepted but has not finished
+    created: int,            // the resources that exist
   }
-  var s: State
+  var operator: {
+    instanceGone: bool,      // evidence 1: the old service instance is confirmed dead
+    apiQuiet: bool,          // evidence 2: the provider has nothing in progress
+  }
 
-  action init = s' = {
-    database: { phase: Idle, attempts: 0 },
-    service: { ready: 0 },
-    provider: { inFlight: 0, created: 0 },
-    operator: { instanceGone: false, apiQuiet: false },
+  action init = all {
+    database' = {
+      phase: Idle,
+      attempts: 0,
+    },
+    service' = { ready: 0 },
+    provider' = {
+      inFlight: 0,
+      created: 0,
+    },
+    operator' = {
+      instanceGone: false,
+      apiQuiet: false,
+    },
   }
 
   action serviceReserves = all {
-    s.database.phase == Idle, s.database.attempts < 3,
-    s' = { ...s,
-      database: { phase: Busy, attempts: s.database.attempts + 1 },
-      service: { ready: s.service.ready + 1 },
-      operator: { instanceGone: false, apiQuiet: false },
+    database.phase == Idle, database.attempts < 3,
+    database' = {
+      phase: Busy,
+      attempts: database.attempts + 1,
+    },
+    service' = { ready: service.ready + 1 },
+    provider' = provider,
+    operator' = {
+      instanceGone: false,
+      apiQuiet: false,
     },
   }
   action serviceSends = all {
-    s.service.ready > 0,
-    s' = { ...s,
-      service: { ready: s.service.ready - 1 },
-      provider: { ...s.provider, inFlight: s.provider.inFlight + 1 },
+    service.ready > 0,
+    database' = database,
+    service' = { ready: service.ready - 1 },
+    provider' = {
+      ...provider,
+      inFlight: provider.inFlight + 1,
     },
+    operator' = operator,
   }
   action providerCreates = all {
-    s.provider.inFlight > 0,
-    s' = { ...s, provider: { inFlight: s.provider.inFlight - 1, created: s.provider.created + 1 } },
+    provider.inFlight > 0,
+    database' = database,
+    service' = service,
+    provider' = {
+      inFlight: provider.inFlight - 1,
+      created: provider.created + 1,
+    },
+    operator' = operator,
   }
   action requestLost = all {
-    s.provider.inFlight > 0,
-    s' = { ...s, provider: { ...s.provider, inFlight: s.provider.inFlight - 1 } },
+    provider.inFlight > 0,
+    database' = database,
+    service' = service,
+    provider' = {
+      ...provider,
+      inFlight: provider.inFlight - 1,
+    },
+    operator' = operator,
   }
   action timeoutFires = all {
-    s.database.phase == Busy, s' = { ...s, database: { ...s.database, phase: Unknown } },
+    database.phase == Busy,
+    database' = {
+      ...database,
+      phase: Unknown,
+    },
+    service' = service,
+    provider' = provider,
+    operator' = operator,
   }
 
   // --- the operator. Looking at the provider (`created`, `inFlight`) is allowed
   //     here, because these steps ARE queries to the provider. ---
 
   action operatorKillsInstance = all {
-    s.database.phase == Unknown,
-    s' = { ...s, service: { ready: 0 }, operator: { ...s.operator, instanceGone: true } },
+    database.phase == Unknown,
+    database' = database,
+    service' = { ready: 0 },
+    provider' = provider,
+    operator' = {
+      ...operator,
+      instanceGone: true,
+    },
   }
 
   // (a) The provider's operation list is empty, so nothing is in progress.
   //     What must be established FIRST for this answer to stay true?
   action operatorSeesQuietProvider = all {
-    s.database.phase == Unknown, s.provider.inFlight == 0,
+    database.phase == Unknown, provider.inFlight == 0,
 //S
-    s.operator.instanceGone,
+    operator.instanceGone,
 //T
     // TODO: one more guard
 //E
-    s' = { ...s, operator: { ...s.operator, apiQuiet: true } },
+    database' = database,
+    service' = service,
+    provider' = provider,
+    operator' = {
+      ...operator,
+      apiQuiet: true,
+    },
   }
 
   // The resource exists: adopt it.
   action operatorAdopts = all {
-    s.database.phase == Unknown, s.provider.created == 1,
-    s' = { ...s, database: { ...s.database, phase: Created } },
+    database.phase == Unknown, provider.created == 1,
+    database' = {
+      ...database,
+      phase: Created,
+    },
+    service' = service,
+    provider' = provider,
+    operator' = operator,
   }
 
   // (b) The resource does not exist, and both pieces of evidence are in.
   action operatorResetsCarefully = all {
-    s.database.phase == Unknown, s.provider.created == 0,
+    database.phase == Unknown, provider.created == 0,
 //S
-    s.operator.instanceGone, s.operator.apiQuiet,
+    operator.instanceGone, operator.apiQuiet,
 //T
     false, // TODO: replace
 //E
-    s' = { ...s, database: { ...s.database, phase: Idle } },
+    database' = {
+      ...database,
+      phase: Idle,
+    },
+    service' = service,
+    provider' = provider,
+    operator' = operator,
   }
 
   // "I looked, there is nothing there."
   action operatorResetsNaively = all {
-    s.database.phase == Unknown, s.provider.created == 0,
-    s' = { ...s, database: { ...s.database, phase: Idle } },
+    database.phase == Unknown, provider.created == 0,
+    database' = {
+      ...database,
+      phase: Idle,
+    },
+    service' = service,
+    provider' = provider,
+    operator' = operator,
   }
 
   action common = any {
-    serviceReserves, serviceSends, providerCreates, requestLost, timeoutFires, operatorAdopts, s' = s,
+    serviceReserves, serviceSends, providerCreates, requestLost, timeoutFires, operatorAdopts,
+    all {
+      database' = database,
+      service' = service,
+      provider' = provider,
+      operator' = operator,
+    },
   }
   action step = any { common, operatorKillsInstance, operatorSeesQuietProvider, operatorResetsCarefully }
   action naiveStep = any { common, operatorResetsNaively }
 
-  invariant noDuplicateResource = s.provider.created <= 1
-  observation recovered = s.database.phase == Created and s.database.attempts > 1
+  invariant noDuplicateResource = provider.created <= 1
+  observation recovered = database.phase == Created and database.attempts > 1
 }

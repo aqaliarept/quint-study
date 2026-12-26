@@ -8,77 +8,122 @@ module leaderless {
 
   type Phase = Idle | Busy | Unknown | Created
 
-  // One field for each part of the system.
-  type State = {
-    database: {                 // the resource record
-      phase: Phase, counter: int, active: int,
-      worker: int,              // the worker that made the latest reservation
-    },
-    service: { ready: Set[int] },   // tokens not sent yet; any worker can send them
-    network: { inFlight: Set[int], ok: Set[int], failed: Set[int] },
-    provider: { created: int },
+  var database: {                 // the resource record
+    phase: Phase, counter: int, active: int,
+    worker: int,                  // the worker that made the latest reservation
   }
-  var s: State
+  var service: { ready: Set[int] }   // tokens not sent yet; any worker can send them
+  var network: { inFlight: Set[int], ok: Set[int], failed: Set[int] }
+  var provider: { created: int }
 
-  action init = s' = {
-    database: { phase: Idle, counter: 0, active: 0, worker: 0 },
-    service: { ready: Set() },
-    network: { inFlight: Set(), ok: Set(), failed: Set() },
-    provider: { created: 0 },
+  action init = all {
+    database' = {
+      phase: Idle,
+      counter: 0,
+      active: 0,
+      worker: 0,
+    },
+    service' = { ready: Set() },
+    network' = {
+      inFlight: Set(),
+      ok: Set(),
+      failed: Set(),
+    },
+    provider' = { created: 0 },
   }
 
   // Worker w reserves the resource record in one transaction and receives a new token,
   // the same way as the leader did in lesson 19, but with no lease to check.
   // Record w in `worker`, and keep counter < 3 so the model stays finite.
   action workerReserves(w) = all {
-    false, s' = { ...s }, // TODO
+    false, // TODO
+    database' = database,
+    service' = service,
+    network' = network,
+    provider' = provider,
   }
 
   action serviceSends(t) = all {
-    s.service.ready.contains(t),
-    s' = { ...s,
-      service: { ready: s.service.ready.exclude(Set(t)) },
-      network: { ...s.network, inFlight: s.network.inFlight.union(Set(t)) },
+    service.ready.contains(t),
+    database' = database,
+    service' = { ready: service.ready.exclude(Set(t)) },
+    network' = {
+      ...network,
+      inFlight: network.inFlight.union(Set(t)),
     },
+    provider' = provider,
   }
   action providerCreates(t) = all {
-    s.network.inFlight.contains(t),
-    s' = { ...s,
-      network: { ...s.network, inFlight: s.network.inFlight.exclude(Set(t)), ok: s.network.ok.union(Set(t)) },
-      provider: { created: s.provider.created + 1 },
+    network.inFlight.contains(t),
+    database' = database,
+    service' = service,
+    network' = {
+      ...network,
+      inFlight: network.inFlight.exclude(Set(t)),
+      ok: network.ok.union(Set(t)),
     },
+    provider' = { created: provider.created + 1 },
   }
   action providerRefuses(t) = all {
-    s.network.inFlight.contains(t),
-    s' = { ...s,
-      network: { ...s.network, inFlight: s.network.inFlight.exclude(Set(t)), failed: s.network.failed.union(Set(t)) },
+    network.inFlight.contains(t),
+    database' = database,
+    service' = service,
+    network' = {
+      ...network,
+      inFlight: network.inFlight.exclude(Set(t)),
+      failed: network.failed.union(Set(t)),
     },
+    provider' = provider,
   }
   action serviceReadsSuccess(t) = all {
-    t == s.database.active, s.network.ok.contains(t), s.database.phase.in(Set(Busy, Unknown)),
-    s' = { ...s,
-      database: { ...s.database, phase: Created, active: 0 },
-      network: { ...s.network, ok: s.network.ok.exclude(Set(t)) },
+    t == database.active, network.ok.contains(t), database.phase.in(Set(Busy, Unknown)),
+    database' = {
+      ...database,
+      phase: Created,
+      active: 0,
     },
+    service' = service,
+    network' = {
+      ...network,
+      ok: network.ok.exclude(Set(t)),
+    },
+    provider' = provider,
   }
   action serviceReadsRefusal(t) = all {
-    t == s.database.active, s.network.failed.contains(t), s.database.phase.in(Set(Busy, Unknown)),
-    s' = { ...s,
-      database: { ...s.database, phase: Idle, active: 0 },
-      network: { ...s.network, failed: s.network.failed.exclude(Set(t)) },
+    t == database.active, network.failed.contains(t), database.phase.in(Set(Busy, Unknown)),
+    database' = {
+      ...database,
+      phase: Idle,
+      active: 0,
     },
+    service' = service,
+    network' = {
+      ...network,
+      failed: network.failed.exclude(Set(t)),
+    },
+    provider' = provider,
   }
   // A token in ready or a reply is lost.
   action tokenOrReplyLost(t) = all {
-    s.service.ready.union(s.network.ok).union(s.network.failed).contains(t),
-    s' = { ...s,
-      service: { ready: s.service.ready.exclude(Set(t)) },
-      network: { ...s.network, ok: s.network.ok.exclude(Set(t)), failed: s.network.failed.exclude(Set(t)) },
+    service.ready.union(network.ok).union(network.failed).contains(t),
+    database' = database,
+    service' = { ready: service.ready.exclude(Set(t)) },
+    network' = {
+      ...network,
+      ok: network.ok.exclude(Set(t)),
+      failed: network.failed.exclude(Set(t)),
     },
+    provider' = provider,
   }
   action timeoutFires = all {
-    s.database.phase == Busy,
-    s' = { ...s, database: { ...s.database, phase: Unknown } },
+    database.phase == Busy,
+    database' = {
+      ...database,
+      phase: Unknown,
+    },
+    service' = service,
+    network' = network,
+    provider' = provider,
   }
 
   action step = {
@@ -87,10 +132,15 @@ module leaderless {
     any {
       workerReserves(w), serviceSends(t), providerCreates(t), providerRefuses(t),
       serviceReadsSuccess(t), serviceReadsRefusal(t), tokenOrReplyLost(t), timeoutFires,
-      s' = s,
+      all {
+        database' = database,
+        service' = service,
+        network' = network,
+        provider' = provider,
+      },
     }
   }
 
-  invariant effectBudget = s.provider.created + s.service.ready.size() + s.network.inFlight.size() <= 1
-  observation bothWorked = s.database.worker == 2 and s.database.counter > 1 and s.database.phase == Created
+  invariant effectBudget = provider.created + service.ready.size() + network.inFlight.size() <= 1
+  observation bothWorked = database.worker == 2 and database.counter > 1 and database.phase == Created
 }

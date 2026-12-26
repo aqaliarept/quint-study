@@ -1,28 +1,48 @@
 // Exercise 19.3: a monitor that compares each state with the state before it.
-// It imports the protocol under the name P and adds one variable.
+// It imports the protocol under the name P and adds two variables.
 // Run: ./check 19.3
 module monitor {
   import protocol as P from "./protocol"
 
-  var prev: P::State    // the protocol state before the last step
+  // The parts of the protocol state before the last step that the rules below read.
+  var prevDatabase: { phase: P::Phase, counter: int, active: int, epoch: int }
+  var prevNetwork: { inFlight: Set[int], ok: Set[int], failed: Set[int] }
 
-  action init = all { P::init, prev' = P::initial }
+  // Before the first step, prevDatabase and prevNetwork hold the initial values of the protocol.
+  action init = all {
+    P::init,
+    prevDatabase' = {
+      phase: P::Idle,
+      counter: 0,
+      active: 0,
+      epoch: 0,
+    },
+    prevNetwork' = {
+      inFlight: Set(),
+      ok: Set(),
+      failed: Set(),
+    },
+  }
 
-  // 19.3: remember the current protocol state in prev, and let the protocol take a step.
+  // 19.3: remember the current database and network in prevDatabase and prevNetwork,
+  // and let the protocol take a step.
   action step = all {
-    prev' = P::s,
+    prevDatabase' = P::database,
+    prevNetwork' = P::network,
     P::step,
   }
-  action unsafeStep = all { prev' = P::s, P::unsafeStep }
-
-  val now = P::s
+  action unsafeStep = all {
+    prevDatabase' = P::database,
+    prevNetwork' = P::network,
+    P::unsafeStep,
+  }
 
   // The epoch never goes back.
-  invariant epochNeverDecreases = now.database.epoch >= prev.database.epoch
+  invariant epochNeverDecreases = P::database.epoch >= prevDatabase.epoch
 
   // 19.3: the resource record goes from Unknown to Idle only after a confirmed failure
-  // of the active token: prev.network.failed contained prev.database.active.
+  // of the active token: prevNetwork.failed contained prevDatabase.active.
   invariant leavesUnknownOnlyOnFailure =
-    (prev.database.phase == P::Unknown and now.database.phase == P::Idle)
-      implies prev.network.failed.contains(prev.database.active)
+    (prevDatabase.phase == P::Unknown and P::database.phase == P::Idle)
+      implies prevNetwork.failed.contains(prevDatabase.active)
 }

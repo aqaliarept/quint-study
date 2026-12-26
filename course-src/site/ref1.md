@@ -26,12 +26,12 @@ quint -r f.qnt::moduleName                     # REPL
 |---|---|
 | `type Phase = Idle \| Busy` | enum: a type with exactly these values |
 | `type Reply = Full \| Seat(int)` | sum type: `Seat` carries an `int` |
-| `type S = { n: int, seen: Set[int] }` | record |
-| `var s: S` | state variable |
+| `type R = { n: int, seen: Set[int] }` | record |
+| `var database: R` | state variable, one for each part of the system |
 | `pure val Max = 3` | constant |
 | `pure def f(x) = x + 1` | function that cannot see the state |
-| `val full = s.n == Max`, `def has(t) = ...` | reads the state |
-| `action a(t) = all { guard, s' = ... }` | changes the state |
+| `val full = database.n == Max`, `def has(t) = ...` | reads the state |
+| `action a(t) = all { guard, database' = ..., network' = ... }` | changes the state |
 | `invariant i = ...` | must hold in every state |
 | `observation o = ...` | should be reached |
 | `run xTest = init.then(a)` | scenario |
@@ -40,11 +40,11 @@ quint -r f.qnt::moduleName                     # REPL
 ## Actions
 
 ```quint
-all { g1, g2, s' = ... }               // all must succeed
-any { a, b }                           // one of them happens
-nondet t = S.oneOf()                   // scheduler picks; S must not be empty
-s' = { ...s, n: s.n + 1 }              // change one field, keep the rest
-s' = s                                 // do nothing
+all { g1, g2, database' = ..., network' = ... }   // all must succeed; every variable is assigned
+any { a, b }                                      // one of them happens
+nondet t = S.oneOf()                              // scheduler picks; S must not be empty
+database' = { ...database, n: database.n + 1 }    // change one field, keep the rest
+network' = network                                // leave a variable unchanged
 ```
 
 ```quint

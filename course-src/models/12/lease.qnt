@@ -7,20 +7,33 @@ module lease {
   var instances: int -> { localEpoch: int }          // the epoch each service instance believes it holds
 
   action init = all {
-    coordination' = { leaseOwner: 0, epoch: 0 },
+    coordination' = {
+      leaseOwner: 0,
+      epoch: 0,
+    },
     instances' = ServiceInstances.mapBy(_ => { localEpoch: 0 }),
   }
 
   action coordinationElects(p: int): bool = all {
     coordination.leaseOwner == 0, coordination.epoch < 3,
-    coordination' = { leaseOwner: p, epoch: coordination.epoch + 1 },
+    coordination' = {
+      leaseOwner: p,
+      epoch: coordination.epoch + 1,
+    },
     instances' = instances.set(p, { localEpoch: coordination.epoch + 1 }),
   }
 
   action leaseExpires = all {
     coordination.leaseOwner != 0,
-    coordination' = { ...coordination, leaseOwner: 0 }, instances' = instances,
+    coordination' = {
+      ...coordination,
+      leaseOwner: 0,
+    },
+    instances' = instances,
   }
 
-  action stutter = all { coordination' = coordination, instances' = instances }
+  action stutter = all {
+    coordination' = coordination,
+    instances' = instances,
+  }
 }

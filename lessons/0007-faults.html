@@ -12,11 +12,11 @@
 <h1>Modeling faults as actions</h1>
 <p><em>After this lesson you can add crashes, lost replies and timeouts, and keep the invariants true.</em></p>
 <p><strong>Faults are actions.</strong> A <dfn id="term-fault">fault</dfn> is a failure in the environment of the protocol, such as a crash or a lost message. Quint has no separate failure mode. A crash is one more action, and <code>any { }</code> can choose it at any point, including the worst one.</p>
-<p><strong>The state.</strong> It has the fields of lesson 6. Two values are new in this lesson: <code>active</code>, the token that the resource record waits for, and <code>failed</code>, the refusals on their way back.</p>
+<p><strong>The state.</strong> It has the variables of lesson 6. Two values are new in this lesson: <code>active</code>, the token that the resource record waits for, and <code>failed</code>, the refusals on their way back.</p>
 <div class="scroll"><table>
 <thead>
 <tr>
-<th>Field</th>
+<th>Variable</th>
 <th>Part of the real system</th>
 <th>What it holds</th>
 </tr>
@@ -46,7 +46,7 @@
 
 
 
-<p><strong>What a fault does.</strong> A real fault destroys what is kept in one place and leaves the other places as they are. The action for a fault does the same: it removes that part of the state and copies the rest with <code>...s</code>. So to model a fault, find the place that it destroys, using the table of fields above. The action replaces that field and copies the others. The exercises use these faults:</p>
+<p><strong>What a fault does.</strong> A real fault destroys what is kept in one place and leaves the other places as they are. The action for a fault does the same: it changes the variable of that part and leaves the other variables unchanged, as in <code>provider&#39; = provider</code>. So to model a fault, find the place that it destroys, using the table of variables above. The exercises use these faults:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -109,14 +109,14 @@
 <p><strong>Which replies are final.</strong> A <code>202 Accepted</code> is a reply, but the provider is still working on the request. It is neither a success nor a refusal, so it confirms nothing. A reply is <dfn id="term-final-reply">final</dfn> only when the request can have no further effect.</p>
 <p><strong>Which request a reply answers.</strong> A refusal that is delivered a second time arrives after the resource record has moved on. By then the resource record may wait for a new request, so the old refusal says nothing about it. The field <code>active</code> holds the token of the request that the resource record waits for. It is a single token, because the resource record waits for one request at a time: <code>serviceReserves</code> needs the phase <code>Idle</code>, and the resource record returns to <code>Idle</code> only after the request has failed. The resource record accepts a reply only for the request whose token is in <code>active</code>, so a reply to an older request cannot change the resource record. Exercise 7.2 shows the duplicate that the model allows without this check.</p>
 <p><strong>Two fields, one fact.</strong> The resource record is waiting for a request when its phase is <code>Busy</code> or <code>Unknown</code>, and also when <code>active</code> is not 0. The model keeps both: <code>phase</code> also tells <code>Busy</code> from <code>Unknown</code>, and <code>active</code> also tells which token the resource record waits for. The invariant <code>activeMeansWaiting</code> checks that the two never disagree:</p>
-<pre><code class="language-quint">invariant activeMeansWaiting = (s.database.active != 0) iff s.database.phase.in(Set(Busy, Unknown))
+<pre><code class="language-quint">invariant activeMeansWaiting = (database.active != 0) iff database.phase.in(Set(Busy, Unknown))
 </code></pre>
 <p>So every action that moves the resource record into or out of <code>Busy</code> and <code>Unknown</code> must also set or clear <code>active</code>.</p>
 <p><strong>Model assumptions.</strong> The model of this lesson assumes:</p>
 <ul>
 <li>one resource, so one resource record;</li>
 <li><strong>one request at a time.</strong> A service instance issues a new token only from <code>Idle</code>, so the next request starts only after the previous one was refused. This is why <code>active</code> is one token and not a set. Several requests for the same resource at once are not part of this protocol;</li>
-<li>the service instances are not modelled one by one. The field <code>service</code> stands for all of them together, so any service instance can send a token, read a reply or time out, including one other than the service instance that reserved the resource record. Lesson 9 introduces one state for each service instance;</li>
+<li>the service instances are not modelled one by one. The variable <code>service</code> stands for all of them together, so any service instance can send a token, read a reply or time out, including one other than the service instance that reserved the resource record. Lesson 9 introduces one state for each service instance;</li>
 <li>the provider either creates the resource or refuses the request, and nothing in between;</li>
 <li>a request that the network loses is the same, in this model, as a request that stays in <code>inFlight</code> forever: no action has to take it;</li>
 <li>the network can deliver a refusal twice, but not a success reply. After a success the resource record is <code>Created</code> and accepts no reply, so a second copy would change nothing;</li>
@@ -158,7 +158,7 @@
 </tbody></table></div>
 <p>The actions <code>serviceReserves</code>, <code>serviceSends</code>, <code>providerCreates</code> and <code>serviceReadsSuccess</code> are complete.</p>
 <ol>
-<li><p>For each of the three faults, decide which part of the state it destroys and what the service instances learn from it. The table of fields at the start of this lesson says where each part is kept.</p>
+<li><p>For each of the three faults, decide which part of the state it destroys and what the service instances learn from it. The table of variables at the start of this lesson says where each part is kept.</p>
 </li>
 <li><p>Open <code>exercises/07/faults.qnt</code> and write <code>serviceCrashesBeforeSend</code>, <code>replyLost</code> and <code>timeoutFires</code>. The comment above each action describes only the real fault.</p>
 </li>
@@ -171,23 +171,37 @@
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action serviceCrashesBeforeSend(t) = all {
-  s.service.ready.contains(t),
-  s&#39; = { ...s, service: { ready: s.service.ready.exclude(Set(t)) } },
+  service.ready.contains(t),
+  database&#39; = database,
+  service&#39; = { ready: service.ready.exclude(Set(t)) },
+  network&#39; = network,
+  provider&#39; = provider,
 }
 
 action replyLost(t) = all {
-  s.network.ok.contains(t) or s.network.failed.contains(t),
-  s&#39; = { ...s,
-    network: { ...s.network, ok: s.network.ok.exclude(Set(t)), failed: s.network.failed.exclude(Set(t)) },
+  network.ok.contains(t) or network.failed.contains(t),
+  database&#39; = database,
+  service&#39; = service,
+  network&#39; = {
+    ...network,
+    ok: network.ok.exclude(Set(t)),
+    failed: network.failed.exclude(Set(t)),
   },
+  provider&#39; = provider,
 }
 
 action timeoutFires = all {
-  s.database.phase == Busy,
-  s&#39; = { ...s, database: { ...s.database, phase: Unknown } },
+  database.phase == Busy,
+  database&#39; = {
+    ...database,
+    phase: Unknown,
+  },
+  service&#39; = service,
+  network&#39; = network,
+  provider&#39; = provider,
 }
 </code></pre>
-<p><strong>Idea.</strong> Each fault removes the state kept in the place that it destroys and copies everything else with <code>...s</code>:</p>
+<p><strong>Idea.</strong> Each fault removes the state kept in the place that it destroys and leaves the other variables unchanged:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -249,7 +263,7 @@ action timeoutFires = all {
 <li><p>See what <code>active</code> protects. In <code>serviceReadsRefusal</code>, delete the condition that <code>t</code> is the active token, and run the same command again:</p>
 <pre><code class="language-bash">quint verify exercises/07/faults.qnt --backend=tlc --invariant=&#39;noDuplicateResource and activeMeansWaiting&#39;
 </code></pre>
-<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. In the trace, <code>serviceReadsRefusal</code> runs a second time with an old token while a newer request is in <code>inFlight</code>, and the last state has <code>provider |-&gt; [created |-&gt; 2]</code>. Put the condition back before you continue.</p>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. In the trace, <code>serviceReadsRefusal</code> runs a second time with an old token while a newer request is in <code>inFlight</code>, and the last state has <code>provider = [created |-&gt; 2]</code>. Put the condition back before you continue.</p>
 </li>
 <li><p>Check that the resource record can still reach <code>Created</code>:</p>
 <pre><code class="language-bash">quint verify exercises/07/faults.qnt --backend=tlc --observation=provisioned
@@ -265,20 +279,32 @@ action timeoutFires = all {
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action providerRefuses(t) = all {
-  s.network.inFlight.contains(t),
-  s&#39; = { ...s,
-    network: { ...s.network, inFlight: s.network.inFlight.exclude(Set(t)), failed: s.network.failed.union(Set(t)) },
+  network.inFlight.contains(t),
+  database&#39; = database,
+  service&#39; = service,
+  network&#39; = {
+    ...network,
+    inFlight: network.inFlight.exclude(Set(t)),
+    failed: network.failed.union(Set(t)),
   },
+  provider&#39; = provider,
 }
 
 action serviceReadsRefusal(t) = all {
-  t == s.database.active, s.network.failed.contains(t), s.database.phase.in(Set(Busy, Unknown)),
-  s&#39; = { ...s, database: { ...s.database, phase: Idle, active: 0 } },
+  t == database.active, network.failed.contains(t), database.phase.in(Set(Busy, Unknown)),
+  database&#39; = {
+    ...database,
+    phase: Idle,
+    active: 0,
+  },
+  service&#39; = service,
+  network&#39; = network,
+  provider&#39; = provider,
 }
 </code></pre>
 <p><strong>Idea.</strong> <code>providerRefuses</code> takes the request out of <code>inFlight</code>, so the provider can no longer execute it, and leaves <code>created</code> unchanged. <code>serviceReadsRefusal</code> returns the resource record to <code>Idle</code> only when the reply for the active token is a refusal. A new <code>serviceReserves</code> with a new token is then safe, because the refused request has no future effect. The refusal is accepted in <code>Unknown</code> as well, since a reply can arrive after the timeout. The refusal stays in <code>failed</code>, because the network can deliver it again. TLC reports <code>[ok]</code> with 106 distinct states, and the checker reaches <code>Created</code> on the second attempt (<code>counter == 2</code>).</p>
-<p><strong>Why <code>s.network.failed.contains(t)</code> is required.</strong> Replace the guard with the following, so that a timeout alone unlocks the resource record:</p>
-<pre><code class="language-quint">t == s.database.active, s.database.phase == Unknown,
+<p><strong>Why <code>network.failed.contains(t)</code> is required.</strong> Replace the guard with the following, so that a timeout alone unlocks the resource record:</p>
+<pre><code class="language-quint">t == database.active, database.phase == Unknown,
 </code></pre>
 <p>TLC then reports a violation:</p>
 <ol>
@@ -289,7 +315,7 @@ action serviceReadsRefusal(t) = all {
 <li><code>providerCreates(2)</code> and <code>providerCreates(1)</code>: <code>created</code> is 2</li>
 </ol>
 <p>Request 1 was still in <code>inFlight</code> when the resource record returned to <code>Idle</code>.</p>
-<p><strong>Why <code>t == s.database.active</code> is required.</strong> After <code>serviceReadsRefusal(1)</code>, refusal 1 is still in <code>failed</code>. Without the token check, step 3 finds a run such as this one:</p>
+<p><strong>Why <code>t == database.active</code> is required.</strong> After <code>serviceReadsRefusal(1)</code>, refusal 1 is still in <code>failed</code>. Without the token check, step 3 finds a run such as this one:</p>
 <ol>
 <li>reserve and send request 1, <code>providerRefuses(1)</code>, <code>serviceReadsRefusal(1)</code>: back to <code>Idle</code></li>
 <li>reserve and send request 2</li>
@@ -298,7 +324,7 @@ action serviceReadsRefusal(t) = all {
 <li><code>providerCreates(2)</code> and <code>providerCreates(3)</code>: <code>created</code> is 2</li>
 </ol>
 <p>The second delivery of refusal 1 unlocked the resource record for request 2, which the provider had not refused.</p>
-<p><strong>About the phase check.</strong> While <code>activeMeansWaiting</code> holds, <code>t == s.database.active</code> already implies that the phase is <code>Busy</code> or <code>Unknown</code>, because a token is never 0. The phase check protects a model in which the two fields disagree. One test of the check <code>an old refusal unlocks nothing</code> starts from such a state, which this model never reaches: the resource record is <code>Created</code> and <code>active</code> is still 1. Only the phase check disables <code>serviceReadsRefusal(1)</code> there. The other test replays the run above and expects the second <code>serviceReadsRefusal(1)</code> to fail.</p>
+<p><strong>About the phase check.</strong> While <code>activeMeansWaiting</code> holds, <code>t == database.active</code> already implies that the phase is <code>Busy</code> or <code>Unknown</code>, because a token is never 0. The phase check protects a model in which the two fields disagree. One test of the check <code>an old refusal unlocks nothing</code> starts from such a state, which this model never reaches: the resource record is <code>Created</code> and <code>active</code> is still 1. Only the phase check disables <code>serviceReadsRefusal(1)</code> there. The other test replays the run above and expects the second <code>serviceReadsRefusal(1)</code> to fail.</p>
 </details></section>
 
 

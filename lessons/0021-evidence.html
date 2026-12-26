@@ -43,7 +43,7 @@
 <div class="scroll"><table>
 <thead>
 <tr>
-<th>Field</th>
+<th>Variable</th>
 <th>Part of the real system</th>
 <th>What it holds</th>
 </tr>
@@ -85,7 +85,7 @@
 <li><p>Check the naive reset with TLC:</p>
 <pre><code class="language-bash">quint verify exercises/21/evidence.qnt --backend=tlc --invariant=noDuplicateResource --step=naiveStep
 </code></pre>
-<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. In the trace, the operator resets the resource record while a request of the old attempt still exists, and in the last state the field <code>provider</code> shows <code>created |-&gt; 2</code>.</p>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. In the trace, the operator resets the resource record while a request of the old attempt still exists, and in the last state the variable <code>provider</code> shows <code>created |-&gt; 2</code>.</p>
 </li>
 <li><p>Open <code>exercises/21/evidence.qnt</code> and complete the guards of <code>operatorSeesQuietProvider</code> and <code>operatorResetsCarefully</code>.</p>
 </li>
@@ -108,15 +108,27 @@
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action operatorSeesQuietProvider = all {
-  s.database.phase == Unknown, s.provider.inFlight == 0,
-  s.operator.instanceGone,
-  s&#39; = { ...s, operator: { ...s.operator, apiQuiet: true } },
+  database.phase == Unknown, provider.inFlight == 0,
+  operator.instanceGone,
+  database&#39; = database,
+  service&#39; = service,
+  provider&#39; = provider,
+  operator&#39; = {
+    ...operator,
+    apiQuiet: true,
+  },
 }
 
 action operatorResetsCarefully = all {
-  s.database.phase == Unknown, s.provider.created == 0,
-  s.operator.instanceGone, s.operator.apiQuiet,
-  s&#39; = { ...s, database: { ...s.database, phase: Idle } },
+  database.phase == Unknown, provider.created == 0,
+  operator.instanceGone, operator.apiQuiet,
+  database&#39; = {
+    ...database,
+    phase: Idle,
+  },
+  service&#39; = service,
+  provider&#39; = provider,
+  operator&#39; = operator,
 }
 </code></pre>
 <p><strong>Idea.</strong> A reset is safe only if no request of the old attempt can still create a resource. There are two places such a request can be: a permission still held by the service instance (<code>service.ready</code>), and a request at the provider (<code>provider.inFlight</code>). The action <code>operatorKillsInstance</code> sets <code>ready</code> to 0 and nothing increases it again until the next <code>serviceReserves</code>. After that, <code>inFlight</code> can only decrease, so a quiet provider stays quiet. The condition <code>provider.created == 0</code> then shows that the old attempt created nothing.</p>
@@ -129,11 +141,11 @@ action operatorResetsCarefully = all {
 </tr>
 </thead>
 <tbody><tr>
-<td>without the <code>s.operator.instanceGone</code> guard in <code>operatorSeesQuietProvider</code></td>
+<td>without the <code>operator.instanceGone</code> guard in <code>operatorSeesQuietProvider</code></td>
 <td><code>serviceReserves</code>, <code>timeoutFires</code>, <code>operatorSeesQuietProvider</code>, <code>serviceSends</code>, <code>operatorKillsInstance</code>, <code>operatorResetsCarefully</code>, and the new attempt creates a second resource</td>
 </tr>
 <tr>
-<td>an <code>operatorResetsCarefully</code> that checks only <code>s.operator.instanceGone</code></td>
+<td>an <code>operatorResetsCarefully</code> that checks only <code>operator.instanceGone</code></td>
 <td><code>serviceReserves</code>, <code>timeoutFires</code>, <code>serviceSends</code>, <code>operatorKillsInstance</code>, <code>operatorResetsCarefully</code>, with the old request still in flight</td>
 </tr>
 </tbody></table></div>
@@ -146,7 +158,7 @@ action operatorResetsCarefully = all {
 <li><code>providerCreates</code></li>
 <li><code>serviceReserves</code></li>
 <li><code>serviceSends</code></li>
-<li><code>providerCreates</code>: <code>provider |-&gt; [inFlight |-&gt; 0, created |-&gt; 2]</code></li>
+<li><code>providerCreates</code>: <code>provider = [inFlight |-&gt; 0, created |-&gt; 2]</code></li>
 </ol>
 <p>With both guards, TLC checks all 52 reachable states of <code>step</code> and reports <code>[ok]</code>.</p>
 </details></section>
