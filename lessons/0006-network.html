@@ -148,7 +148,9 @@ var msgs: Set[Msg]
 
 
 
-<p><strong>Which parts change in one step.</strong> An action is atomic, so all the variables that it changes change together. These are the pairs of parts that the actions of this lesson change:</p>
+
+
+<aside class="callout"><p class="callout-title">Simplification: which parts change in one step</p><p>An action is atomic, so all the variables that it changes change together. These are the pairs of parts that the actions of this lesson change:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -179,6 +181,12 @@ var msgs: Set[Msg]
 </tr>
 </tbody></table></div>
 <p>The second and third rows follow the rule of one event at one part. The first and the last row simplify it: the service calls the database directly, without messages on the network, so the model assumes that the call and its result happen in one step. Lesson 20 removes this simplification: there, the reply to COMMIT can be lost.</p>
+</aside>
+
+
+
+
+
 <aside class="callout"><p class="callout-title">Simplification: creating and replying in one step</p><p>In <code>providerCreates(t)</code> the provider receives the request and sends the reply in one step. The service cannot tell a reply that the provider has not sent yet from a reply on its way, so <code>network.ok</code> holds both. Lesson 7 adds <code>replyLost(t)</code>, which also covers a provider or a service that crashes before the reply is read.</p>
 </aside>
 
