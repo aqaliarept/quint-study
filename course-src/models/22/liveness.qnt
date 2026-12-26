@@ -4,15 +4,15 @@ module liveness {
   var phase: Phase
 
   action init = phase' = Idle
-  action reserve = all { phase == Idle, phase' = Busy }
-  action confirm = all { phase.in(Set(Busy, Unknown)), phase' = Created }
-  action timeout = all { phase == Busy, phase' = Unknown }
+  action serviceReserves = all { phase == Idle, phase' = Busy }
+  action serviceReadsSuccess = all { phase.in(Set(Busy, Unknown)), phase' = Created }
+  action timeoutFires = all { phase == Busy, phase' = Unknown }
   action stay = phase' = phase
 
-  // After a timeout the confirmation may never come, so `confirm` is not
+  // After a timeout the confirmation may never come, so `serviceReadsSuccess` is not
   // something the model may assume. `progress` is what the service instances do on their own.
-  action progress = any { reserve, timeout }
-  action step = any { reserve, confirm, timeout, stay }
+  action progress = any { serviceReserves, timeoutFires }
+  action step = any { serviceReserves, serviceReadsSuccess, timeoutFires, stay }
 
   // Given: too strong even without faults, because nobody is forced to move.
   temporal noAssumptions = eventually(phase == Created or phase == Unknown)

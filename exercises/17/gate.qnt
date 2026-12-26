@@ -8,45 +8,63 @@ module gate {
   import logic.* from "./logic"
   export logic.*
 
+  // One field for each part of the system. Each service instance has its own entry in instances.
   type State = {
-    leaseOwner: int, leaseEpoch: int,    // the election
-    localEpoch: int -> int,              // what each service instance was given
-    record: ResourceRecord,                            // the database
-    grantedTo: int,                      // service instance that got the latest token
+    coordination: { leaseOwner: int, leaseEpoch: int },  // the election
+    instances: int -> { localEpoch: int },               // the epoch each service instance was given
+    database: {
+      record: ResourceRecord,  // the resource record
+      grantedTo: int,          // service instance that got the latest token (only for grantInGap)
+    },
   }
   var s: State
 
   action init = s' = {
-    leaseOwner: 0, leaseEpoch: 0, localEpoch: ServiceInstances.mapBy(_ => 0),
-    record: { epoch: 0, counter: 0, phase: Idle }, grantedTo: 0
+    coordination: { leaseOwner: 0, leaseEpoch: 0 },
+    instances: ServiceInstances.mapBy(_ => { localEpoch: 0 }),
+    database: { record: { epoch: 0, counter: 0, phase: Idle }, grantedTo: 0 },
   }
 
-  action elect(p) = all {
-    s.leaseOwner == 0, s.leaseEpoch < 3,
-    s' = { ...s, leaseOwner: p, leaseEpoch: s.leaseEpoch + 1,
-           localEpoch: s.localEpoch.set(p, s.leaseEpoch + 1) },
+  action coordinationElects(p) = all {
+    s.coordination.leaseOwner == 0, s.coordination.leaseEpoch < 3,
+    s' = { ...s,
+      coordination: { leaseOwner: p, leaseEpoch: s.coordination.leaseEpoch + 1 },
+      instances: s.instances.set(p, { localEpoch: s.coordination.leaseEpoch + 1 }),
+    },
   }
-  action expire = all { s.leaseOwner != 0, s' = { ...s, leaseOwner: 0 } }
+  action leaseExpires = all {
+    s.coordination.leaseOwner != 0, s' = { ...s, coordination: { ...s.coordination, leaseOwner: 0 } },
+  }
 
   // 17.2 (a): service instance p registers its epoch in the database, so that the database
   // refuses older leaders. The resource record never goes back to an older epoch.
   // A request of an older leader may still be running at this moment.
-  action activate(p) = all {
+  action serviceActivates(p) = all {
     false, s' = { ...s }, // TODO
   }
 
-  action request(p) = all {
-    s.localEpoch.get(p) > 0, s.record.counter < 3,
-    match answer(s.record, s.localEpoch.get(p)) {
-      | Granted(n) => s' = { ...s, record: { ...s.record, counter: n, phase: Busy }, grantedTo: p }
+  action serviceRequestsToken(p) = all {
+    s.instances.get(p).localEpoch > 0, s.database.record.counter < 3,
+    match answer(s.database.record, s.instances.get(p).localEpoch) {
+      | Granted(n) => s' = { ...s,
+          database: { record: { ...s.database.record, counter: n, phase: Busy }, grantedTo: p },
+        }
       | _ => s' = s     // refused: nothing changes
     },
   }
-  action complete = all { s.record.phase == Busy, s' = { ...s, record: { ...s.record, phase: Idle } } }
+
+  // The running request finishes, and its outcome is recorded.
+  action requestCompletes = all {
+    s.database.record.phase == Busy,
+    s' = { ...s, database: { ...s.database, record: { ...s.database.record, phase: Idle } } },
+  }
 
   action step = {
     nondet p = ServiceInstances.oneOf()
-    any { elect(p), expire, activate(p), request(p), complete, s' = s }
+    any {
+      coordinationElects(p), leaseExpires, serviceActivates(p), serviceRequestsToken(p),
+      requestCompletes, s' = s,
+    }
   }
 
   // 17.2 (b): a leader that was already replaced holds the latest token,
@@ -57,12 +75,16 @@ module gate {
   invariant onlyIssuedEpochs = true // TODO
 
   // The forbidden shortcut: after StaleLeader, a service instance invents its own new epoch.
-  action selfPromote(p) = all {
-    s.localEpoch.get(p) > 0, s.localEpoch.get(p) < s.record.epoch, s.record.epoch < 4,
-    s' = { ...s, localEpoch: s.localEpoch.set(p, s.record.epoch + 1), record: { ...s.record, epoch: s.record.epoch + 1 } },
+  action serviceSelfPromotes(p) = all {
+    s.instances.get(p).localEpoch > 0, s.instances.get(p).localEpoch < s.database.record.epoch,
+    s.database.record.epoch < 4,
+    s' = { ...s,
+      instances: s.instances.set(p, { localEpoch: s.database.record.epoch + 1 }),
+      database: { ...s.database, record: { ...s.database.record, epoch: s.database.record.epoch + 1 } },
+    },
   }
   action selfPromoteStep = {
     nondet p = ServiceInstances.oneOf()
-    any { step, selfPromote(p) }
+    any { step, serviceSelfPromotes(p) }
   }
 }

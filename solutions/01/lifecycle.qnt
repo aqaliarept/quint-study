@@ -12,18 +12,18 @@ module lifecycle {
   }
 
   // Allowed only when phase is Idle. Moves to Busy. Creates nothing yet.
-  action reserve = all {
+  action serviceReserves = all {
     phase == Idle,
     phase' = Busy,
     created' = created,
   }
 
   // Allowed only when phase is Busy. One more resource exists; phase is Created.
-  action create = all {
+  action providerCreates = all {
     phase == Busy,
     phase' = Created,
     created' = created + 1,
   }
 
-  action step = any { reserve, create }
+  action step = any { serviceReserves, providerCreates }
 }

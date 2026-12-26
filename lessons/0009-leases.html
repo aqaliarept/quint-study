@@ -16,26 +16,45 @@
 <p><strong>Model.</strong> An <dfn id="term-epoch">epoch</dfn> is a number that grows by one with each new leadership. The model keeps two separate values:</p>
 <ul>
 <li><code>epoch</code>: the newest generation of leadership, kept by the coordination service</li>
-<li><code>localEpoch</code>: the epoch each service instance <em>believes</em> is current, a map from service instance to number, kept in the memory of each service instance</li>
+<li><code>localEpoch</code>: the epoch each service instance <em>believes</em> is current, kept in the memory of each service instance</li>
 </ul>
 <p>A service instance with <code>0 &lt; localEpoch &lt; epoch</code> is a <dfn id="term-zombie">zombie</dfn>: a former leader that can still act after losing its lease.</p>
-<p>The model uses maps and quantifiers from lesson 8: <code>localEpoch</code> is a map from service instance to epoch, and the observation and the invariant quantify over <code>ServiceInstances</code>.</p>
-<p>In <code>exercises/09/lease.qnt</code> the state has three fields: <code>leaseOwner</code> (0 means nobody), <code>epoch</code> and <code>localEpoch</code>. The named value <code>MaxEpoch</code>, which is 3, limits the number of elections, so the model has finitely many states.</p>
+<p><strong>The state.</strong> Lessons 6 to 8 had one field <code>service</code> for all service instances together. From this lesson each service instance has a state of its own: the field <code>instances</code> is a map from service instance to the state of that service instance (lesson 8). An action of one service instance takes the service instance as a parameter.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Part of the real system</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>coordination</code></td>
+<td>the coordination service</td>
+<td><code>leaseOwner</code>: the service instance that holds the lease, 0 means nobody; <code>epoch</code>: the newest epoch</td>
+</tr>
+<tr>
+<td><code>instances</code></td>
+<td>the memory of each service instance</td>
+<td><code>localEpoch</code>: the epoch that the service instance believes it holds</td>
+</tr>
+</tbody></table></div>
+<p>The epoch of service instance <code>p</code> is <code>s.instances.get(p).localEpoch</code>. The observation and the invariant quantify over <code>ServiceInstances</code>. The named value <code>MaxEpoch</code>, which is 3, limits the number of elections, so the model has finitely many states.</p>
 <figure class="fsm map"><svg viewBox="0 0 760 300" role="img" aria-label="The parts of the system in lesson 9: the coordination service and the service instances"><defs><marker id="map4-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map4-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map4-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="e skip" d="M130.0,185.5 L130.0,99.5" marker-end="url(#map4-a)"/><path class="e skip" d="M217.1,225.0 L341.2,225.0" marker-end="url(#map4-a)"/><path class="e skip" d="M498.8,225.0 L595.0,225.0" marker-end="url(#map4-a)"/><path class="e new" d="M424.7,113.4 L221.8,199.2" marker-end="url(#map4-n)"/><path class="e skip" d="M415.3,91.3 L212.4,177.1" marker-end="url(#map4-a)"/><g class="n part skip"><rect x="53" y="20.5" width="154" height="79" rx="8"/><text class="name" x="130" y="41.5" text-anchor="middle">Database</text><text class="sub" x="130" y="58.5" text-anchor="middle">survives restarts</text><path class="sep" d="M61,66.5 L199,66.5"/><text class="item " x="67" y="81.5">resource record</text></g><g class="n part new"><rect x="420" y="11" width="200" height="98" rx="8"/><text class="name" x="520" y="32" text-anchor="middle">Coordination service</text><text class="sub" x="520" y="49" text-anchor="middle">holds the lease</text><path class="sep" d="M428,57 L612,57"/><text class="item new" x="434" y="72">leaseOwner</text><text class="item new" x="434" y="91">epoch</text></g><g class="n part "><rect x="42.900000000000006" y="185.5" width="174.2" height="79" rx="8"/><text class="name" x="130" y="206.5" text-anchor="middle">Service instances</text><text class="sub" x="130" y="223.5" text-anchor="middle">one is the leader</text><path class="sep" d="M50.900000000000006,231.5 L209.1,231.5"/><text class="item new" x="56.900000000000006" y="246.5">localEpoch</text></g><g class="n part skip"><rect x="341.2" y="200" width="157.6" height="50" rx="8"/><text class="name" x="420" y="221" text-anchor="middle">Network</text><text class="sub" x="420" y="238" text-anchor="middle">can lose and delay</text></g><g class="n part skip"><rect x="595" y="200" width="130" height="50" rx="8"/><text class="name" x="660" y="221" text-anchor="middle">Provider</text><text class="sub" x="660" y="238" text-anchor="middle">the cloud API</text></g><text class="lbl new" x="378.2" y="168.3" text-anchor="middle"><tspan x="378.2" dy="0">elect: lease</tspan><tspan x="378.2" dy="15">and epoch</tspan></text><text class="lbl skip" x="268.9" y="100.2" text-anchor="middle"><tspan x="268.9" dy="0">expiry:</tspan><tspan x="268.9" dy="15">no message</tspan></text></svg><figcaption><strong>The parts of the system, lesson 9.</strong> New in colour: the coordination service, which holds the lease (<code>leaseOwner</code>) and the newest epoch (<code>epoch</code>), and the epoch that each service instance believes it holds (<code>localEpoch</code>). The service instance that holds the lease is the leader. The expiry of the lease sends no message to the service instances. Grey and dashed: the parts that the model of this lesson leaves out.</figcaption></figure>
 
 
 
 <p><strong>Model assumptions.</strong> The model of exercise 9.1 assumes:</p>
 <ul>
-<li>two service instances, 1 and 2, modelled one by one: <code>localEpoch</code> has an entry for each service instance;</li>
-<li>the coordination service runs an election only while nobody holds the lease, and <code>elect(p)</code> is one step: the new epoch, the new owner and the message to the winner happen together;</li>
+<li>two service instances, 1 and 2, modelled one by one: <code>instances</code> has an entry for each service instance;</li>
+<li>the coordination service runs an election only while nobody holds the lease, and <code>coordinationElects(p)</code> is one step: the new epoch, the new owner and the message to the winner happen together;</li>
 <li>the expiry is a change in the coordination service only. No message reaches the old leader, so it never learns that it lost the lease;</li>
 <li>no renewals and no restarts of service instances: a service instance keeps its <code>localEpoch</code> until it wins again;</li>
 <li>the database, the network and the provider are left out. The model holds no work on a resource, only which epoch each service instance believes it holds (lesson 12 adds the writes of the leaders);</li>
 <li>at most 3 elections (<code>MaxEpoch</code>), so that the model has finitely many states.</li>
 </ul>
 <section class="exercise"><h3>Exercise 9.1: Elect and expire without notifying the old leader</h3><ol>
-<li><p>Open <code>exercises/09/lease.qnt</code> and complete the actions <code>elect</code> and <code>expire</code>, the observation <code>staleLeaderExists</code> and the invariant <code>epochsUnique</code>. The key decision is what <code>expire</code> does <strong>not</strong> change.</p>
+<li><p>Open <code>exercises/09/lease.qnt</code> and complete the actions <code>coordinationElects</code> and <code>leaseExpires</code>, the observation <code>staleLeaderExists</code> and the invariant <code>epochsUnique</code>. The key decision is what <code>leaseExpires</code> does <strong>not</strong> change.</p>
 </li>
 <li><p>Check the invariant <code>epochsUnique</code> in every reachable state:</p>
 <pre><code class="language-bash">quint verify exercises/09/lease.qnt --backend=tlc --invariant=epochsUnique
@@ -50,28 +69,32 @@
 </ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
-<pre><code class="language-quint">action elect(p) = all {
-  s.leaseOwner == 0,
-  s.epoch &lt; MaxEpoch,
-  s&#39; = { leaseOwner: p, epoch: s.epoch + 1, localEpoch: s.localEpoch.set(p, s.epoch + 1) },
+<pre><code class="language-quint">action coordinationElects(p) = all {
+  s.coordination.leaseOwner == 0,
+  s.coordination.epoch &lt; MaxEpoch,
+  s&#39; = {
+    coordination: { leaseOwner: p, epoch: s.coordination.epoch + 1 },
+    instances: s.instances.set(p, { localEpoch: s.coordination.epoch + 1 }),
+  },
 }
 
-action expire = all {
-  s.leaseOwner != 0,
-  s&#39; = { ...s, leaseOwner: 0 },
+action leaseExpires = all {
+  s.coordination.leaseOwner != 0,
+  s&#39; = { ...s, coordination: { ...s.coordination, leaseOwner: 0 } },
 }
 
 observation staleLeaderExists = ServiceInstances.exists(p =&gt; and {
-  s.localEpoch.get(p) &gt; 0,
-  s.localEpoch.get(p) &lt; s.epoch,
+  s.instances.get(p).localEpoch &gt; 0,
+  s.instances.get(p).localEpoch &lt; s.coordination.epoch,
 })
 
 invariant epochsUnique = ServiceInstances.forall(p =&gt; ServiceInstances.forall(q =&gt;
-  (p != q and s.localEpoch.get(p) &gt; 0) implies s.localEpoch.get(p) != s.localEpoch.get(q)))
+  (p != q and s.instances.get(p).localEpoch &gt; 0)
+    implies s.instances.get(p).localEpoch != s.instances.get(q).localEpoch))
 </code></pre>
-<p><strong>Idea.</strong> <code>expire</code> changes only <code>leaseOwner</code>. The lease record lives in the coordination service, and the expiry is a change there. Nothing sends a message to the old leader, so its <code>localEpoch</code> keeps the old value. After <code>elect(1)</code>, <code>expire</code>, <code>elect(2)</code>, service instance 1 still has <code>localEpoch == 1</code> while <code>epoch == 2</code>, and <code>staleLeaderExists</code> holds.</p>
-<p><strong>Wrong answer.</strong> If <code>expire</code> also sets the old owner&#39;s <code>localEpoch</code> to 0, the model tells the old leader that it lost the lease. A paused or disconnected service instance does not receive that information. <code>staleLeaderExists</code> then never holds, and the model loses the stale leader whose writes lesson 12 has to reject.</p>
-<p><strong>The invariant.</strong> <code>epochsUnique</code> compares every pair of distinct service instances. The condition <code>s.localEpoch.get(p) &gt; 0</code> excludes service instances that were never elected, since all of them share the value 0. The invariant holds because <code>elect</code> always assigns <code>s.epoch + 1</code>, a value no service instance had before. TLC reports <code>[ok]</code> with 25 distinct states.</p>
+<p><strong>Idea.</strong> The action <code>leaseExpires</code> changes only <code>coordination.leaseOwner</code>. The lease lives in the coordination service, and the expiry is a change there. Nothing sends a message to the old leader, so the field <code>instances</code> keeps its old value. After <code>coordinationElects(1)</code>, <code>leaseExpires</code>, <code>coordinationElects(2)</code>, service instance 1 still has <code>localEpoch == 1</code> while <code>coordination.epoch == 2</code>, and <code>staleLeaderExists</code> holds.</p>
+<p><strong>Wrong answer.</strong> If <code>leaseExpires</code> also sets the old owner&#39;s <code>localEpoch</code> to 0, the model tells the old leader that it lost the lease. A paused or disconnected service instance does not receive that information. The observation <code>staleLeaderExists</code> then never holds, and the model loses the stale leader whose writes lesson 12 has to reject.</p>
+<p><strong>The invariant.</strong> The invariant <code>epochsUnique</code> compares every pair of distinct service instances. The condition <code>s.instances.get(p).localEpoch &gt; 0</code> excludes service instances that were never elected, since all of them share the value 0. The invariant holds because <code>coordinationElects</code> always assigns <code>s.coordination.epoch + 1</code>, a value no service instance had before. TLC reports <code>[ok]</code> with 25 distinct states.</p>
 </details></section>
 
 
@@ -91,44 +114,44 @@ invariant epochsUnique = ServiceInstances.forall(p =&gt; ServiceInstances.forall
 </tr>
 </thead>
 <tbody><tr>
-<td><code>owner</code>, <code>last</code></td>
-<td>the lease: the current owner, and the last owner</td>
+<td><code>coordination.owner</code>, <code>coordination.last</code></td>
+<td>the lease in the coordination service: the current owner, and the last owner</td>
 </tr>
 <tr>
-<td><code>objects</code></td>
+<td><code>kubernetes.objects</code></td>
 <td>the pod objects that the Kubernetes API stores</td>
 </tr>
 <tr>
-<td><code>acting</code></td>
-<td>the service instances that really act as leader</td>
+<td><code>hypervisor.confirmedOff</code></td>
+<td>the machines whose power-off the hypervisor confirmed</td>
 </tr>
 <tr>
-<td><code>confirmedOff</code></td>
-<td>the machines whose power-off the hypervisor confirmed</td>
+<td><code>instances.get(p).acting</code></td>
+<td>whether service instance <code>p</code> really acts as leader</td>
 </tr>
 <tr>
 <td><code>becomeLeader(p)</code></td>
 <td>a <code>def</code> (lesson 8) that returns the new state of a takeover; actions use it as <code>s&#39; = becomeLeader(p)</code></td>
 </tr>
 </tbody></table></div>
-<p>The invariant <code>oneActingLeader</code> is <code>s.acting.size() &lt;= 1</code>: at most one service instance acts as leader.</p>
+<p>The invariant <code>oneActingLeader</code> says that no two distinct service instances both have <code>acting</code> set to <code>true</code>: at most one service instance acts as leader.</p>
 <p><strong>Model assumptions.</strong> The model of exercise 9.2 assumes:</p>
 <ul>
 <li>two service instances, 1 and 2, each on a machine of its own;</li>
-<li><code>forceDelete(p)</code> removes the pod object and leaves the service instance running, which is the worst case of a force delete;</li>
-<li><code>powerOff(p)</code> stops the service instance and records the confirmation of the hypervisor in one step, so a confirmation never exists for a machine that still runs;</li>
+<li>an operator or a controller force-deletes pods: <code>operatorForceDeletes(p)</code> removes the pod object and leaves the service instance running, which is the worst case of a force delete;</li>
+<li><code>hypervisorPowersOff(p)</code> stops the service instance and records the confirmation of the hypervisor in one step, so a confirmation never exists for a machine that still runs;</li>
 <li>a service instance whose machine is off never becomes leader again;</li>
 <li>no epochs and no writes: the model counts only the service instances that act as leader.</li>
 </ul>
 <ol>
-<li><p>Open <code>exercises/09/podcheck.qnt</code> and complete the guards of both takeover actions, <code>takeoverAfterCheck</code> and <code>takeoverAfterPowerOff</code>.</p>
+<li><p>Open <code>exercises/09/podcheck.qnt</code> and complete the guards of both takeover actions, <code>serviceTakesOverAfterCheck</code> and <code>serviceTakesOverAfterPowerOff</code>.</p>
 </li>
 <li><p>Predict which of the two takeovers is safe.</p>
 </li>
 <li><p>Check the service instance check:</p>
 <pre><code class="language-bash">quint verify exercises/09/podcheck.qnt --backend=tlc --invariant=oneActingLeader
 </code></pre>
-<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. The violation is the intended result: the trace ends with two service instances in <code>acting</code>.</p>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. The trace ends with two service instances that act as leader.</p>
 </li>
 <li><p>Check the power-off with the option <code>--step=powerOffStep</code>:</p>
 <pre><code class="language-bash">quint verify exercises/09/podcheck.qnt --backend=tlc --invariant=oneActingLeader --step=powerOffStep
@@ -145,15 +168,17 @@ invariant epochsUnique = ServiceInstances.forall(p =&gt; ServiceInstances.forall
 </ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
-<pre><code class="language-quint">action takeoverAfterCheck(p) = all {
-  s.owner == 0, s.last != 0, p != s.last, not(s.confirmedOff.contains(p)),
-  not(s.objects.contains(s.last)),     // the Kubernetes API returns 404 for the last owner
+<pre><code class="language-quint">action serviceTakesOverAfterCheck(p) = all {
+  s.coordination.owner == 0, s.coordination.last != 0, p != s.coordination.last,
+  not(s.hypervisor.confirmedOff.contains(p)),
+  not(s.kubernetes.objects.contains(s.coordination.last)),  // the Kubernetes API returns 404 for the last owner
   s&#39; = becomeLeader(p),
 }
 
-action takeoverAfterPowerOff(p) = all {
-  s.owner == 0, s.last != 0, p != s.last, not(s.confirmedOff.contains(p)),
-  s.confirmedOff.contains(s.last),     // the hypervisor confirmed the power-off
+action serviceTakesOverAfterPowerOff(p) = all {
+  s.coordination.owner == 0, s.coordination.last != 0, p != s.coordination.last,
+  not(s.hypervisor.confirmedOff.contains(p)),
+  s.hypervisor.confirmedOff.contains(s.coordination.last),  // the hypervisor confirmed the power-off
   s&#39; = becomeLeader(p),
 }
 </code></pre>
@@ -164,45 +189,45 @@ action takeoverAfterPowerOff(p) = all {
 <tr>
 <th>Step</th>
 <th>Action</th>
-<th><code>objects</code></th>
-<th><code>acting</code></th>
+<th><code>kubernetes.objects</code></th>
+<th>Service instances with <code>acting</code></th>
 </tr>
 </thead>
 <tbody><tr>
 <td>1</td>
-<td><code>firstLeader(1)</code></td>
+<td><code>coordinationElectsFirst(1)</code></td>
 <td><code>{1, 2}</code></td>
-<td><code>{1}</code></td>
+<td>1</td>
 </tr>
 <tr>
 <td>2</td>
-<td><code>expire</code></td>
+<td><code>leaseExpires</code></td>
 <td><code>{1, 2}</code></td>
-<td><code>{1}</code></td>
+<td>1</td>
 </tr>
 <tr>
 <td>3</td>
-<td><code>forceDelete(1)</code></td>
+<td><code>operatorForceDeletes(1)</code></td>
 <td><code>{2}</code></td>
-<td><code>{1}</code></td>
+<td>1</td>
 </tr>
 <tr>
 <td>4</td>
-<td><code>takeoverAfterCheck(2)</code></td>
+<td><code>serviceTakesOverAfterCheck(2)</code></td>
 <td><code>{2}</code></td>
-<td><code>{1, 2}</code></td>
+<td>1 and 2</td>
 </tr>
 </tbody></table></div>
-<p><code>forceDelete</code> removes the pod object of service instance 1 from <code>objects</code> and leaves <code>acting</code> unchanged, because the pod object is deleted without the kubelet confirming that the container has stopped. The guard reads <code>objects</code>, sees the 404 and lets service instance 2 take over while service instance 1 is still acting. <code>oneActingLeader</code> fails in step 4.</p>
-<p><strong>Why power-off is safe.</strong> The action <code>powerOff(p)</code> is the only action that adds <code>p</code> to <code>confirmedOff</code>, and it removes <code>p</code> from <code>acting</code> in the same step. So <code>s.confirmedOff.contains(s.last)</code> implies that the last owner no longer acts, and the new leader is the only one in <code>acting</code>. TLC reports <code>[ok]</code> for <code>--step=powerOffStep</code> with 80 distinct states.</p>
-<p><strong>Cost.</strong> Without a confirmation, <code>takeoverAfterPowerOff</code> is never enabled, and no service instance becomes leader again. This is the fail-closed behaviour described above.</p>
+<p>The action <code>operatorForceDeletes(1)</code> removes the pod object of service instance 1 from <code>kubernetes.objects</code> and leaves <code>instances</code> unchanged, because the pod object is deleted without the kubelet confirming that the container has stopped. The guard reads <code>kubernetes.objects</code>, sees the 404 and lets service instance 2 take over while service instance 1 is still acting. The invariant <code>oneActingLeader</code> fails in step 4.</p>
+<p><strong>Why power-off is safe.</strong> The action <code>hypervisorPowersOff(p)</code> is the only action that adds <code>p</code> to <code>hypervisor.confirmedOff</code>, and it sets <code>acting</code> of <code>p</code> to <code>false</code> in the same step. So <code>s.hypervisor.confirmedOff.contains(s.coordination.last)</code> implies that the last owner no longer acts, and the new leader is the only service instance that acts. TLC reports <code>[ok]</code> for <code>--step=powerOffStep</code> with 80 distinct states.</p>
+<p><strong>Cost.</strong> Without a confirmation, <code>serviceTakesOverAfterPowerOff</code> is never enabled, and no service instance becomes leader again. This is the fail-closed behaviour described above.</p>
 </details></section>
 
 
 
 
 
-<div class="quiz"><p><strong>A container restarts inside the same service instance. Which ID changes?</strong></p><button type="button">The service instance name</button><button type="button">The service instance UID</button><button type="button" data-ok>The process ID</button><p class="why" role="status">The pod object, its name and its UID stay the same. The new copy of the service runs as a new process. To identify an owner exactly, add a random ID that the service instance generates at startup.</p></div>
+<div class="quiz"><p><strong>A container restarts inside the same pod. Which ID changes?</strong></p><button type="button">The pod name</button><button type="button">The pod UID</button><button type="button" data-ok>The process ID</button><p class="why" role="status">The pod object, its name and its UID stay the same. The new copy of the service runs as a new process. To identify an owner exactly, add a random ID that the service instance generates at startup.</p></div>
 
 
 
@@ -214,7 +239,7 @@ action takeoverAfterPowerOff(p) = all {
 
 
 
-<div class="quiz"><p><strong>Recall: which evidence allows <code>Busy</code> to return to <code>Idle</code>?</strong></p><button type="button" data-ok>A definitive refusal</button><button type="button">An expired timeout</button><button type="button">A crashed service instance</button><p class="why" role="status">Only a refusal proves that the request can have no future effect.</p></div>
+<div class="quiz"><p><strong>Recall: which evidence allows <code>Busy</code> to return to <code>Idle</code>?</strong></p><button type="button" data-ok>A definitive refusal</button><button type="button">An expired timeout</button><button type="button">A service crash</button><p class="why" role="status">Only a refusal proves that the request can have no future effect.</p></div>
 
 
 

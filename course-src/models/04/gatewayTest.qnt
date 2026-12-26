@@ -3,10 +3,10 @@
 module gatewayTest {
   import gateway.* from "./gateway"
 
-  // reserve, apiCreate, confirm. Expect phase Created and created == 1.
+  // serviceReserves, providerCreates, serviceReadsSuccess. Expect phase Created and created == 1.
 //S
   run happyPathTest =
-    init.then(reserve).then(apiCreate).then(confirm)
+    init.then(serviceReserves).then(providerCreates).then(serviceReadsSuccess)
       .expect(phase == Created and created == 1)
 //T
   run happyPathTest = init // TODO
@@ -16,15 +16,15 @@ module gatewayTest {
   // Expect phase Unknown and created == 1.
 //S
   run lateEffectTest =
-    init.then(reserve).then(timeout).then(apiCreate)
+    init.then(serviceReserves).then(timeoutFires).then(providerCreates)
       .expect(phase == Unknown and created == 1)
 //T
   run lateEffectTest = init // TODO
 //E
 
-  // After a timeout, a second reserve must be impossible. End with .fail()
+  // After a timeout, a second serviceReserves must be impossible. End with .fail()
 //S
-  run noRetryTest = init.then(reserve).then(timeout).then(reserve.fail())
+  run noRetryTest = init.then(serviceReserves).then(timeoutFires).then(serviceReserves.fail())
 //T
   run noRetryTest = init // TODO
 //E

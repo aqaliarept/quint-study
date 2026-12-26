@@ -12,7 +12,7 @@ module repair {
     created' = 0,
   }
 
-  action reserve = all {
+  action serviceReserves = all {
     phase == Idle,
     phase' = Busy,
 //S
@@ -22,13 +22,13 @@ module repair {
   }
 
 //S
-  action create = all {
+  action providerCreates = all {
     phase == Busy,
     phase' = Created,
     created' = created + 1,
   }
 //T
-  action create = all {
+  action providerCreates = all {
     phase = Busy,
     phase' = Created,
     created' = created + 1,
@@ -36,8 +36,8 @@ module repair {
 //E
 
 //S
-  action step = any { reserve, create }
+  action step = any { serviceReserves, providerCreates }
 //T
-  action step = reserve or create
+  action step = serviceReserves or providerCreates
 //E
 }

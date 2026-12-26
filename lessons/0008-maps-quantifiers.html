@@ -11,7 +11,7 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 8 of 27</p>
 <h1>Maps and quantifiers</h1>
 <p><em>After this lesson you can keep one value per participant in a map, and state properties about all of them.</em></p>
-<p>This lesson introduces only language. Its model is a vote among three voters, so you can concentrate on the constructs. Lesson 9 uses them to give each service instance its own view of the leadership.</p>
+<p>This lesson introduces only language. Its model is a vote among three voters. Lesson 9 uses them to give each service instance its own view of the leadership.</p>
 <h2>Lambdas</h2>
 <p>A <dfn id="term-lambda">lambda</dfn> is an operation without a name. It takes a parameter and returns a value:</p>
 <pre><code class="language-quint">x =&gt; x + 1          // takes x and returns x + 1
@@ -111,7 +111,7 @@ action castVote(v, o) = all {
 <li><p>Check the invariant <code>closedMeansAllVoted</code> before you change anything:</p>
 <pre><code class="language-bash">quint verify exercises/08/votes.qnt --backend=tlc --invariant=closedMeansAllVoted
 </code></pre>
-<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. The violation is the intended result of this step: the action <code>close</code> runs before every voter has voted, so the closed state has a 0 in <code>ballot</code>, for example <code>&lt;&lt;0, 0, 0&gt;&gt;</code> or <code>&lt;&lt;1, 0, 0&gt;&gt;</code>.</p>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. The action <code>close</code> runs before every voter has voted, so the closed state has a 0 in <code>ballot</code>, for example <code>&lt;&lt;0, 0, 0&gt;&gt;</code> or <code>&lt;&lt;1, 0, 0&gt;&gt;</code>.</p>
 </li>
 <li><p>Add a guard to <code>close</code> so that the vote closes only when every voter has voted.</p>
 </li>

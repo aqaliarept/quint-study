@@ -188,10 +188,10 @@ recovered was observed
 <p><strong>Model assumptions.</strong> The models of this lesson assume:</p>
 <ul>
 <li>one resource, so one resource record;</li>
-<li>one request at a time: the step <code>reserve</code> runs only from <code>Idle</code>;</li>
+<li>one request at a time: the step <code>serviceReserves</code> runs only from <code>Idle</code>;</li>
 <li>the service instances are not modelled one by one: the model does not say which service instance takes a step;</li>
-<li>in <code>dead.qnt</code>, the step <code>create</code> covers the request, the creation at the provider and the reply, as in lesson 1, and nothing can fail;</li>
-<li>the model <code>stories.qnt</code> is the repaired model of exercise 2.2, with the same assumptions: the provider never refuses a request, the network can lose the reply, and after <code>timeout</code> the request can no longer reach the provider.</li>
+<li>in <code>dead.qnt</code>, the step <code>providerCreates</code> covers the request, the creation at the provider and the reply, as in lesson 1, and nothing can fail;</li>
+<li>the model <code>stories.qnt</code> is the repaired model of exercise 2.2, with the same assumptions: the provider never refuses a request, the network can lose the reply, and after <code>timeoutFires</code> the request can no longer reach the provider.</li>
 </ul>
 <section class="exercise"><h3>Exercise 3.1: A model that does nothing</h3><p><code>exercises/03/dead.qnt</code> passes its invariant. Write the observation, run it, then find the guard that is never true.</p>
 <ol>
@@ -212,7 +212,7 @@ recovered was observed
 <li><p>Search again:</p>
 <pre><code class="language-bash">quint verify exercises/03/dead.qnt --backend=tlc --observation=provisioned
 </code></pre>
-<p><strong>Expected after the fix:</strong> <code>[observed] Observed provisioned, which stopped the run</code>, with the trace <code>init</code>, <code>reserve</code>, <code>create</code>. If it still prints <code>[not observed]</code>, the guard of <code>create</code> is still false in every state with <code>phase == Busy</code>.</p>
+<p><strong>Expected after the fix:</strong> <code>[observed] Observed provisioned, which stopped the run</code>, with the trace <code>init</code>, <code>serviceReserves</code>, <code>providerCreates</code>. If it still prints <code>[not observed]</code>, the guard of <code>providerCreates</code> is still false in every state with <code>phase == Busy</code>.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 3.1
@@ -222,7 +222,7 @@ recovered was observed
 </ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
-<pre><code class="language-quint">action create = all {
+<pre><code class="language-quint">action providerCreates = all {
   phase == Busy,
   attempts == 1,               // was: attempts == 0
   phase&#39; = Created, attempts&#39; = attempts, created&#39; = created + 1,
@@ -230,16 +230,16 @@ recovered was observed
 
 observation provisioned = phase == Created
 </code></pre>
-<p><strong>Idea.</strong> <code>reserve</code> is the only action that enters <code>Busy</code>, and it sets <code>attempts</code> to 1 in the same step. No action leaves <code>Busy</code> except <code>create</code>, so in every state with <code>phase == Busy</code> the value of <code>attempts</code> is 1. The guards <code>phase == Busy</code> and <code>attempts == 0</code> are never true together, and <code>create</code> is never enabled. <code>attempts &gt;= 1</code> also works.</p>
+<p><strong>Idea.</strong> <code>serviceReserves</code> is the only action that enters <code>Busy</code>, and it sets <code>attempts</code> to 1 in the same step. No action leaves <code>Busy</code> except <code>providerCreates</code>, so in every state with <code>phase == Busy</code> the value of <code>attempts</code> is 1. The guards <code>phase == Busy</code> and <code>attempts == 0</code> are never true together, and <code>providerCreates</code> is never enabled. <code>attempts &gt;= 1</code> also works.</p>
 <p><strong>Before the fix.</strong> The command <code>quint run</code> prints:</p>
 <pre><code>[warning] No violation found, but no trace reached provisioned
 provisioned was observed in 0 trace(s) out of 10000 explored (0.00%)
 </code></pre>
-<p>Every trace has 2 states: <code>init</code> and <code>reserve</code>. The command <code>quint verify --observation=provisioned</code> reports this after 2 distinct states, so <code>Created</code> is unreachable:</p>
+<p>Every trace has 2 states: <code>init</code> and <code>serviceReserves</code>. The command <code>quint verify --observation=provisioned</code> reports this after 2 distinct states, so <code>Created</code> is unreachable:</p>
 <pre><code>[not observed] No reachable state satisfies provisioned
 </code></pre>
 <p><code>noDuplicateResource</code> holds because <code>created</code> stays 0.</p>
-<p><strong>After the fix.</strong> <code>provisioned</code> is observed in 100% of the traces. <code>quint verify</code> reports <code>[observed] Observed provisioned</code> with the trace <code>init</code>, <code>reserve</code>, <code>create</code>.</p>
+<p><strong>After the fix.</strong> <code>provisioned</code> is observed in 100% of the traces. <code>quint verify</code> reports <code>[observed] Observed provisioned</code> with the trace <code>init</code>, <code>serviceReserves</code>, <code>providerCreates</code>.</p>
 <p><strong>What the check tests.</strong> <code>provisioned</code> must be true exactly when <code>phase == Created</code>, <code>Created</code> must be reachable, and <code>created &lt;= 1</code> must still hold.</p>
 </details></section>
 
@@ -263,12 +263,12 @@ provisioned was observed in 0 trace(s) out of 10000 explored (0.00%)
 <li><p>Search every reachable state for the orphan:</p>
 <pre><code class="language-bash">quint verify exercises/03/stories.qnt --backend=tlc --observation=orphan
 </code></pre>
-<p><strong>Expected:</strong> <code>[observed] Observed orphan, which stopped the run</code>, with the trace <code>init</code>, <code>reserve</code>, <code>createReplyLost</code>, <code>timeout</code>.</p>
+<p><strong>Expected:</strong> <code>[observed] Observed orphan, which stopped the run</code>, with the trace <code>init</code>, <code>serviceReserves</code>, <code>providerCreatesReplyLost</code>, <code>timeoutFires</code>.</p>
 </li>
 <li><p>Check the invariant and all three observations completely:</p>
 <pre><code class="language-bash">quint verify exercises/03/stories.qnt --backend=tlc --search-observations
 </code></pre>
-<p><strong>Expected:</strong> <code>[ok] No violation found</code>, then a list in which <code>orphan</code>, <code>gaveUpEmpty</code> and <code>replyLost</code> are each marked <code>was observed</code>. If one of them <code>was not observed</code>, its condition describes a state that the protocol cannot reach.</p>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code>, then a list in which <code>orphan</code>, <code>gaveUpEmpty</code> and <code>createdWhileBusy</code> are each marked <code>was observed</code>. If one of them <code>was not observed</code>, its condition describes a state that the protocol cannot reach.</p>
 </li>
 </ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
@@ -280,10 +280,10 @@ observation orphan = phase == Unknown and created == 1
 observation gaveUpEmpty = phase == Unknown and created == 0
 
 // &quot;The resource exists while the resource record is still Busy and a service instance waits for the reply.&quot;
-observation replyLost = phase == Busy and created == 1
+observation createdWhileBusy = phase == Busy and created == 1
 </code></pre>
-<p><strong>Idea.</strong> Each sentence states two facts: what the resource record records (<code>phase</code>) and what exists at the provider (<code>created</code>). Each fact becomes one condition. &quot;Does not record the outcome&quot; and &quot;gave up&quot; both describe <code>Unknown</code>, the phase after <code>timeout</code>. &quot;Still Busy&quot; is <code>Busy</code>.</p>
-<p><strong>Results.</strong> <code>quint run</code> reaches each observation in about a third of the traces. The orphan trace has 4 states: <code>init</code>, <code>reserve</code>, <code>createReplyLost</code>, <code>timeout</code>. The provider created the resource, the reply was lost, and the timeout moved the resource record to <code>Unknown</code>. <code>quint verify --observation=orphan</code> reports <code>[observed]</code> with the same trace.</p>
+<p><strong>Idea.</strong> Each sentence states two facts: what the resource record records (<code>phase</code>) and what exists at the provider (<code>created</code>). Each fact becomes one condition. &quot;Does not record the outcome&quot; and &quot;gave up&quot; both describe <code>Unknown</code>, the phase after <code>timeoutFires</code>. &quot;Still Busy&quot; is <code>Busy</code>.</p>
+<p><strong>Results.</strong> <code>quint run</code> reaches each observation in about a third of the traces. The orphan trace has 4 states: <code>init</code>, <code>serviceReserves</code>, <code>providerCreatesReplyLost</code>, <code>timeoutFires</code>. The provider created the resource, the reply was lost, and the timeout moved the resource record to <code>Unknown</code>. <code>quint verify --observation=orphan</code> reports <code>[observed]</code> with the same trace.</p>
 <p><strong>What the check tests.</strong> Each observation must be true in exactly the reachable states that the sentence describes, and each must be reachable.</p>
 </details></section>
 

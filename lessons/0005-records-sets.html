@@ -11,7 +11,7 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 5 of 27</p>
 <h1>Records, sets and nondeterministic choice</h1>
 <p><em>After this lesson you can keep the state in one record of sets, and let the checker choose the values.</em></p>
-<p>This lesson introduces only language. Its models are small and need no knowledge of distributed systems: a library that lends books, and in the exercises a service desk with three tickets. Lesson 6 uses the same constructs to model a network call.</p>
+<p>This lesson introduces only language. Its models are a library that lends books and, in the exercises, a car park and a service desk. Lesson 6 uses the same constructs to model a network call.</p>
 <h2>Sets</h2>
 <p>A <dfn id="term-set">set</dfn> is a collection of values without order and without duplicates. The type <code>Set[int]</code> is a set of integers.</p>
 <aside class="example"><p class="example-title">Example: A library with two sets</p><p>This library has three books, numbered 1 to 3. Each book is either on the shelf or lent out, so the state is two sets:</p>
@@ -149,7 +149,7 @@ action step = {
 
 
 <h2>Exercises</h2>
-<p>The four exercises follow the sections of this lesson. Exercises 5.1 and 5.2 use a car park with three spots. Exercises 5.3 and 5.4 use a service desk with three tickets.</p>
+<p>Exercises 5.1 and 5.2 use a car park with three spots. Exercises 5.3 and 5.4 use a service desk with three tickets.</p>
 <p><strong>Model assumptions.</strong> The model of exercises 5.3 and 5.4 assumes:</p>
 <ul>
 <li>the desk serves at most 5 times in a run: <code>serve</code> requires <code>s.total &lt; 5</code>. In exercise 5.4 a served ticket can go back to the queue, and without this bound <code>total</code> would grow without limit and the model would have infinitely many states.</li>

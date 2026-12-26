@@ -21,7 +21,7 @@
 </tr>
 </thead>
 <tbody><tr>
-<td>Epoch checked in <code>reserve</code></td>
+<td>Epoch checked in <code>serviceReserves</code></td>
 <td>12, 17</td>
 <td>a zombie getting <em>new</em> permissions</td>
 </tr>
@@ -42,27 +42,68 @@
 </tr>
 </tbody></table></div>
 <p>Here, election and activation are a single step. The capstone separates them again.</p>
-<figure class="fsm map"><svg viewBox="0 0 800 380" role="img" aria-label="The parts of the system in lesson 19: the coordination service, the database, service instances, the network and the provider"><defs><marker id="map9-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map9-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map9-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="e " d="M116.0,231.0 L116.0,143.0" marker-end="url(#map9-a)"/><path class="e " d="M144.0,143.0 L144.0,231.0" marker-end="url(#map9-a)"/><path class="e " d="M432.0,104.5 L214.3,231.0" marker-end="url(#map9-a)"/><path class="e " d="M400.0,67.7 L207.0,72.9" marker-end="url(#map9-a)"/><path class="e " d="M219.6,268.0 L361.2,268.0" marker-end="url(#map9-a)"/><path class="e " d="M361.2,292.0 L219.6,292.0" marker-end="url(#map9-a)"/><path class="e " d="M518.8,268.0 L625.0,268.0" marker-end="url(#map9-a)"/><path class="e " d="M625.0,292.0 L518.8,292.0" marker-end="url(#map9-a)"/><g class="n part "><rect x="53" y="7" width="154" height="136" rx="8"/><text class="name" x="130" y="28" text-anchor="middle">Database</text><text class="sub" x="130" y="45" text-anchor="middle">survives restarts</text><path class="sep" d="M61,53 L199,53"/><text class="item " x="67" y="68">record: phase</text><text class="item " x="67" y="87">record: counter</text><text class="item " x="67" y="106">record: active</text><text class="item " x="67" y="125">record: epoch</text></g><g class="n part "><rect x="400" y="25.5" width="200" height="79" rx="8"/><text class="name" x="500" y="46.5" text-anchor="middle">Coordination service</text><text class="sub" x="500" y="63.5" text-anchor="middle">runs the election</text><path class="sep" d="M408,71.5 L592,71.5"/><text class="item " x="414" y="86.5">leaseOwner</text></g><g class="n part "><rect x="40.39999999999999" y="231" width="179.20000000000002" height="98" rx="8"/><text class="name" x="130" y="252" text-anchor="middle">Service instances</text><text class="sub" x="130" y="269" text-anchor="middle">copies of the service</text><path class="sep" d="M48.39999999999999,277 L211.60000000000002,277"/><text class="item " x="54.39999999999999" y="292">localEpoch</text><text class="item " x="54.39999999999999" y="311">ready</text></g><g class="n part "><rect x="361.2" y="221.5" width="157.6" height="117" rx="8"/><text class="name" x="440" y="242.5" text-anchor="middle">Network</text><text class="sub" x="440" y="259.5" text-anchor="middle">can lose and delay</text><path class="sep" d="M369.2,267.5 L510.79999999999995,267.5"/><text class="item " x="375.2" y="282.5">inFlight</text><text class="item " x="375.2" y="301.5">ok</text><text class="item " x="375.2" y="320.5">failed</text></g><g class="n part "><rect x="625" y="240.5" width="130" height="79" rx="8"/><text class="name" x="690" y="261.5" text-anchor="middle">Provider</text><text class="sub" x="690" y="278.5" text-anchor="middle">the cloud API</text><path class="sep" d="M633,286.5 L747,286.5"/><text class="item " x="639" y="301.5">created</text></g><text class="lbl " x="109.0" y="183.5" text-anchor="end"><tspan x="109.0" dy="0">reserve,</tspan><tspan x="109.0" dy="15">confirm</tspan></text><text class="lbl " x="151.0" y="191.0" text-anchor="start"><tspan x="151.0" dy="0">token</tspan></text><text class="lbl " x="301.2" y="156.8" text-anchor="middle"><tspan x="301.2" dy="0">elect</tspan></text><text class="lbl " x="303.5" y="63.3" text-anchor="middle"><tspan x="303.5" dy="0">epoch</tspan></text><text class="lbl " x="290.4" y="261.0" text-anchor="middle"><tspan x="290.4" dy="0">send</tspan></text><text class="lbl " x="290.4" y="314.0" text-anchor="middle"><tspan x="290.4" dy="0">success or</tspan><tspan x="290.4" dy="15">refusal</tspan></text><text class="lbl " x="571.9" y="261.0" text-anchor="middle"><tspan x="571.9" dy="0">request</tspan></text><text class="lbl " x="571.9" y="314.0" text-anchor="middle"><tspan x="571.9" dy="0">create or</tspan><tspan x="571.9" dy="15">refuse</tspan></text></svg><figcaption><strong>The parts of the system, lesson 19.</strong> The whole protocol in one model, with every part from the earlier lessons and nothing new. The coordination service holds the lease (<code>leaseOwner</code>), each service instance keeps the epoch it was elected with (<code>localEpoch</code>), and the resource record keeps the current epoch, which <code>reserve</code> compares with the <code>localEpoch</code> of the service instance. Election and activation are one step here: <code>elect</code> gives the lease to a service instance and writes the new epoch in the resource record at the same time.</figcaption></figure>
+<figure class="fsm map"><svg viewBox="0 0 800 380" role="img" aria-label="The parts of the system in lesson 19: the coordination service, the database, service instances, the network and the provider"><defs><marker id="map9-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map9-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map9-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="e " d="M116.0,231.0 L116.0,143.0" marker-end="url(#map9-a)"/><path class="e " d="M144.0,143.0 L144.0,231.0" marker-end="url(#map9-a)"/><path class="e " d="M432.0,104.5 L214.3,231.0" marker-end="url(#map9-a)"/><path class="e " d="M400.0,67.7 L207.0,72.9" marker-end="url(#map9-a)"/><path class="e " d="M219.6,268.0 L361.2,268.0" marker-end="url(#map9-a)"/><path class="e " d="M361.2,292.0 L219.6,292.0" marker-end="url(#map9-a)"/><path class="e " d="M518.8,268.0 L625.0,268.0" marker-end="url(#map9-a)"/><path class="e " d="M625.0,292.0 L518.8,292.0" marker-end="url(#map9-a)"/><g class="n part "><rect x="53" y="7" width="154" height="136" rx="8"/><text class="name" x="130" y="28" text-anchor="middle">Database</text><text class="sub" x="130" y="45" text-anchor="middle">survives restarts</text><path class="sep" d="M61,53 L199,53"/><text class="item " x="67" y="68">record: phase</text><text class="item " x="67" y="87">record: counter</text><text class="item " x="67" y="106">record: active</text><text class="item " x="67" y="125">record: epoch</text></g><g class="n part "><rect x="400" y="25.5" width="200" height="79" rx="8"/><text class="name" x="500" y="46.5" text-anchor="middle">Coordination service</text><text class="sub" x="500" y="63.5" text-anchor="middle">runs the election</text><path class="sep" d="M408,71.5 L592,71.5"/><text class="item " x="414" y="86.5">leaseOwner</text></g><g class="n part "><rect x="40.39999999999999" y="231" width="179.20000000000002" height="98" rx="8"/><text class="name" x="130" y="252" text-anchor="middle">Service instances</text><text class="sub" x="130" y="269" text-anchor="middle">copies of the service</text><path class="sep" d="M48.39999999999999,277 L211.60000000000002,277"/><text class="item " x="54.39999999999999" y="292">localEpoch</text><text class="item " x="54.39999999999999" y="311">ready</text></g><g class="n part "><rect x="361.2" y="221.5" width="157.6" height="117" rx="8"/><text class="name" x="440" y="242.5" text-anchor="middle">Network</text><text class="sub" x="440" y="259.5" text-anchor="middle">can lose and delay</text><path class="sep" d="M369.2,267.5 L510.79999999999995,267.5"/><text class="item " x="375.2" y="282.5">inFlight</text><text class="item " x="375.2" y="301.5">ok</text><text class="item " x="375.2" y="320.5">failed</text></g><g class="n part "><rect x="625" y="240.5" width="130" height="79" rx="8"/><text class="name" x="690" y="261.5" text-anchor="middle">Provider</text><text class="sub" x="690" y="278.5" text-anchor="middle">the cloud API</text><path class="sep" d="M633,286.5 L747,286.5"/><text class="item " x="639" y="301.5">created</text></g><text class="lbl " x="109.0" y="183.5" text-anchor="end"><tspan x="109.0" dy="0">reserve,</tspan><tspan x="109.0" dy="15">confirm</tspan></text><text class="lbl " x="151.0" y="191.0" text-anchor="start"><tspan x="151.0" dy="0">token</tspan></text><text class="lbl " x="301.2" y="156.8" text-anchor="middle"><tspan x="301.2" dy="0">elect</tspan></text><text class="lbl " x="303.5" y="63.3" text-anchor="middle"><tspan x="303.5" dy="0">epoch</tspan></text><text class="lbl " x="290.4" y="261.0" text-anchor="middle"><tspan x="290.4" dy="0">send</tspan></text><text class="lbl " x="290.4" y="314.0" text-anchor="middle"><tspan x="290.4" dy="0">success or</tspan><tspan x="290.4" dy="15">refusal</tspan></text><text class="lbl " x="571.9" y="261.0" text-anchor="middle"><tspan x="571.9" dy="0">request</tspan></text><text class="lbl " x="571.9" y="314.0" text-anchor="middle"><tspan x="571.9" dy="0">create or</tspan><tspan x="571.9" dy="15">refuse</tspan></text></svg><figcaption><strong>The parts of the system, lesson 19.</strong> The whole protocol in one model, with every part from the earlier lessons and nothing new. The coordination service holds the lease (<code>leaseOwner</code>), each service instance keeps the epoch it was elected with (<code>localEpoch</code>), and the resource record keeps the current epoch, which <code>serviceReserves</code> compares with the <code>localEpoch</code> of the service instance. Election and activation are one step here: <code>coordinationElects</code> gives the lease to a service instance and writes the new epoch in the resource record at the same time.</figcaption></figure>
 
 
 
+<p><strong>The state.</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Part of the real system</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>coordination</code></td>
+<td>the coordination service</td>
+<td><code>leaseOwner</code>: the service instance that holds the lease, 0 for nobody</td>
+</tr>
+<tr>
+<td><code>database</code></td>
+<td>the resource record in the database</td>
+<td><code>phase</code>, <code>counter</code>, <code>active</code> and the current <code>epoch</code></td>
+</tr>
+<tr>
+<td><code>instances</code></td>
+<td>each service instance</td>
+<td><code>localEpoch</code>: the epoch it was elected with, one entry per service instance</td>
+</tr>
+<tr>
+<td><code>service</code></td>
+<td>the memory of the service instances together</td>
+<td><code>ready</code>: tokens that the database issued and no service instance has sent yet</td>
+</tr>
+<tr>
+<td><code>network</code></td>
+<td>the network, and the provider while it works on a request</td>
+<td><code>inFlight</code>, <code>ok</code> and <code>failed</code>, by token</td>
+</tr>
+<tr>
+<td><code>provider</code></td>
+<td>the provider</td>
+<td><code>created</code>: the resources that it made</td>
+</tr>
+</tbody></table></div>
+<p>The model does not say which service instance holds a token, so <code>ready</code> is a field of <code>service</code>, which all service instances share.</p>
 <p>Crossplane uses the same pattern in production. It records <code>external-create-pending</code> before calling the cloud. If it cannot determine the result, it <a href="https://docs.crossplane.io/latest/managed-resources/managed-resources/">stops and asks a human</a>.</p>
 <h2>Two design decisions</h2>
-<p><strong><code>send</code> does not check the epoch.</strong> A service instance can check its epoch and then be paused before it sends. An action that checks and sends in one step would model an atomic check-and-send, which real systems do not have. A check in real code is still useful to skip some useless requests, but safety must not depend on it. The epoch is checked in <code>reserve</code>, where the resource record in the database can compare it.</p>
+<p><strong><code>serviceSends</code> does not check the epoch.</strong> A service instance can check its epoch and then be paused before it sends. An action that checks and sends in one step would model an atomic check-and-send, which real systems do not have. A check in real code is still useful to skip some useless requests, but safety must not depend on it. The epoch is checked in <code>serviceReserves</code>, where the resource record in the database can compare it.</p>
 <p><strong>A late success in <code>Unknown</code> is accepted.</strong> <code>Unknown</code> means that the resource record waits for evidence of the outcome. A success reply that arrives after the timeout is such evidence, so the confirmation is accepted in <code>Unknown</code> as well as in <code>Busy</code>.</p>
 <p><strong>Model assumptions.</strong> The models of this lesson assume:</p>
 <ul>
 <li>one resource, so one resource record;</li>
-<li>two service instances. The model tracks the epoch of each service instance (<code>localEpoch</code>), but not which service instance holds a token: <code>ready</code> holds the tokens of all service instances together, and any service instance can send a token, read a reply or time out;</li>
-<li><strong>one request at a time</strong>, as in lesson 7: <code>reserve</code> needs the phase <code>Idle</code>;</li>
-<li>election and activation are one step, <code>elect</code>. The coordination service gives the lease to one service instance at a time. When the lease expires (<code>expire</code>), the old leader keeps its <code>localEpoch</code>, and the tokens in <code>ready</code> stay there and can still be sent;</li>
+<li>two service instances. The model tracks the epoch of each service instance (<code>localEpoch</code>), but not which service instance holds a token: the field <code>service.ready</code> holds the tokens of all service instances together, and any service instance can send a token, read a reply or time out;</li>
+<li><strong>one request at a time</strong>, as in lesson 7: <code>serviceReserves</code> needs the phase <code>Idle</code>;</li>
+<li>election and activation are one step, <code>coordinationElects</code>. The coordination service gives the lease to one service instance at a time. When the lease expires (<code>leaseExpires</code>), the old leader keeps its <code>localEpoch</code>, and the tokens in <code>ready</code> stay there and can still be sent;</li>
 <li>the provider either creates the resource or refuses the request;</li>
 <li>the faults are those of lesson 7: a lost grant, a lost reply and a timeout. A request that the network loses is the same as a request that stays in <code>inFlight</code> forever;</li>
-<li><strong>each reply is read at most once.</strong> <code>confirmFailure</code> removes the refusal from <code>failed</code>, and the network does not deliver a reply twice. Lesson 7 keeps the refusal in <code>failed</code>, so that a service instance can read it a second time;</li>
+<li><strong>each reply is read at most once.</strong> The action <code>serviceReadsRefusal</code> removes the refusal from <code>network.failed</code>, and the network does not deliver a reply twice. Lesson 7 keeps the refusal in <code>failed</code>, so that a service instance can read it a second time;</li>
 <li>at most 3 tokens and at most 3 epochs, so that the model has finitely many states.</li>
 </ul>
 <h2>Recall</h2>
-<div class="quiz"><p><strong>Should <code>send</code> check the epoch as a guard?</strong></p><button type="button">Yes, it blocks zombies</button><button type="button" data-ok>No, real code cannot</button><button type="button">No, the provider checks</button><p class="why" role="status">A service instance can check and then be paused before it sends. An atomic check-and-send would model behaviour that real systems do not have. A check in real code is still useful, but only as an optimisation.</p></div>
+<div class="quiz"><p><strong>Should <code>serviceSends</code> check the epoch as a guard?</strong></p><button type="button">Yes, it blocks zombies</button><button type="button" data-ok>No, real code cannot</button><button type="button">No, the provider checks</button><p class="why" role="status">A service instance can check and then be paused before it sends. An atomic check-and-send would model behaviour that real systems do not have. A check in real code is still useful, but only as an optimisation.</p></div>
 
 
 
@@ -101,39 +142,49 @@
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <p>The full model is in <code>solutions/19/protocol.qnt</code>. These are the parts that carry the design:</p>
-<pre><code class="language-quint">action reserve(p) = all {
-  s.localEpoch.get(p) &gt; 0,
-  s.localEpoch.get(p) == s.epoch,
-  s.phase == Idle,
-  s.counter &lt; Tokens.size(),
-  s&#39; = { ...s, counter: s.counter + 1, active: s.counter + 1, phase: Busy,
-         ready: s.ready.union(Set(s.counter + 1)) },
+<pre><code class="language-quint">action serviceReserves(p) = all {
+  s.instances.get(p).localEpoch &gt; 0,
+  s.instances.get(p).localEpoch == s.database.epoch,
+  s.database.phase == Idle,
+  s.database.counter &lt; Tokens.size(),
+  s&#39; = { ...s,
+    database: { ...s.database, counter: s.database.counter + 1, active: s.database.counter + 1, phase: Busy },
+    service: { ready: s.service.ready.union(Set(s.database.counter + 1)) },
+  },
 }
 
-action send(t) = all {
-  s.ready.contains(t),
-  s&#39; = { ...s, ready: s.ready.exclude(Set(t)), inFlight: s.inFlight.union(Set(t)) },
+action serviceSends(t) = all {
+  s.service.ready.contains(t),
+  s&#39; = { ...s,
+    service: { ready: s.service.ready.exclude(Set(t)) },
+    network: { ...s.network, inFlight: s.network.inFlight.union(Set(t)) },
+  },
 }
 
-action confirmSuccess(t) = all {
-  t == s.active, s.ok.contains(t), s.phase.in(Set(Busy, Unknown)),
-  s&#39; = { ...s, phase: Created, active: 0, ok: s.ok.exclude(Set(t)) },
+action serviceReadsSuccess(t) = all {
+  t == s.database.active, s.network.ok.contains(t), s.database.phase.in(Set(Busy, Unknown)),
+  s&#39; = { ...s,
+    database: { ...s.database, phase: Created, active: 0 },
+    network: { ...s.network, ok: s.network.ok.exclude(Set(t)) },
+  },
 }
-// confirmFailure: the same guards with s.failed, and phase: Idle
+// serviceReadsRefusal: the same guards with s.network.failed, and phase: Idle
 
-action timeout = all { s.phase == Busy, s&#39; = { ...s, phase: Unknown } }
+action timeoutFires = all {
+  s.database.phase == Busy, s&#39; = { ...s, database: { ...s.database, phase: Unknown } },
+}
 </code></pre>
 <p><strong>Design decisions.</strong></p>
 <ul>
-<li><strong><code>reserve</code> is one transaction.</strong> The epoch check, the <code>Idle</code> check, the counter, <code>active</code>, <code>Busy</code> and the token are all written in one step. No other action can run between the check and the write.</li>
-<li><strong><code>localEpoch &gt; 0</code>.</strong> In the initial state every service instance has epoch 0 and the election is at epoch 0, so <code>localEpoch == epoch</code> alone would let a service instance that was never elected reserve.</li>
-<li><strong><code>localEpoch == epoch</code>.</strong> Election and activation are one step in this model, so the current epoch is <code>s.epoch</code>. A replaced leader fails this check and gets no new token.</li>
-<li><strong><code>send</code> has no epoch guard.</strong> A zombie can still send a token it already holds. The test &quot;a zombie can still send its old token&quot; checks this. <code>Busy</code> makes this safe, because no second token exists while the first may still be sent.</li>
-<li><strong>Confirmations accept <code>Busy</code> and <code>Unknown</code>.</strong> A late reply in <code>Unknown</code> is the evidence that ends <code>Unknown</code>. Only <code>confirmSuccess</code> and <code>confirmFailure</code> move the resource record out of <code>Unknown</code>.</li>
+<li><strong><code>serviceReserves</code> is one transaction.</strong> The epoch check, the <code>Idle</code> check, the counter, <code>active</code>, <code>Busy</code> and the token are all written in one step. No other action can run between the check and the write.</li>
+<li><strong><code>localEpoch &gt; 0</code>.</strong> In the initial state every service instance has epoch 0 and the election is at epoch 0, so the check <code>localEpoch == database.epoch</code> alone would let a service instance that was never elected reserve.</li>
+<li><strong><code>localEpoch == database.epoch</code>.</strong> Election and activation are one step in this model, so the current epoch is <code>s.database.epoch</code>. A replaced leader fails this check and gets no new token.</li>
+<li><strong><code>serviceSends</code> has no epoch guard.</strong> A zombie can still send a token it already holds. The test &quot;a zombie can still send its old token&quot; checks this. <code>Busy</code> makes this safe, because no second token exists while the first may still be sent.</li>
+<li><strong>Confirmations accept <code>Busy</code> and <code>Unknown</code>.</strong> A late reply in <code>Unknown</code> is the evidence that ends <code>Unknown</code>. Only <code>serviceReadsSuccess</code> and <code>serviceReadsRefusal</code> move the resource record out of <code>Unknown</code>.</li>
 <li><strong><code>created</code> appears in no guard.</strong> It records what happened at the provider, which no service instance can read.</li>
 </ul>
 <p>TLC checks all 1033 reachable states and reports <code>[ok]</code> for <code>noDuplicateResource</code>.</p>
-<p><strong>About <code>t == s.active</code>.</strong> TLC also reports <code>[ok]</code> if you remove it from both confirm actions, because <code>Busy</code> allows only one outstanding token in this model, and <code>confirmFailure</code> removes the refusal that it reads, so no old refusal is left in <code>failed</code>. In lesson 7 the refusal stays in <code>failed</code> after <code>confirmFailure</code>, and there the same removal gives the duplicate of exercise 7.2. Keep the check anyway. It makes each confirmation depend on the token the resource record is waiting for, so the action stays correct in a variant where several tokens can be outstanding, such as <code>unsafeStep</code> in 19.2.</p>
+<p><strong>About <code>t == s.database.active</code>.</strong> TLC also reports <code>[ok]</code> if you remove it from both confirm actions, because <code>Busy</code> allows only one outstanding token in this model, and <code>serviceReadsRefusal</code> removes the refusal that it reads, so no old refusal is left in <code>failed</code>. In lesson 7 the refusal stays in <code>failed</code> after <code>serviceReadsRefusal</code>, and there the same removal gives the duplicate of exercise 7.2. Keep the check anyway. It makes each confirmation depend on the token the resource record is waiting for, so the action stays correct in a variant where several tokens can be outstanding, such as <code>unsafeStep</code> in 19.2.</p>
 </details></section>
 
 
@@ -141,7 +192,7 @@ action timeout = all { s.phase == Busy, s&#39; = { ...s, phase: Unknown } }
 
 
 <section class="exercise"><h3>Exercise 19.2: A stronger invariant and an unsafe reset</h3><ol>
-<li><p>In <code>exercises/19/protocol.qnt</code>, add <code>effectBudget</code>, <code>blockedAfterFailover</code> and <code>unsafeReset</code>.</p>
+<li><p>In <code>exercises/19/protocol.qnt</code>, add <code>effectBudget</code>, <code>blockedAfterFailover</code> and <code>operatorResets</code>.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 19.2
@@ -152,56 +203,56 @@ action timeout = all { s.phase == Busy, s&#39; = { ...s, phase: Unknown } }
 <pre><code class="language-bash">quint verify exercises/19/protocol.qnt --backend=tlc \
   --step=unsafeStep --invariant=noDuplicateResource
 </code></pre>
-<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. This violation is the intended result: a trace of about 10 states that ends with <code>created</code> equal to 2.</p>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. A trace of about 10 states that ends with <code>provider |-&gt; [created |-&gt; 2]</code>.</p>
 </li>
 <li><p>Examine the counterexample and compare it with the analysis after this exercise.</p>
 </li>
 </ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
-<pre><code class="language-quint">invariant effectBudget = s.created + s.ready.size() + s.inFlight.size() &lt;= 1
+<pre><code class="language-quint">invariant effectBudget = s.provider.created + s.service.ready.size() + s.network.inFlight.size() &lt;= 1
 
 observation blockedAfterFailover = and {
-  ServiceInstances.exists(p =&gt; s.localEpoch.get(p) &gt; 0 and s.localEpoch.get(p) &lt; s.epoch),
-  s.phase == Unknown,
+  ServiceInstances.exists(p =&gt; s.instances.get(p).localEpoch &gt; 0 and s.instances.get(p).localEpoch &lt; s.database.epoch),
+  s.database.phase == Unknown,
 }
 
-action unsafeReset = all {
-  s.phase == Unknown, s&#39; = { ...s, phase: Idle, active: 0 },
+action operatorResets = all {
+  s.database.phase == Unknown, s&#39; = { ...s, database: { ...s.database, phase: Idle, active: 0 } },
 }
 </code></pre>
 <p><strong><code>effectBudget</code>.</strong> It counts the resources that exist and everything that can still create one: tokens in <code>ready</code> and requests in <code>inFlight</code>.</p>
 <ul>
 <li>The invariant <code>noDuplicateResource</code> fails only after the second resource exists.</li>
-<li>The invariant <code>effectBudget</code> fails at the <code>reserve</code> that issues the extra token, because <code>reserve</code> is the only action that increases the sum.</li>
+<li>The invariant <code>effectBudget</code> fails at the <code>serviceReserves</code> that issues the extra token, because <code>serviceReserves</code> is the only action that increases the sum.</li>
 </ul>
 <p>With <code>unsafeStep</code>, TLC finds a short trace for <code>effectBudget</code>, for example:</p>
 <ol>
-<li><code>elect(1)</code></li>
-<li><code>reserve(1)</code></li>
-<li><code>timeout</code></li>
-<li><code>unsafeReset</code></li>
-<li><code>reserve(1)</code></li>
+<li><code>coordinationElects(1)</code></li>
+<li><code>serviceReserves(1)</code></li>
+<li><code>timeoutFires</code></li>
+<li><code>operatorResets</code></li>
+<li><code>serviceReserves(1)</code></li>
 </ol>
-<p>Token 1 was never sent, and <code>ready</code> is <code>{1, 2}</code>. Other runs can print a longer trace, for example with an extra <code>expire</code> and <code>elect</code>. The trace for <code>noDuplicateResource</code> is longer, about 10 states, because two requests must be sent and executed. TLC reports <code>[ok]</code> for <code>effectBudget</code> with <code>step</code>.</p>
-<p><strong><code>blockedAfterFailover</code>.</strong> The condition <code>localEpoch &gt; 0</code> excludes service instances that were never leader. Without it, service instance 2 with epoch 0 counts as an older service instance as soon as service instance 1 is elected, and the observation is already true after <code>elect(1)</code>, <code>reserve(1)</code>, <code>timeout</code>, before any failover. The test &quot;blockedAfterFailover is precise&quot; checks exactly this state.</p>
-<p><strong><code>unsafeReset</code>.</strong> It changes <code>phase</code> and <code>active</code> and leaves <code>ready</code> and <code>inFlight</code> unchanged, because a reset in the database cannot recall a token or a request. The counterexample is analysed below.</p>
+<p>Token 1 was never sent, and <code>ready</code> is <code>{1, 2}</code>. Other runs can print a longer trace, for example with an extra <code>leaseExpires</code> and <code>coordinationElects</code>. The trace for <code>noDuplicateResource</code> is longer, about 10 states, because two requests must be sent and executed. TLC reports <code>[ok]</code> for <code>effectBudget</code> with <code>step</code>.</p>
+<p><strong><code>blockedAfterFailover</code>.</strong> The condition <code>localEpoch &gt; 0</code> excludes service instances that were never leader. Without it, service instance 2 with epoch 0 counts as an older service instance as soon as service instance 1 is elected, and the observation is already true after <code>coordinationElects(1)</code>, <code>serviceReserves(1)</code>, <code>timeoutFires</code>, before any failover. The test &quot;blockedAfterFailover is precise&quot; checks exactly this state.</p>
+<p><strong><code>operatorResets</code>.</strong> It changes <code>phase</code> and <code>active</code> and leaves <code>ready</code> and <code>inFlight</code> unchanged, because a reset in the database cannot recall a token or a request. The counterexample is analysed below.</p>
 </details></section>
 
 
 
 <h2>Analysis of the counterexample</h2>
 <aside class="example"><p class="example-title">Example: One leader, two resources</p><p>Note the number of leaders. This is one trace that TLC can print for <code>noDuplicateResource</code>. Your run may print the same steps in another order:</p>
-<div class="trace"><script type="application/json">[{"a":"init","s":{"epoch":"0","phase":"Idle","ready":"{}","inFlight":"{}","created":"0"},"n":""},
-{"a":"elect(1)","s":{"epoch":"1"},"n":"Service instance 1 leads. It will be the only leader in this story."},
-{"a":"reserve(1)","s":{"phase":"Busy","ready":"{1}"}},
-{"a":"send(1)","s":{"ready":"{}","inFlight":"{1}"},"n":"The provider is slow."},
-{"a":"timeout","s":{"phase":"Unknown"},"n":"Still safe: nobody can reserve."},
-{"a":"unsafeReset","s":{"phase":"Idle"},"n":"The lock is released while request 1 is still in flight."},
-{"a":"reserve(1)","s":{"phase":"Busy","ready":"{2}"},"n":"effectBudget is already violated here: one request in flight and one permission ready.","bad":["ready"]},
-{"a":"send(2)","s":{"ready":"{}","inFlight":"{1,2}"}},
-{"a":"apiCreate(1)","s":{"inFlight":"{2}","created":"1"}},
-{"a":"apiCreate(2)","s":{"inFlight":"{}","created":"2"},"n":"Now noDuplicateResource fails as well, three steps later.","bad":["created"]}]</script></div>
+<div class="trace"><script type="application/json">[{"a":"init","s":{"database.epoch":"0","database.phase":"Idle","service.ready":"{}","network.inFlight":"{}","provider.created":"0"},"n":""},
+{"a":"coordinationElects(1)","s":{"database.epoch":"1"},"n":"Service instance 1 leads. It will be the only leader in this story."},
+{"a":"serviceReserves(1)","s":{"database.phase":"Busy","service.ready":"{1}"}},
+{"a":"serviceSends(1)","s":{"service.ready":"{}","network.inFlight":"{1}"},"n":"The provider is slow."},
+{"a":"timeoutFires","s":{"database.phase":"Unknown"},"n":"Still safe: nobody can reserve."},
+{"a":"operatorResets","s":{"database.phase":"Idle"},"n":"The lock is released while request 1 is still in flight."},
+{"a":"serviceReserves(1)","s":{"database.phase":"Busy","service.ready":"{2}"},"n":"effectBudget is already violated here: one request in flight and one permission ready.","bad":["service.ready"]},
+{"a":"serviceSends(2)","s":{"service.ready":"{}","network.inFlight":"{1,2}"}},
+{"a":"providerCreates(1)","s":{"network.inFlight":"{2}","provider.created":"1"}},
+{"a":"providerCreates(2)","s":{"network.inFlight":"{}","provider.created":"2"},"n":"Now noDuplicateResource fails as well, three steps later.","bad":["provider.created"]}]</script></div>
 
 </aside>
 
@@ -209,7 +260,7 @@ action unsafeReset = all {
 
 <p>There is <strong>no split-brain</strong>. One healthy leader with a timeout is enough to cause the duplicate. Safety therefore does not depend on leader election. It depends on when <code>Busy</code> is released. <code>effectBudget</code> detects the problem earlier, when the extra <em>permission</em> is issued and before any duplicate is created.</p>
 <h2>A monitor for transitions</h2>
-<p>An invariant looks at one state. Some rules are about a step: the resource record may leave <code>Unknown</code> for <code>Idle</code> only after the provider confirmed a failure. The bug <code>unsafeReset</code> of exercise 19.2 breaks exactly this rule. The ChonkyBFT specification checks such rules with a module <code>state_monitor</code>. It imports the protocol under a name, adds a variable with the previous state, and states invariants that compare both states.</p>
+<p>An invariant looks at one state. Some rules are about a step: the resource record may leave <code>Unknown</code> for <code>Idle</code> only after the provider confirmed a failure. The bug <code>operatorResets</code> of exercise 19.2 breaks exactly this rule. The ChonkyBFT specification checks such rules with a module <code>state_monitor</code>. It imports the protocol under a name, adds a variable with the previous state, and states invariants that compare both states.</p>
 <aside class="example"><p class="example-title">Example: The monitor for the protocol</p><p>The file <code>exercises/19/monitor.qnt</code> does the same for this protocol:</p>
 <pre><code class="language-quint">module monitor {
   import protocol as P from &quot;./protocol&quot;
@@ -220,7 +271,7 @@ action unsafeReset = all {
   action unsafeStep = all { prev&#39; = P::s, P::unsafeStep }
 
   val now = P::s
-  invariant epochNeverDecreases = now.epoch &gt;= prev.epoch
+  invariant epochNeverDecreases = now.database.epoch &gt;= prev.database.epoch
 }
 </code></pre>
 <ul>
@@ -237,7 +288,7 @@ action unsafeReset = all {
 <section class="exercise"><h3>Exercise 19.3: A monitor for transitions</h3><ol>
 <li><p>Open <code>exercises/19/monitor.qnt</code> and complete the action <code>step</code>: store the current protocol state in <code>prev</code>, and let the protocol take a step.</p>
 </li>
-<li><p>Complete the invariant <code>leavesUnknownOnlyOnFailure</code>: if the resource record was <code>Unknown</code> in <code>prev</code> and is <code>Idle</code> now, then <code>prev.failed</code> contained <code>prev.active</code>.</p>
+<li><p>Complete the invariant <code>leavesUnknownOnlyOnFailure</code>: if the resource record was <code>Unknown</code> in <code>prev</code> and is <code>Idle</code> now, then <code>prev.network.failed</code> contained <code>prev.database.active</code>.</p>
 </li>
 <li><p>Check both transition rules with the normal step:</p>
 <pre><code class="language-bash">quint verify exercises/19/monitor.qnt --backend=tlc --invariant=&#39;epochNeverDecreases and leavesUnknownOnlyOnFailure&#39;
@@ -247,7 +298,7 @@ action unsafeReset = all {
 <li><p>Run the monitor with the unsafe reset:</p>
 <pre><code class="language-bash">quint verify exercises/19/monitor.qnt --backend=tlc --invariant=leavesUnknownOnlyOnFailure --step=unsafeStep
 </code></pre>
-<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. This violation is the intended result: TLC labels every step of the monitor <code>unsafeStep</code>, so look at the last state. There, <code>prev</code> has the phase <code>Unknown</code>, the protocol state <code>P_s</code> has the phase <code>Idle</code>, and <code>failed</code> is empty.</p>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. TLC labels every step of the monitor <code>unsafeStep</code>, so look at the last state. There, the phase in <code>prev</code> is <code>Unknown</code>, the phase in the protocol state <code>P_s</code> is <code>Idle</code>, and the field <code>failed</code> of <code>network</code> is empty.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 19.3
@@ -263,12 +314,13 @@ action unsafeReset = all {
 }
 
 invariant leavesUnknownOnlyOnFailure =
-  (prev.phase == P::Unknown and now.phase == P::Idle) implies prev.failed.contains(prev.active)
+  (prev.database.phase == P::Unknown and now.database.phase == P::Idle)
+    implies prev.network.failed.contains(prev.database.active)
 </code></pre>
-<p><strong>Idea.</strong> In each step, <code>prev&#39;</code> receives the current state and the protocol computes the next one. After the step, <code>prev</code> holds the state before it, and <code>now</code> the state after it, so an invariant over both is a rule about the step. In the protocol, only <code>confirmFailure</code> moves the resource record from <code>Unknown</code> to <code>Idle</code>, and its guard requires the failure of the active token. TLC reports <code>[ok]</code> with 3,723 distinct states. With <code>unsafeStep</code>, TLC finds a trace in which <code>unsafeReset</code> moves the resource record to <code>Idle</code> while <code>failed</code> is empty.</p>
+<p><strong>Idea.</strong> In each step, <code>prev&#39;</code> receives the current state and the protocol computes the next one. After the step, <code>prev</code> holds the state before it, and <code>now</code> the state after it, so an invariant over both is a rule about the step. In the protocol, only <code>serviceReadsRefusal</code> moves the resource record from <code>Unknown</code> to <code>Idle</code>, and its guard requires the failure of the active token. TLC reports <code>[ok]</code> with 3,723 distinct states. With <code>unsafeStep</code>, TLC finds a trace in which <code>operatorResets</code> moves the resource record to <code>Idle</code> while <code>network.failed</code> is empty.</p>
 <p><strong>What the check tests.</strong></p>
 <ul>
-<li>The command <code>quint run</code> must reach a state where <code>prev.epoch == 1</code>, which needs <code>prev</code> to follow the protocol.</li>
+<li>The command <code>quint run</code> must reach a state where <code>prev.database.epoch == 1</code>, which needs <code>prev</code> to follow the protocol.</li>
 <li>TLC checks both transition rules with <code>step</code>.</li>
 <li>TLC must find a violation of <code>leavesUnknownOnlyOnFailure</code> with <code>unsafeStep</code>.</details></li>
 </ul>

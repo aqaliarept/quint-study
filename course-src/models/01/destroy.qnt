@@ -1,5 +1,5 @@
 // Exercise 1.3: extend a protocol yourself.
-// Write an action named `destroy`: allowed only when phase is Created, it
+// Write an action named `serviceDestroys`: allowed only when phase is Created, it
 // removes the resource (created goes down by one) and returns phase to Idle.
 // Then add it to `step`. Run: ./check 1.3
 module destroy_ex {
@@ -10,17 +10,17 @@ module destroy_ex {
 
   action init = all { phase' = Idle, created' = 0 }
 
-  action reserve = all { phase == Idle, phase' = Busy, created' = created }
+  action serviceReserves = all { phase == Idle, phase' = Busy, created' = created }
 
-  action create = all { phase == Busy, phase' = Created, created' = created + 1 }
+  action providerCreates = all { phase == Busy, phase' = Created, created' = created + 1 }
 
 //S
-  action destroy = all { phase == Created, phase' = Idle, created' = created - 1 }
+  action serviceDestroys = all { phase == Created, phase' = Idle, created' = created - 1 }
 
-  action step = any { reserve, create, destroy }
+  action step = any { serviceReserves, providerCreates, serviceDestroys }
 //T
-  // TODO: action destroy
+  // TODO: action serviceDestroys
 
-  action step = any { reserve, create }
+  action step = any { serviceReserves, providerCreates }
 //E
 }

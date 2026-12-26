@@ -46,10 +46,11 @@
 <li>the desired state is one version number. The user edits it up to version 4;</li>
 <li>reading the desired state and applying the version are separate steps of a worker, so another worker can act in between. A worker can apply the version it read any number of times;</li>
 <li>the provider receives a version and changes <code>applied</code> in one step. Requests and replies are not modelled, and nothing is lost;</li>
-<li>the field <code>newest</code> is history for the invariant only. No step reads it to decide anything.</li>
+<li>the value <code>newest</code> of the provider is history for the invariant only. No step reads it to decide anything.</li>
 </ul>
+<p><code>database</code> holds the desired version, <code>workers</code> holds the version that each worker read last, and <code>provider</code> holds <code>applied</code> and <code>newest</code>. The actions are <code>userEdits</code>, <code>workerReadsDesired(w)</code> and <code>workerApplies(w)</code>.</p>
 <section class="exercise"><h3>Exercise 24.1: Reject stale versions</h3><ol>
-<li><p>Open <code>exercises/24/desired.qnt</code> and add one guard.</p>
+<li><p>Open <code>exercises/24/desired.qnt</code> and add one guard to <code>workerApplies</code>.</p>
 </li>
 <li><p>Check the invariant with TLC:</p>
 <pre><code class="language-bash">quint verify exercises/24/desired.qnt --backend=tlc --invariant=neverGoesBack
@@ -64,18 +65,18 @@
 </ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
-<pre><code class="language-quint">action apply(w) = {
-  val v = s.read.get(w)
+<pre><code class="language-quint">action workerApplies(w) = {
+  val v = s.workers.get(w).read
   all {
     v &gt; 0,
-    v &gt;= s.applied,   // the new guard
-    s&#39; = { ...s, applied: v, newest: if (v &gt; s.newest) v else s.newest },
+    v &gt;= s.provider.applied,   // the new guard
+    s&#39; = { ...s, provider: { applied: v, newest: if (v &gt; s.provider.newest) v else s.provider.newest } },
   }
 }
 </code></pre>
 <p><strong>Idea.</strong> The provider accepts a version only if it is not older than the version it already has. This is the atomic comparison that ETag with <code>If-Match</code> provides. With the guard, TLC reports [ok] (174 distinct states).</p>
 <p><strong>Without the guard.</strong> TLC finds the scenario from the lesson: worker 1 reads version 1, the user edits, worker 2 reads version 2 and applies it, then worker 1 applies version 1. <code>applied</code> drops to 1 while <code>newest</code> is 2.</p>
-<p><strong>Why <code>&gt;=</code>.</strong> With <code>v &gt; s.applied</code>, applying the same version a second time is rejected, and the check &quot;repeating the same version is still allowed&quot; fails. A worker repeats the current version after a restart or a lost reply, and that request has to succeed.</p>
+<p><strong>Why <code>&gt;=</code>.</strong> With <code>v &gt; s.provider.applied</code>, applying the same version a second time is rejected, and the check &quot;repeating the same version is still allowed&quot; fails. A worker repeats the current version after a restart or a lost reply, and that request has to succeed.</p>
 </details></section>
 
 
@@ -117,23 +118,23 @@
 <p>Neon&#39;s storage uses <a href="https://github.com/neondatabase/neon/blob/main/docs/rfcs/025-generation-numbers.md">generation numbers</a> for each tenant&#39;s attachment to a server. It does not need to prove that the old server stopped, because old generations cannot damage current data.</p>
 <h2>Removing the leader</h2>
 <p>Lesson 19 found a duplicate with only one leader. This exercise does the opposite: keep <code>Busy</code> and tokens, and remove the leader.</p>
-<figure class="fsm map"><svg viewBox="0 0 760 330" role="img" aria-label="The parts of the system in lesson 24: workers instead of a leader"><defs><marker id="map13-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map13-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map13-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="e " d="M116.0,215.5 L116.0,143.0" marker-end="url(#map13-a)"/><path class="e " d="M144.0,143.0 L144.0,215.5" marker-end="url(#map13-a)"/><path class="e " d="M216.0,243.0 L341.2,243.0" marker-end="url(#map13-a)"/><path class="e " d="M341.2,267.0 L216.0,267.0" marker-end="url(#map13-a)"/><path class="e " d="M498.8,243.0 L595.0,243.0" marker-end="url(#map13-a)"/><path class="e " d="M595.0,267.0 L498.8,267.0" marker-end="url(#map13-a)"/><path class="e skip" d="M470.0,85.0 L209.0,215.5" marker-end="url(#map13-a)"/><g class="n part "><rect x="53" y="7" width="154" height="136" rx="8"/><text class="name" x="130" y="28" text-anchor="middle">Database</text><text class="sub" x="130" y="45" text-anchor="middle">survives restarts</text><path class="sep" d="M61,53 L199,53"/><text class="item " x="67" y="68">record: phase</text><text class="item " x="67" y="87">record: counter</text><text class="item " x="67" y="106">record: active</text><text class="item new" x="67" y="125">record: worker</text></g><g class="n part skip"><rect x="420" y="35" width="200" height="50" rx="8"/><text class="name" x="520" y="56" text-anchor="middle">Coordination service</text><text class="sub" x="520" y="73" text-anchor="middle">no lease, no epoch</text></g><g class="n part new"><rect x="44" y="215.5" width="172" height="79" rx="8"/><text class="name" x="130" y="236.5" text-anchor="middle">Workers</text><text class="sub" x="130" y="253.5" text-anchor="middle">no leader among them</text><path class="sep" d="M52,261.5 L208,261.5"/><text class="item " x="58" y="276.5">ready</text></g><g class="n part "><rect x="341.2" y="196.5" width="157.6" height="117" rx="8"/><text class="name" x="420" y="217.5" text-anchor="middle">Network</text><text class="sub" x="420" y="234.5" text-anchor="middle">can lose and delay</text><path class="sep" d="M349.2,242.5 L490.79999999999995,242.5"/><text class="item " x="355.2" y="257.5">inFlight</text><text class="item " x="355.2" y="276.5">ok</text><text class="item " x="355.2" y="295.5">failed</text></g><g class="n part "><rect x="595" y="215.5" width="130" height="79" rx="8"/><text class="name" x="660" y="236.5" text-anchor="middle">Provider</text><text class="sub" x="660" y="253.5" text-anchor="middle">the cloud API</text><path class="sep" d="M603,261.5 L717,261.5"/><text class="item " x="609" y="276.5">created</text></g><text class="lbl " x="109.0" y="175.8" text-anchor="end"><tspan x="109.0" dy="0">reserve(w),</tspan><tspan x="109.0" dy="15">confirm</tspan></text><text class="lbl " x="151.0" y="183.3" text-anchor="start"><tspan x="151.0" dy="0">token</tspan></text><text class="lbl " x="278.6" y="236.0" text-anchor="middle"><tspan x="278.6" dy="0">send</tspan></text><text class="lbl " x="278.6" y="289.0" text-anchor="middle"><tspan x="278.6" dy="0">success or</tspan><tspan x="278.6" dy="15">refusal</tspan></text><text class="lbl " x="546.9" y="236.0" text-anchor="middle"><tspan x="546.9" dy="0">request</tspan></text><text class="lbl " x="546.9" y="289.0" text-anchor="middle"><tspan x="546.9" dy="0">create or</tspan><tspan x="546.9" dy="15">refuse</tspan></text></svg><figcaption><strong>The parts of the system, lesson 24.</strong> New in colour: the service instances are workers, and any worker can reserve the resource record. The resource record records which worker made the latest reservation (<code>worker</code>). Grey and dashed: the coordination service. The model has no lease and no epoch, so no worker is the leader.</figcaption></figure>
+<figure class="fsm map"><svg viewBox="0 0 760 330" role="img" aria-label="The parts of the system in lesson 24: workers instead of a leader"><defs><marker id="map13-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map13-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map13-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="e " d="M116.0,215.5 L116.0,143.0" marker-end="url(#map13-a)"/><path class="e " d="M144.0,143.0 L144.0,215.5" marker-end="url(#map13-a)"/><path class="e " d="M216.0,243.0 L341.2,243.0" marker-end="url(#map13-a)"/><path class="e " d="M341.2,267.0 L216.0,267.0" marker-end="url(#map13-a)"/><path class="e " d="M498.8,243.0 L595.0,243.0" marker-end="url(#map13-a)"/><path class="e " d="M595.0,267.0 L498.8,267.0" marker-end="url(#map13-a)"/><path class="e skip" d="M470.0,85.0 L209.0,215.5" marker-end="url(#map13-a)"/><g class="n part "><rect x="53" y="7" width="154" height="136" rx="8"/><text class="name" x="130" y="28" text-anchor="middle">Database</text><text class="sub" x="130" y="45" text-anchor="middle">survives restarts</text><path class="sep" d="M61,53 L199,53"/><text class="item " x="67" y="68">record: phase</text><text class="item " x="67" y="87">record: counter</text><text class="item " x="67" y="106">record: active</text><text class="item new" x="67" y="125">record: worker</text></g><g class="n part skip"><rect x="420" y="35" width="200" height="50" rx="8"/><text class="name" x="520" y="56" text-anchor="middle">Coordination service</text><text class="sub" x="520" y="73" text-anchor="middle">no lease, no epoch</text></g><g class="n part new"><rect x="44" y="215.5" width="172" height="79" rx="8"/><text class="name" x="130" y="236.5" text-anchor="middle">Workers</text><text class="sub" x="130" y="253.5" text-anchor="middle">no leader among them</text><path class="sep" d="M52,261.5 L208,261.5"/><text class="item " x="58" y="276.5">ready</text></g><g class="n part "><rect x="341.2" y="196.5" width="157.6" height="117" rx="8"/><text class="name" x="420" y="217.5" text-anchor="middle">Network</text><text class="sub" x="420" y="234.5" text-anchor="middle">can lose and delay</text><path class="sep" d="M349.2,242.5 L490.79999999999995,242.5"/><text class="item " x="355.2" y="257.5">inFlight</text><text class="item " x="355.2" y="276.5">ok</text><text class="item " x="355.2" y="295.5">failed</text></g><g class="n part "><rect x="595" y="215.5" width="130" height="79" rx="8"/><text class="name" x="660" y="236.5" text-anchor="middle">Provider</text><text class="sub" x="660" y="253.5" text-anchor="middle">the cloud API</text><path class="sep" d="M603,261.5 L717,261.5"/><text class="item " x="609" y="276.5">created</text></g><text class="lbl " x="109.0" y="175.8" text-anchor="end"><tspan x="109.0" dy="0">reserve,</tspan><tspan x="109.0" dy="15">confirm</tspan></text><text class="lbl " x="151.0" y="183.3" text-anchor="start"><tspan x="151.0" dy="0">token</tspan></text><text class="lbl " x="278.6" y="236.0" text-anchor="middle"><tspan x="278.6" dy="0">send</tspan></text><text class="lbl " x="278.6" y="289.0" text-anchor="middle"><tspan x="278.6" dy="0">success or</tspan><tspan x="278.6" dy="15">refusal</tspan></text><text class="lbl " x="546.9" y="236.0" text-anchor="middle"><tspan x="546.9" dy="0">request</tspan></text><text class="lbl " x="546.9" y="289.0" text-anchor="middle"><tspan x="546.9" dy="0">create or</tspan><tspan x="546.9" dy="15">refuse</tspan></text></svg><figcaption><strong>The parts of the system, lesson 24.</strong> New in colour: the service instances are workers, and any worker can reserve the resource record. The resource record records which worker made the latest reservation (<code>worker</code>). Grey and dashed: the coordination service. The model has no lease and no epoch, so no worker is the leader.</figcaption></figure>
 
 
 
 <p><strong>Model assumptions.</strong> The model of exercise 24.2 in <code>exercises/24/leaderless.qnt</code> assumes:</p>
 <ul>
 <li>one resource, so one resource record;</li>
-<li>two workers. Only <code>reserve(w)</code> names the worker. Any worker can send a token, read a reply or time out, as in lesson 7;</li>
-<li>no leader: there is no lease and no epoch, and <code>reserve</code> checks only the resource record;</li>
+<li>two workers. Only <code>workerReserves(w)</code> names the worker. Any worker can send a token, read a reply or time out, as in lesson 7, and the tokens in <code>ready</code> are kept in the field <code>service</code>, which no single worker owns;</li>
+<li>no leader: there is no lease and no epoch, and <code>workerReserves</code> checks only the resource record;</li>
 <li>one request at a time, as in lesson 7: a worker reserves only from <code>Idle</code>;</li>
-<li>a token in <code>ready</code> or a reply can be lost, a lost request stays in <code>inFlight</code>, and a <code>Busy</code> resource record can time out. The network does not duplicate a refusal;</li>
+<li>a token in <code>ready</code> or a reply can be lost (<code>tokenOrReplyLost</code>), a lost request stays in <code>inFlight</code>, and a <code>Busy</code> resource record can time out (<code>timeoutFires</code>). The network does not duplicate a refusal;</li>
 <li>the provider either creates the resource or refuses the request;</li>
 <li>the database issues at most 3 tokens, so that the model has finitely many states.</li>
 </ul>
 <section class="exercise"><h3>Exercise 24.2: Two equal workers</h3><p><code>bothWorked</code> is a state in which the resource record is <code>Created</code>, worker 2 made the latest reservation, and more than one token was issued. It shows that the second worker can finish the work after an earlier attempt.</p>
 <ol>
-<li><p>Open <code>exercises/24/leaderless.qnt</code> and write <code>reserve</code>.</p>
+<li><p>Open <code>exercises/24/leaderless.qnt</code> and write <code>workerReserves</code>.</p>
 </li>
 <li><p>Predict TLC&#39;s result for <code>effectBudget</code> before you run it.</p>
 </li>
@@ -145,7 +146,7 @@
 <li><p>Check that the second worker can finish the work:</p>
 <pre><code class="language-bash">quint verify exercises/24/leaderless.qnt --backend=tlc --observation=bothWorked
 </code></pre>
-<p><strong>Expected:</strong> <code>[observed]</code> and a trace that ends with the resource record in <code>Created</code> and <code>worker</code> equal to 2. TLC also prints <code>Error: Invariant q_noObservation0 is violated</code>; this line is how Quint checks an observation (lesson 3). If it prints <code>[not observed]</code>, <code>reserve</code> is still disabled for one of the workers.</p>
+<p><strong>Expected:</strong> <code>[observed]</code> and a trace that ends with the resource record in <code>Created</code> and <code>worker</code> equal to 2. TLC also prints <code>Error: Invariant q_noObservation0 is violated</code>; this line is how Quint checks an observation (lesson 3). If it prints <code>[not observed]</code>, <code>workerReserves</code> is still disabled for one of the workers.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 24.2
@@ -155,15 +156,17 @@
 </ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
-<pre><code class="language-quint">action reserve(w) = all {
-  s.phase == Idle, s.counter &lt; 3,
-  s&#39; = { ...s, phase: Busy, counter: s.counter + 1, active: s.counter + 1, worker: w,
-         ready: s.ready.union(Set(s.counter + 1)) },
+<pre><code class="language-quint">action workerReserves(w) = all {
+  s.database.phase == Idle, s.database.counter &lt; 3,
+  s&#39; = { ...s,
+    database: { phase: Busy, counter: s.database.counter + 1, active: s.database.counter + 1, worker: w },
+    service: { ready: s.service.ready.union(Set(s.database.counter + 1)) },
+  },
 }
 </code></pre>
-<p><strong>Idea.</strong> The check <code>s.phase == Idle</code> and the change to <code>Busy</code> form one transaction. The worker that commits first moves the resource record to <code>Busy</code>, and <code>reserve</code> is then disabled for both workers. The guard does not mention <code>w</code>, so the two workers are treated identically.</p>
-<p><strong>TLC result.</strong> <code>effectBudget</code> holds: [ok], 85 distinct states. A permission is issued only while the resource record is <code>Idle</code>. The resource record returns to <code>Idle</code> only through <code>confirmFailure</code>, which requires the provider&#39;s rejection of the active token, so nothing of that token is ready or in flight any more. A lost permission or a timeout leaves the resource record in <code>Busy</code> or <code>Unknown</code>, and no further reservation is possible.</p>
-<p><strong>Without the phase check.</strong> If <code>reserve</code> checks only <code>counter &lt; 3</code>, TLC finds <code>reserve(1)</code> followed by <code>reserve(1)</code>, with <code>ready = {1, 2}</code>. A single worker is enough to violate <code>effectBudget</code>, so the protection comes from the resource record and does not depend on how many workers exist.</p>
+<p><strong>Idea.</strong> The check <code>s.database.phase == Idle</code> and the change to <code>Busy</code> form one transaction. The worker that commits first moves the resource record to <code>Busy</code>, and <code>workerReserves</code> is then disabled for both workers. The guard does not mention <code>w</code>, so the two workers are treated identically.</p>
+<p><strong>TLC result.</strong> <code>effectBudget</code> holds: [ok], 85 distinct states. A permission is issued only while the resource record is <code>Idle</code>. The resource record returns to <code>Idle</code> only through <code>serviceReadsRefusal</code>, which requires the provider&#39;s rejection of the active token, so nothing of that token is ready or in flight any more. A lost permission or a timeout leaves the resource record in <code>Busy</code> or <code>Unknown</code>, and no further reservation is possible.</p>
+<p><strong>Without the phase check.</strong> If <code>workerReserves</code> checks only <code>counter &lt; 3</code>, TLC finds <code>workerReserves(1)</code> followed by <code>workerReserves(1)</code>, with <code>service |-&gt; [ready |-&gt; {1, 2}]</code>. A single worker is enough to violate <code>effectBudget</code>, so the protection comes from the resource record and does not depend on how many workers exist.</p>
 </details></section>
 
 

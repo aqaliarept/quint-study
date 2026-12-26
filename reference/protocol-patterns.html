@@ -116,7 +116,7 @@
 invariant effectBudget = s.created + s.ready.size() + s.inFlight.size() &lt;= 1
 observation blockedAfterFailover = staleLeaderExists and s.phase == Unknown
 </code></pre>
-<p>Then add a known bug (<code>unsafeReset</code>) and check that the tool reports a violation. If it does not, the model or the invariant is too weak.</p>
+<p>Then add a known bug (<code>operatorResets</code>) and check that the tool reports a violation. If it does not, the model or the invariant is too weak.</p>
 <h2>6. Faults checklist</h2>
 <ul>
 <li>crash after commit, before send: <code>ready</code> loses the token</li>

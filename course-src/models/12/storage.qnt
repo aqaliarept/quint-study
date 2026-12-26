@@ -1,24 +1,24 @@
 // Exercise 12.1: the storage. It imports no other module, so it cannot read
-// the variables of the coordination service. It knows only its own variables and the
+// the variables of the coordination service. It knows only its own variable and the
 // epoch e that arrives with a write. Run: ./check 12.1
 module storage {
-  var highest: int      // the highest epoch accepted so far
-  var log: List[int]    // epochs of accepted writes, in order
+  var storage: {
+    highest: int,      // the highest epoch accepted so far
+    log: List[int],    // epochs of accepted writes, in order
+  }
 
-  action init = all { highest' = 0, log' = List() }
+  action init = storage' = { highest: 0, log: List() }
 
   // 12.1: accept a write with epoch e only if no newer epoch was accepted.
-  action accept(e: int): bool = all {
-    log.length() < 4,
+  action storageAccepts(e: int): bool = all {
+    storage.log.length() < 4,
 //S
-    e >= highest,
-    log' = log.append(e),
-    highest' = e,
+    e >= storage.highest,
+    storage' = { highest: e, log: storage.log.append(e) },
 //T
-    log' = log.append(e),
-    highest' = highest,
+    storage' = { highest: storage.highest, log: storage.log.append(e) },
 //E
   }
 
-  action stutter = all { highest' = highest, log' = log }
+  action stutter = storage' = storage
 }

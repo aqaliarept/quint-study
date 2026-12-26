@@ -2,36 +2,46 @@
 // Two workers (service instances without a leader) read the desired state and apply it:
 // "ensure version v".
 // Applying the same version twice is harmless. Run the model to see what isn't,
-// then add ONE guard to `apply`. The provider compares versions atomically
+// then add ONE guard to `workerApplies`. The provider compares versions atomically
 // (like ETag / If-Match). Run: ./check 24.1
 module desired {
   pure val Workers = Set(1, 2)
 
+  // One field for each part of the system.
   type State = {
-    desired: int,          // version the user wants, grows with every edit
-    read: int -> int,      // version each worker read last, 0 = none
-    applied: int,          // version at the provider
-    newest: int,           // history, for the invariant only: highest ever applied
+    database: { desired: int },       // version the user wants, grows with every edit
+    workers: int -> { read: int },    // version each worker read last, 0 = none
+    provider: {
+      applied: int,                   // version at the provider
+      newest: int,                    // history, for the invariant only: highest ever applied
+    },
   }
   var s: State
 
-  action init = s' = { desired: 1, read: Workers.mapBy(_ => 0), applied: 0, newest: 0 }
+  action init = s' = {
+    database: { desired: 1 },
+    workers: Workers.mapBy(_ => { read: 0 }),
+    provider: { applied: 0, newest: 0 },
+  }
 
-  action edit = all { s.desired < 4, s' = { ...s, desired: s.desired + 1 } }
-  action readDesired(w) = s' = { ...s, read: s.read.set(w, s.desired) }
+  action userEdits = all {
+    s.database.desired < 4,
+    s' = { ...s, database: { desired: s.database.desired + 1 } },
+  }
+  action workerReadsDesired(w) = s' = { ...s, workers: s.workers.set(w, { read: s.database.desired }) }
 
-  action apply(w) = {
-    val v = s.read.get(w)
+  action workerApplies(w) = {
+    val v = s.workers.get(w).read
     all {
       v > 0,
-      s' = { ...s, applied: v, newest: if (v > s.newest) v else s.newest },
+      s' = { ...s, provider: { applied: v, newest: if (v > s.provider.newest) v else s.provider.newest } },
     }
   }
 
   action step = {
     nondet w = Workers.oneOf()
-    any { edit, readDesired(w), apply(w) }
+    any { userEdits, workerReadsDesired(w), workerApplies(w) }
   }
 
-  invariant neverGoesBack = s.applied == s.newest
+  invariant neverGoesBack = s.provider.applied == s.provider.newest
 }

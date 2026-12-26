@@ -19,7 +19,7 @@
 <pre><code class="language-bash">quint verify exercises/07/faults.qnt --backend=tlc
 </code></pre>
 <p>TLC counts each state once, however many paths lead to it, and reports the number of these <dfn id="term-distinct-state">distinct states</dfn>. Look for the line containing <code>distinct states found, 0 states left on queue</code>, and for <code>[ok]</code>. This means TLC visited every reachable state of the model.</p>
-<p><strong>Why counterexamples differ between runs.</strong> TLC explores states in order of their distance from the initial state, so it finds short counterexamples. It does this with several <dfn id="term-tlc-worker">workers</dfn>, threads that explore states in parallel; the output line <code>with 8 workers on 8 cores</code> shows how many. The workers reach states in a different order on each run. The counterexample is therefore short, but not always the shortest, and two runs can print different traces for the same violation. The lessons show each trace as one example. The result, <code>[ok]</code> or <code>[violation]</code>, is the same on every run. After an <code>[ok]</code>, the number of distinct states is the same as well.</p>
+<p><strong>Why counterexamples differ between runs.</strong> TLC explores states in order of their distance from the initial state, so it finds short counterexamples. It does this with several <dfn id="term-tlc-worker">workers</dfn>, threads that explore states in parallel; the output line <code>with 8 workers on 8 cores</code> shows how many. The workers reach states in a different order on each run. The counterexample is therefore short, but not always the shortest, and two runs can print different traces for the same violation. The result, <code>[ok]</code> or <code>[violation]</code>, is the same on every run. After an <code>[ok]</code>, the number of distinct states is the same as well.</p>
 <h2>Limitation: the model must be finite</h2>
 <p>The set of all reachable states of a model is its <dfn id="term-state-space">state space</dfn>. TLC only terminates if the state space is finite. This is why the exercises have <dfn id="term-bound">bounds</dfn>, limits such as <code>s.counter &lt; 3</code> and <code>MaxEpoch = 3</code> that stop a value from growing forever. State the bounds with the result, for example: safe for up to three attempts. In practice most design bugs already appear in small models. A check of a small model does not prove that a larger configuration is safe.</p>
 <div class="scroll"><table>
@@ -96,7 +96,7 @@
 
 
 <section class="exercise"><h3>Exercise 14.2: Bound the state space</h3><p>The model in <code>exercises/14/bounded.qnt</code> has infinitely many states. One guard that uses the constant <code>MaxEpoch</code> fixes this. The module <code>bounded3</code> at the end of the file sets <code>MaxEpoch</code> to 3.</p>
-<p><strong>Model assumptions.</strong> The model is the election of lesson 9 without its bound. It assumes:</p>
+<p><strong>Model assumptions.</strong> The model is the election of lesson 9 without its bound, with the same state fields <code>coordination</code> and <code>instances</code> and the same actions <code>coordinationElects(p)</code> and <code>leaseExpires</code>. It assumes:</p>
 <ul>
 <li>two service instances, and the coordination service, which elects a service instance only while nobody holds the lease;</li>
 <li>an expiry changes only the coordination service and sends no message to the old leader;</li>
@@ -114,7 +114,7 @@
 <li><p>Run TLC again and count the distinct states:</p>
 <pre><code class="language-bash">quint verify exercises/14/bounded.qnt --main=bounded3 --backend=tlc --invariant=neverAhead
 </code></pre>
-<p><strong>Expected:</strong> <code>25 distinct states found</code>, then <code>[ok] No violation found</code>. If the run still does not finish, the guard does not stop <code>epoch</code> from growing.</p>
+<p><strong>Expected:</strong> <code>25 distinct states found</code>, then <code>[ok] No violation found</code>. If the run still does not finish, the guard does not stop <code>s.coordination.epoch</code> from growing.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 14.2
@@ -124,20 +124,21 @@
 </ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
-<pre><code class="language-quint">action elect(p) = all {
-  owner == 0,
-  epoch &lt; MaxEpoch,
-  owner&#39; = p,
-  epoch&#39; = epoch + 1,
-  localEpoch&#39; = localEpoch.set(p, epoch + 1),
+<pre><code class="language-quint">action coordinationElects(p) = all {
+  s.coordination.owner == 0,
+  s.coordination.epoch &lt; MaxEpoch,
+  s&#39; = {
+    coordination: { owner: p, epoch: s.coordination.epoch + 1 },
+    instances: s.instances.set(p, { localEpoch: s.coordination.epoch + 1 }),
+  },
 }
 </code></pre>
-<p><strong>Idea.</strong> The action <code>elect</code> is the only action that increases <code>epoch</code>. The actions <code>expire</code> and <code>stay</code> copy it unchanged.</p>
+<p><strong>Idea.</strong> The action <code>coordinationElects</code> is the only action that increases <code>coordination.epoch</code>. The actions <code>leaseExpires</code> and <code>stay</code> copy it unchanged.</p>
 <ul>
-<li>Without the guard, <code>elect</code> and <code>expire</code> can alternate forever. Every round produces states with a new <code>epoch</code> value, so TLC never runs out of new states.</li>
+<li>Without the guard, <code>coordinationElects</code> and <code>leaseExpires</code> can alternate forever. Every round produces states with a new <code>epoch</code> value, so TLC never runs out of new states.</li>
 <li>With the guard, <code>epoch</code> stays in 0..3, <code>owner</code> in 0..2 and each <code>localEpoch</code> value in 0..3, so the number of states is finite.</li>
 </ul>
-<p><strong>State count.</strong> TLC reports <code>[ok]</code> for <code>neverAhead</code> with 25 distinct states and a search depth of 7. The checker also confirms that <code>epoch == 3</code> is still reachable, so the guard limits the model without removing the third election.</p>
+<p><strong>State count.</strong> TLC reports <code>[ok]</code> for <code>neverAhead</code> with 25 distinct states and a search depth of 7. The checker also confirms that <code>s.coordination.epoch == 3</code> is still reachable, so the guard limits the model without removing the third election.</p>
 <p><strong>The bound is part of the result.</strong> The statement that TLC proves is &quot;<code>neverAhead</code> holds for two service instances and up to three elections&quot;. Exercise 14.3 checks a larger bound.</p>
 </details></section>
 
@@ -171,7 +172,7 @@
 <p><strong>What the check tests.</strong></p>
 <ul>
 <li>TLC runs <code>bounded4</code> and checks that <code>MaxEpoch</code> is 4 there and that <code>neverAhead</code> holds.</li>
-<li>The command <code>quint run</code> must reach <code>epoch == 4</code> with <code>MaxEpoch</code> set to 4. A guard written as <code>epoch &lt; 3</code> instead of <code>epoch &lt; MaxEpoch</code> fails this check.</details></li>
+<li>The command <code>quint run</code> must reach <code>s.coordination.epoch == 4</code> with <code>MaxEpoch</code> set to 4. A guard written as <code>s.coordination.epoch &lt; 3</code> instead of <code>s.coordination.epoch &lt; MaxEpoch</code> fails this check.</details></li>
 </ul>
 </section>
 

@@ -43,7 +43,7 @@ invariant effectBudget = s.created + s.ready.size() + s.inFlight.size() <= 1
 observation blockedAfterFailover = staleLeaderExists and s.phase == Unknown
 ```
 
-Then add a known bug (`unsafeReset`) and check that the tool reports a violation. If it does not, the model or the invariant is too weak.
+Then add a known bug (`operatorResets`) and check that the tool reports a violation. If it does not, the model or the invariant is too weak.
 
 ## 6. Faults checklist
 

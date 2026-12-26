@@ -5,83 +5,109 @@ module commit {
   // What a service instance's MEMORY says. A restart erases it.
   type Memory = Nothing | Asked | Unsure | MaySend | Sent | Restarted
 
+  // One field for each part of the system. An action names the parts it changes
+  // and copies the others with ...s.
   type State = {
-    record: int,               // database: whose request reserved the resource record, 0 = Idle
-    memory: int -> Memory,
-    sent: int,              // requests sent so far, by all service instances (only for the bound)
-    inFlight: int, created: int,
+    database: { record: int },          // the resource record: whose request reserved it, 0 = Idle
+    instances: int -> { memory: Memory },  // the memory of each service instance
+    service: { sent: int },             // requests sent so far, by all service instances (only for the bound)
+    network: { inFlight: int },         // requests on their way to the provider
+    provider: { created: int },         // the resources that exist
   }
   var s: State
 
-  action init = s' = { record: 0, memory: ServiceInstances.mapBy(_ => Nothing), sent: 0, inFlight: 0, created: 0 }
+  action init = s' = {
+    database: { record: 0 },
+    instances: ServiceInstances.mapBy(_ => { memory: Nothing }),
+    service: { sent: 0 },
+    network: { inFlight: 0 },
+    provider: { created: 0 },
+  }
 
-  def remember(p, m) = s.memory.set(p, m)
+  def memoryOf(p) = s.instances.get(p).memory
+  def remember(p, m) = s.instances.set(p, { memory: m })
 
-  action ask(p) = all { s.memory.get(p) == Nothing, s' = { ...s, memory: remember(p, Asked) } }
+  // Service instance p sends COMMIT for its reservation and waits for the reply.
+  action serviceCommits(p) = all {
+    memoryOf(p) == Nothing, s' = { ...s, instances: remember(p, Asked) },
+  }
 
   // The database commits, and service instance p hears about it.
-  action commitOk(p) = all {
-    s.memory.get(p) == Asked, s.record == 0,
-    s' = { ...s, record: p, memory: remember(p, MaySend) },
+  action commitAcknowledged(p) = all {
+    memoryOf(p) == Asked, s.database.record == 0,
+    s' = { ...s, database: { record: p }, instances: remember(p, MaySend) },
   }
   // The database commits, but the acknowledgement is lost.
   action commitAckLost(p) = all {
-    s.memory.get(p) == Asked, s.record == 0,
-    s' = { ...s, record: p, memory: remember(p, Unsure) },
+    memoryOf(p) == Asked, s.database.record == 0,
+    s' = { ...s, database: { record: p }, instances: remember(p, Unsure) },
   }
   // The connection breaks before the commit. To service instance p this looks the same.
   action commitNeverHappened(p) = all {
-    s.memory.get(p) == Asked, s' = { ...s, memory: remember(p, Unsure) },
+    memoryOf(p) == Asked, s' = { ...s, instances: remember(p, Unsure) },
   }
-  action refused(p) = all {
-    s.memory.get(p) == Asked, s.record != 0, s' = { ...s, memory: remember(p, Nothing) },
+  action commitRefused(p) = all {
+    memoryOf(p) == Asked, s.database.record != 0, s' = { ...s, instances: remember(p, Nothing) },
   }
 
   // (a) Service instance p does not know whether its commit happened. It reconnects,
   //     reads the resource record, and finds its own reservation there.
-  action foundMine(p) = all {
+  action serviceFindsOwnRecord(p) = all {
     false, s' = { ...s }, // TODO
   }
   // (b) Service instance p does not know whether its commit happened. It reads the resource record,
   //     and the resource record is not its own reservation.
-  action foundNotMine(p) = all {
+  action serviceFindsOtherRecord(p) = all {
     false, s' = { ...s }, // TODO
   }
 
   // Bound: at most 2 requests are ever sent, so TLC finishes even when an
   // unsafe step sends again and again. A duplicate needs only 2.
-  action send(p) = all {
-    s.memory.get(p) == MaySend, s.sent < 2,
-    s' = { ...s, memory: remember(p, Sent), sent: s.sent + 1, inFlight: s.inFlight + 1 },
+  action serviceSends(p) = all {
+    memoryOf(p) == MaySend, s.service.sent < 2,
+    s' = { ...s,
+      instances: remember(p, Sent),
+      service: { sent: s.service.sent + 1 },
+      network: { inFlight: s.network.inFlight + 1 },
+    },
   }
-  action apiCreate = all {
-    s.inFlight > 0, s' = { ...s, inFlight: s.inFlight - 1, created: s.created + 1 },
+  action providerCreates = all {
+    s.network.inFlight > 0,
+    s' = { ...s,
+      network: { inFlight: s.network.inFlight - 1 },
+      provider: { created: s.provider.created + 1 },
+    },
   }
-  action restart(p) = all {
-    s.memory.get(p) != Restarted, s' = { ...s, memory: remember(p, Restarted) },
+  action serviceRestarts(p) = all {
+    memoryOf(p) != Restarted, s' = { ...s, instances: remember(p, Restarted) },
   }
 
   action step = {
     nondet p = ServiceInstances.oneOf()
     any {
-      ask(p), commitOk(p), commitAckLost(p), commitNeverHappened(p), refused(p),
-      foundMine(p), foundNotMine(p), send(p), apiCreate, restart(p), s' = s,
+      serviceCommits(p), commitAcknowledged(p), commitAckLost(p), commitNeverHappened(p),
+      commitRefused(p), serviceFindsOwnRecord(p), serviceFindsOtherRecord(p), serviceSends(p),
+      providerCreates, serviceRestarts(p), s' = s,
     }
   }
 
   // Tempting 1: "RETURNING gave me a number, so I can send."
-  action sendWhileUnsure(p) = all {
-    s.memory.get(p) == Unsure, s.sent < 2,
-    s' = { ...s, memory: remember(p, Sent), sent: s.sent + 1, inFlight: s.inFlight + 1 },
+  action serviceSendsWhileUnsure(p) = all {
+    memoryOf(p) == Unsure, s.service.sent < 2,
+    s' = { ...s,
+      instances: remember(p, Sent),
+      service: { sent: s.service.sent + 1 },
+      network: { inFlight: s.network.inFlight + 1 },
+    },
   }
-  action hastyStep = { nondet p = ServiceInstances.oneOf() any { step, sendWhileUnsure(p) } }
+  action hastyStep = { nondet p = ServiceInstances.oneOf() any { step, serviceSendsWhileUnsure(p) } }
 
   // Tempting 2: "I restarted, and the resource record is mine, so I carry on."
-  action resumeAfterRestart(p) = all {
-    s.memory.get(p) == Restarted, s.record == p,
-    s' = { ...s, memory: remember(p, MaySend) },
+  action serviceResumesAfterRestart(p) = all {
+    memoryOf(p) == Restarted, s.database.record == p,
+    s' = { ...s, instances: remember(p, MaySend) },
   }
-  action resumeStep = { nondet p = ServiceInstances.oneOf() any { step, resumeAfterRestart(p) } }
+  action resumeStep = { nondet p = ServiceInstances.oneOf() any { step, serviceResumesAfterRestart(p) } }
 
   // (c) Resources that exist plus requests in flight: never more than one.
   invariant oneEffect = true // TODO

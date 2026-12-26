@@ -13,10 +13,10 @@ module monitor {
 
   // R11: a created resource stays created.
   invariant createdIsFinal = P::Resources.forall(r =>
-    prev.records.get(r).phase == P::Created implies now.records.get(r).phase == P::Created)
+    prev.database.records.get(r).phase == P::Created implies now.database.records.get(r).phase == P::Created)
 
   // R12: a resource record goes from Unknown to Idle only after a confirmed failure of its attempt.
   invariant leavesUnknownOnlyOnFailure = P::Resources.forall(r =>
-    (prev.records.get(r).phase == P::Unknown and now.records.get(r).phase == P::Idle) implies
-      prev.failed.contains({ resource: r, attempt: prev.records.get(r).attempt }))
+    (prev.database.records.get(r).phase == P::Unknown and now.database.records.get(r).phase == P::Idle) implies
+      prev.network.failed.contains({ resource: r, attempt: prev.database.records.get(r).attempt }))
 }

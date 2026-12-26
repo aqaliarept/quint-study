@@ -2,23 +2,25 @@
 module lease {
   import types.* from "./types"
 
-  var leaseOwner: int             // 0 = nobody holds the lease
-  var epoch: int                  // the epoch of the latest election
-  var localEpoch: int -> int      // the epoch each service instance believes it holds
+  // One variable for each part of the system, as the state fields of lesson 9.
+  var coordination: { leaseOwner: int, epoch: int }  // the lease (0 = nobody) and the epoch of the latest election
+  var instances: int -> { localEpoch: int }          // the epoch each service instance believes it holds
 
-  action init = all { leaseOwner' = 0, epoch' = 0, localEpoch' = ServiceInstances.mapBy(_ => 0) }
-
-  action elect(p: int): bool = all {
-    leaseOwner == 0, epoch < 3,
-    leaseOwner' = p,
-    epoch' = epoch + 1,
-    localEpoch' = localEpoch.set(p, epoch + 1),
+  action init = all {
+    coordination' = { leaseOwner: 0, epoch: 0 },
+    instances' = ServiceInstances.mapBy(_ => { localEpoch: 0 }),
   }
 
-  action expire = all {
-    leaseOwner != 0,
-    leaseOwner' = 0, epoch' = epoch, localEpoch' = localEpoch,
+  action coordinationElects(p: int): bool = all {
+    coordination.leaseOwner == 0, coordination.epoch < 3,
+    coordination' = { leaseOwner: p, epoch: coordination.epoch + 1 },
+    instances' = instances.set(p, { localEpoch: coordination.epoch + 1 }),
   }
 
-  action stutter = all { leaseOwner' = leaseOwner, epoch' = epoch, localEpoch' = localEpoch }
+  action leaseExpires = all {
+    coordination.leaseOwner != 0,
+    coordination' = { ...coordination, leaseOwner: 0 }, instances' = instances,
+  }
+
+  action stutter = all { coordination' = coordination, instances' = instances }
 }

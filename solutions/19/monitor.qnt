@@ -18,10 +18,11 @@ module monitor {
   val now = P::s
 
   // The epoch never goes back.
-  invariant epochNeverDecreases = now.epoch >= prev.epoch
+  invariant epochNeverDecreases = now.database.epoch >= prev.database.epoch
 
   // 19.3: the resource record goes from Unknown to Idle only after a confirmed failure
-  // of the active token: prev.failed contained prev.active.
+  // of the active token: prev.network.failed contained prev.database.active.
   invariant leavesUnknownOnlyOnFailure =
-    (prev.phase == P::Unknown and now.phase == P::Idle) implies prev.failed.contains(prev.active)
+    (prev.database.phase == P::Unknown and now.database.phase == P::Idle)
+      implies prev.network.failed.contains(prev.database.active)
 }

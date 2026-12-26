@@ -9,23 +9,23 @@ module mutants {
   var created: int
 
   action init = all { phase' = Idle, created' = 0 }
-  action reserve = all { phase == Idle, phase' = Busy, created' = created }
-  action create = all { phase == Busy, phase' = Created, created' = created + 1 }
+  action serviceReserves = all { phase == Idle, phase' = Busy, created' = created }
+  action providerCreates = all { phase == Busy, phase' = Created, created' = created + 1 }
   // The provider refuses the request. Nothing is created.
-  action reject = all { phase == Busy, phase' = Failed, created' = created }
-  action step = any { reserve, create, reject }
+  action providerRefuses = all { phase == Busy, phase' = Failed, created' = created }
+  action step = any { serviceReserves, providerCreates, providerRefuses }
 
   // A: claims success although nothing was created
-  action lie = all { phase == Busy, phase' = Created, created' = created }
-  action mutantA = any { step, lie }
+  action serviceFakesSuccess = all { phase == Busy, phase' = Created, created' = created }
+  action mutantA = any { step, serviceFakesSuccess }
 
   // B: records a failure although the provider created the resource
-  action fakeFail = all { phase == Busy, phase' = Failed, created' = created + 1 }
-  action mutantB = any { step, fakeFail }
+  action serviceFakesFailure = all { phase == Busy, phase' = Failed, created' = created + 1 }
+  action mutantB = any { step, serviceFakesFailure }
 
   // C: creates again after success
-  action again = all { phase == Created, created < 3, phase' = Created, created' = created + 1 }
-  action mutantC = any { step, again }
+  action providerCreatesAgain = all { phase == Created, created < 3, phase' = Created, created' = created + 1 }
+  action mutantC = any { step, providerCreatesAgain }
 
 //S
   invariant honest = and {

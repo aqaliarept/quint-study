@@ -4,42 +4,49 @@ module lease {
   pure val ServiceInstances = Set(1, 2)
   pure val MaxEpoch = 3
 
+  // One field for each part of the system. Each service instance has its own entry in instances.
   type State = {
-    leaseOwner: int,          // 0 means nobody
-    epoch: int,               // generation of the newest leader
-    localEpoch: int -> int,   // what each service instance BELIEVES its generation is
+    coordination: { leaseOwner: int, epoch: int },  // the lease (0 means nobody) and the newest generation
+    instances: int -> { localEpoch: int },          // the generation each service instance BELIEVES it holds
   }
   var s: State
 
-  action init = s' = { leaseOwner: 0, epoch: 0, localEpoch: ServiceInstances.mapBy(_ => 0) }
+  action init = s' = {
+    coordination: { leaseOwner: 0, epoch: 0 },
+    instances: ServiceInstances.mapBy(_ => { localEpoch: 0 }),
+  }
 
-  // Service instance p wins an election. An election takes place only while nobody holds
-  // the lease, and the model stops after MaxEpoch elections.
-  action elect(p) = all {
-    s.leaseOwner == 0,
-    s.epoch < MaxEpoch,
-    s' = { leaseOwner: p, epoch: s.epoch + 1, localEpoch: s.localEpoch.set(p, s.epoch + 1) },
+  // The coordination service elects service instance p. An election takes place only while
+  // nobody holds the lease, and the model stops after MaxEpoch elections.
+  action coordinationElects(p) = all {
+    s.coordination.leaseOwner == 0,
+    s.coordination.epoch < MaxEpoch,
+    s' = {
+      coordination: { leaseOwner: p, epoch: s.coordination.epoch + 1 },
+      instances: s.instances.set(p, { localEpoch: s.coordination.epoch + 1 }),
+    },
   }
 
   // The lease runs out. Who gets told? Decide what may change here.
-  action expire = all {
-    s.leaseOwner != 0,
-    s' = { ...s, leaseOwner: 0 },
+  action leaseExpires = all {
+    s.coordination.leaseOwner != 0,
+    s' = { ...s, coordination: { ...s.coordination, leaseOwner: 0 } },
   }
 
   action step = {
     nondet p = ServiceInstances.oneOf()
-    any { elect(p), expire }
+    any { coordinationElects(p), leaseExpires }
   }
 
   // Some service instance that was a leader once still believes in an older generation
   // than the newest leader.
   observation staleLeaderExists = ServiceInstances.exists(p => and {
-    s.localEpoch.get(p) > 0,
-    s.localEpoch.get(p) < s.epoch,
+    s.instances.get(p).localEpoch > 0,
+    s.instances.get(p).localEpoch < s.coordination.epoch,
   })
 
   // No two service instances ever hold the same non-zero generation.
   invariant epochsUnique = ServiceInstances.forall(p => ServiceInstances.forall(q =>
-    (p != q and s.localEpoch.get(p) > 0) implies s.localEpoch.get(p) != s.localEpoch.get(q)))
+    (p != q and s.instances.get(p).localEpoch > 0)
+      implies s.instances.get(p).localEpoch != s.instances.get(q).localEpoch))
 }

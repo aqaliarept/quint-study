@@ -2,66 +2,91 @@
 // Run: ./check 18.1
 module drain {
   type Mode = Open | Frozen
+
+  // One field for each part of the system. An action names the parts it changes
+  // and copies the others with ...s.
   type State = {
-    mode: Mode,
-    active: int,          // epoch that may send requests
-    pending: Set[int],    // the gateway's books: admitted, outcome not confirmed
-    atApi: Set[int],      // the provider: requests that can still take effect
-    replies: Set[int],    // replies on their way back
-    log: List[int],       // effects at the provider, in order
+    gateway: {
+      mode: Mode,
+      active: int,          // epoch that may send requests
+      pending: Set[int],    // the gateway's books: admitted, outcome not confirmed
+    },
+    provider: {
+      atApi: Set[int],      // requests that can still take effect
+      log: List[int],       // effects at the provider, in order
+    },
+    network: { replies: Set[int] },   // replies on their way back
   }
   var s: State
 
   pure val Epochs = 1.to(3)
 
   action init = s' = {
-    mode: Open, active: 1, pending: Set(), atApi: Set(), replies: Set(), log: List()
+    gateway: { mode: Open, active: 1, pending: Set() },
+    provider: { atApi: Set(), log: List() },
+    network: { replies: Set() },
   }
 
   // (a) The gateway admits a request of epoch e and passes it to the provider.
   //     Only the active epoch may send, only while the gateway is open,
   //     and an epoch has at most one request whose outcome is not confirmed.
-  action admit(e) = all {
-    s.log.length() < 4,
+  action gatewayAdmits(e) = all {
+    s.provider.log.length() < 4,
     false, // TODO guards
-    s' = { ...s, pending: s.pending.union(Set(e)), atApi: s.atApi.union(Set(e)) },
+    s' = { ...s,
+      gateway: { ...s.gateway, pending: s.gateway.pending.union(Set(e)) },
+      provider: { ...s.provider, atApi: s.provider.atApi.union(Set(e)) },
+    },
   }
 
-  action effect(e) = all {
-    s.atApi.contains(e),
-    s' = { ...s, atApi: s.atApi.exclude(Set(e)), replies: s.replies.union(Set(e)), log: s.log.append(e) },
+  action providerExecutes(e) = all {
+    s.provider.atApi.contains(e),
+    s' = { ...s,
+      provider: { atApi: s.provider.atApi.exclude(Set(e)), log: s.provider.log.append(e) },
+      network: { replies: s.network.replies.union(Set(e)) },
+    },
   }
-  action confirm(e) = all {
-    s.replies.contains(e),
-    s' = { ...s, replies: s.replies.exclude(Set(e)), pending: s.pending.exclude(Set(e)) },
+  action gatewayConfirms(e) = all {
+    s.network.replies.contains(e),
+    s' = { ...s,
+      gateway: { ...s.gateway, pending: s.gateway.pending.exclude(Set(e)) },
+      network: { replies: s.network.replies.exclude(Set(e)) },
+    },
   }
-  action loseReply(e) = all {
-    s.replies.contains(e), s' = { ...s, replies: s.replies.exclude(Set(e)) },
+  action replyLost(e) = all {
+    s.network.replies.contains(e),
+    s' = { ...s, network: { replies: s.network.replies.exclude(Set(e)) } },
   }
 
-  action freeze = all { s.mode == Open, s.active < 3, s' = { ...s, mode: Frozen } }
+  action gatewayFreezes = all {
+    s.gateway.mode == Open, s.gateway.active < 3,
+    s' = { ...s, gateway: { ...s.gateway, mode: Frozen } },
+  }
 
   // (b) The gateway hands over to the next epoch and opens again. It may do so
   //     only after the freeze, once its books confirm every admitted request.
-  action activate = all {
+  action gatewayActivates = all {
     false, s' = { ...s }, // TODO
   }
 
   // The impatient variant: after a while, stop waiting and activate anyway.
-  action activateAfterTimeout = all {
-    s.mode == Frozen,
-    s' = { ...s, mode: Open, active: s.active + 1, pending: Set() },
+  action gatewayActivatesAfterTimeout = all {
+    s.gateway.mode == Frozen,
+    s' = { ...s, gateway: { mode: Open, active: s.gateway.active + 1, pending: Set() } },
   }
 
   action step = {
     nondet e = Epochs.oneOf()
-    any { admit(e), effect(e), confirm(e), loseReply(e), freeze, activate, s' = s }
+    any {
+      gatewayAdmits(e), providerExecutes(e), gatewayConfirms(e), replyLost(e),
+      gatewayFreezes, gatewayActivates, s' = s,
+    }
   }
-  action impatientStep = any { step, activateAfterTimeout }
+  action impatientStep = any { step, gatewayActivatesAfterTimeout }
 
   invariant noStaleEffect =
-    s.log.indices().forall(i => s.log.indices().forall(j =>
-      i < j implies s.log[i] <= s.log[j]))
+    s.provider.log.indices().forall(i => s.provider.log.indices().forall(j =>
+      i < j implies s.provider.log[i] <= s.provider.log[j]))
 
   // (c) The price: Frozen, something is pending, but nothing is left at the provider
   //     and no reply is under way. The gateway waits for a message that will

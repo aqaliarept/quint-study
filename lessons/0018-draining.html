@@ -46,7 +46,6 @@
 <td>yes, rejected on arrival</td>
 </tr>
 </tbody></table></div>
-<p>Cutting off a service instance does not cancel the requests that it already sent.</p>
 <h2>Freeze, drain, activate</h2>
 <p>The proxy of exercise 12.2 checked the epoch and then called the provider, and a new leader could start between the two steps. A gateway closes this gap in another way. It does not need the provider to compare epochs. It changes leaders only when no request of the old leader is pending. Waiting until the pending requests have finished is called <dfn id="term-draining">draining</dfn>. The gateway holds the only credentials for the provider&#39;s API and changes leaders in this order:</p>
 <ol>
@@ -55,22 +54,48 @@
 <li><strong>Activate</strong> the next epoch and open again.</li>
 </ol>
 <p><strong>Rule.</strong> Epoch <em>e + 1</em> starts only when no request of epoch <em>e</em> is pending. This works only if no one can bypass the gateway: service instances hold no credentials, the network blocks direct access, and the gateway refuses when it cannot verify leadership.</p>
-<figure class="fsm map"><svg viewBox="0 0 760 330" role="img" aria-label="The parts of the system in lesson 18: service instances, the gateway, the provider and the network"><defs><marker id="map8-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map8-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map8-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="e new" d="M189.6,80.0 L280.4,80.0" marker-end="url(#map8-n)"/><path class="e new" d="M459.6,80.0 L585.0,80.0" marker-end="url(#map8-n)"/><path class="e " d="M612.9,129.0 L539.9,225.5" marker-end="url(#map8-a)"/><path class="e new" d="M480.1,225.5 L414.3,138.5" marker-end="url(#map8-n)"/><g class="n part "><rect x="10.399999999999991" y="55" width="179.20000000000002" height="50" rx="8"/><text class="name" x="100" y="76" text-anchor="middle">Service instances</text><text class="sub" x="100" y="93" text-anchor="middle">copies of the service</text></g><g class="n part new"><rect x="280.4" y="21.5" width="179.20000000000002" height="117" rx="8"/><text class="name" x="370" y="42.5" text-anchor="middle">Gateway</text><text class="sub" x="370" y="59.5" text-anchor="middle">holds the credentials</text><path class="sep" d="M288.4,67.5 L451.6,67.5"/><text class="item new" x="294.4" y="82.5">mode</text><text class="item new" x="294.4" y="101.5">active</text><text class="item new" x="294.4" y="120.5">pending</text></g><g class="n part "><rect x="585" y="31" width="130" height="98" rx="8"/><text class="name" x="650" y="52" text-anchor="middle">Provider</text><text class="sub" x="650" y="69" text-anchor="middle">the cloud API</text><path class="sep" d="M593,77 L707,77"/><text class="item " x="599" y="92">atApi</text><text class="item new" x="599" y="111">log</text></g><g class="n part "><rect x="438.4" y="225.5" width="143.2" height="79" rx="8"/><text class="name" x="510" y="246.5" text-anchor="middle">Network</text><text class="sub" x="510" y="263.5" text-anchor="middle">can lose replies</text><path class="sep" d="M446.4,271.5 L573.5999999999999,271.5"/><text class="item " x="452.4" y="286.5">replies</text></g><text class="lbl new" x="235.0" y="73.0" text-anchor="middle"><tspan x="235.0" dy="0">request</tspan></text><text class="lbl new" x="522.3" y="73.0" text-anchor="middle"><tspan x="522.3" dy="0">admit</tspan></text><text class="lbl " x="583.4" y="181.3" text-anchor="start"><tspan x="583.4" dy="0">reply</tspan></text><text class="lbl new" x="454.2" y="186.0" text-anchor="start"><tspan x="454.2" dy="0">confirm</tspan></text></svg><figcaption><strong>The parts of the system, lesson 18.</strong> New in colour: the gateway between the service instances and the provider. It keeps its own books: its <code>mode</code>, the epoch <code>active</code> that may send, and the requests whose outcome it has not confirmed (<code>pending</code>). The provider keeps the requests that can still take effect (<code>atApi</code>) and the order of the effects (<code>log</code>); the network carries the replies. The model of this lesson has no database: it names each request by the epoch of its leader. In this model <code>active</code> is a field of the gateway and holds an epoch; it is not the field <code>active</code> of the resource record in lesson 7.</figcaption></figure>
+<figure class="fsm map"><svg viewBox="0 0 760 330" role="img" aria-label="The parts of the system in lesson 18: service instances, the gateway, the provider and the network"><defs><marker id="map8-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map8-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map8-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="e new" d="M189.6,80.0 L280.4,80.0" marker-end="url(#map8-n)"/><path class="e new" d="M459.6,80.0 L585.0,80.0" marker-end="url(#map8-n)"/><path class="e " d="M612.9,129.0 L539.9,225.5" marker-end="url(#map8-a)"/><path class="e new" d="M480.1,225.5 L414.3,138.5" marker-end="url(#map8-n)"/><g class="n part "><rect x="10.399999999999991" y="55" width="179.20000000000002" height="50" rx="8"/><text class="name" x="100" y="76" text-anchor="middle">Service instances</text><text class="sub" x="100" y="93" text-anchor="middle">copies of the service</text></g><g class="n part new"><rect x="280.4" y="21.5" width="179.20000000000002" height="117" rx="8"/><text class="name" x="370" y="42.5" text-anchor="middle">Gateway</text><text class="sub" x="370" y="59.5" text-anchor="middle">holds the credentials</text><path class="sep" d="M288.4,67.5 L451.6,67.5"/><text class="item new" x="294.4" y="82.5">mode</text><text class="item new" x="294.4" y="101.5">active</text><text class="item new" x="294.4" y="120.5">pending</text></g><g class="n part "><rect x="585" y="31" width="130" height="98" rx="8"/><text class="name" x="650" y="52" text-anchor="middle">Provider</text><text class="sub" x="650" y="69" text-anchor="middle">the cloud API</text><path class="sep" d="M593,77 L707,77"/><text class="item " x="599" y="92">atApi</text><text class="item new" x="599" y="111">log</text></g><g class="n part "><rect x="438.4" y="225.5" width="143.2" height="79" rx="8"/><text class="name" x="510" y="246.5" text-anchor="middle">Network</text><text class="sub" x="510" y="263.5" text-anchor="middle">can lose replies</text><path class="sep" d="M446.4,271.5 L573.5999999999999,271.5"/><text class="item " x="452.4" y="286.5">replies</text></g><text class="lbl new" x="235.0" y="73.0" text-anchor="middle"><tspan x="235.0" dy="0">request</tspan></text><text class="lbl new" x="522.3" y="73.0" text-anchor="middle"><tspan x="522.3" dy="0">admit</tspan></text><text class="lbl " x="583.4" y="181.3" text-anchor="start"><tspan x="583.4" dy="0">reply</tspan></text><text class="lbl new" x="454.2" y="186.0" text-anchor="start"><tspan x="454.2" dy="0">confirm</tspan></text></svg><figcaption><strong>The parts of the system, lesson 18.</strong> New in colour: the gateway between the service instances and the provider. It keeps its own books: its <code>mode</code>, the epoch <code>active</code> that may send, and the requests whose outcome it has not confirmed (<code>pending</code>). The provider keeps the requests that can still take effect (<code>atApi</code>) and the order of the effects (<code>log</code>); the network carries the replies. The model of this lesson has no database: it names each request by the epoch of its leader. In this model <code>gateway.active</code> holds an epoch; it is not the field <code>database.active</code> of the resource record in lesson 7.</figcaption></figure>
 
 
 
+<p><strong>The state.</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Part of the real system</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>gateway</code></td>
+<td>the gateway</td>
+<td><code>mode</code>, the epoch <code>active</code> that may send, and <code>pending</code>: admitted requests whose outcome is not confirmed</td>
+</tr>
+<tr>
+<td><code>provider</code></td>
+<td>the provider</td>
+<td><code>atApi</code>: requests that can still take effect; <code>log</code>: the effects, in order</td>
+</tr>
+<tr>
+<td><code>network</code></td>
+<td>the network</td>
+<td><code>replies</code>: replies on their way back</td>
+</tr>
+</tbody></table></div>
+<p>The service instances have no field: the model names each request by the epoch of its leader.</p>
 <p><strong>Model assumptions.</strong> The model of this lesson assumes:</p>
 <ul>
 <li>no database and no resource record: the model keeps only the gateway, the requests at the provider, the replies and the log of effects;</li>
 <li>the service instances are not modelled one by one. A request is named by the epoch of the leader that sent it, and each epoch has at most one request whose outcome the gateway has not confirmed;</li>
 <li>the gateway admits a request and passes it to the provider in one step;</li>
 <li>the gateway never crashes and never loses its books;</li>
-<li>the provider never refuses a request, and no request is lost on its way: a request in <code>atApi</code> stays there until it takes effect. Only replies can be lost (<code>loseReply</code>);</li>
+<li>the provider never refuses a request, and no request is lost on its way: a request in <code>atApi</code> stays there until it takes effect. Only replies can be lost (<code>replyLost</code>);</li>
 <li>the gateway may freeze at any time while it is open; the model does not say what starts a change of leader;</li>
-<li>the epochs are 1 to 3, and <code>admit</code> needs fewer than 4 entries in the log, so that the model has finitely many states.</li>
+<li>the epochs are 1 to 3, and <code>gatewayAdmits</code> needs fewer than 4 entries in the log, so that the model has finitely many states.</li>
 </ul>
 <section class="exercise"><h3>Exercise 18.1: Build the gateway</h3><ol>
-<li><p>Open <code>exercises/18/drain.qnt</code> and complete <code>admit</code>, <code>activate</code> and <code>stuck</code>.</p>
+<li><p>Open <code>exercises/18/drain.qnt</code> and complete <code>gatewayAdmits</code>, <code>gatewayActivates</code> and <code>stuck</code>.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 18.1
@@ -85,53 +110,57 @@
 <li><p>Run the variant that activates after a timeout:</p>
 <pre><code class="language-bash">quint verify exercises/18/drain.qnt --backend=tlc --invariant=noStaleEffect --step=impatientStep
 </code></pre>
-<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. This violation is the intended result: in the trace, the old request takes effect after the new one.</p>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. In the trace, the old request takes effect after the new one.</p>
 </li>
 <li><p>Observe the cost of draining:</p>
 <pre><code class="language-bash">quint verify exercises/18/drain.qnt --backend=tlc --observation=stuck
 </code></pre>
-<p><strong>Expected:</strong> <code>[observed]</code> and a trace of 4 steps to the stuck state, for example one that ends with <code>loseReply(1)</code>.</p>
+<p><strong>Expected:</strong> <code>[observed]</code> and a trace of 4 steps to the stuck state, for example one that ends with <code>replyLost(1)</code>.</p>
 </li>
 </ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
-<pre><code class="language-quint">action admit(e) = all {
-  s.log.length() &lt; 4,
-  s.mode == Open, e == s.active, not(s.pending.contains(e)),
-  s&#39; = { ...s, pending: s.pending.union(Set(e)), atApi: s.atApi.union(Set(e)) },
+<pre><code class="language-quint">action gatewayAdmits(e) = all {
+  s.provider.log.length() &lt; 4,
+  s.gateway.mode == Open, e == s.gateway.active, not(s.gateway.pending.contains(e)),
+  s&#39; = { ...s,
+    gateway: { ...s.gateway, pending: s.gateway.pending.union(Set(e)) },
+    provider: { ...s.provider, atApi: s.provider.atApi.union(Set(e)) },
+  },
 }
 
-action activate = all {
-  s.mode == Frozen, s.pending == Set(),
-  s&#39; = { ...s, mode: Open, active: s.active + 1 },
+action gatewayActivates = all {
+  s.gateway.mode == Frozen, s.gateway.pending == Set(),
+  s&#39; = { ...s, gateway: { ...s.gateway, mode: Open, active: s.gateway.active + 1 } },
 }
 
 observation stuck = and {
-  s.mode == Frozen, s.pending != Set(), s.atApi == Set(), s.replies == Set(),
+  s.gateway.mode == Frozen, s.gateway.pending != Set(),
+  s.provider.atApi == Set(), s.network.replies == Set(),
 }
 </code></pre>
-<p><strong>Idea.</strong> <code>admit</code> lets only the active epoch through, one request at a time, and only while the gateway is <code>Open</code>. <code>activate</code> checks the gateway&#39;s own books, <code>pending</code>. It does not look at <code>atApi</code>, because the gateway cannot see what the provider is still processing. A request leaves <code>pending</code> only through <code>confirm</code>, which needs its reply. So when <code>activate</code> runs, every admitted request has already taken effect, and every later effect belongs to the new epoch. TLC checks all 219 reachable states and reports <code>[ok]</code> for <code>noStaleEffect</code>.</p>
+<p><strong>Idea.</strong> The action <code>gatewayAdmits</code> lets only the active epoch through, one request at a time, and only while the gateway is <code>Open</code>. The action <code>gatewayActivates</code> checks the gateway&#39;s own books, <code>gateway.pending</code>. It does not look at <code>provider.atApi</code>, because the gateway cannot see what the provider is still processing. A request leaves <code>pending</code> only through <code>gatewayConfirms</code>, which needs its reply. So when <code>gatewayActivates</code> runs, every admitted request has already taken effect, and every later effect belongs to the new epoch. TLC checks all 219 reachable states and reports <code>[ok]</code> for <code>noStaleEffect</code>.</p>
 <p><strong>What TLC finds for <code>impatientStep</code>.</strong> For example:</p>
 <ol>
-<li><code>admit(1)</code></li>
-<li><code>freeze</code></li>
-<li><code>activateAfterTimeout</code>: epoch 2, <code>pending</code> cleared, request 1 still in <code>atApi</code></li>
-<li><code>admit(2)</code></li>
-<li><code>effect(2)</code></li>
-<li><code>effect(1)</code></li>
+<li><code>gatewayAdmits(1)</code></li>
+<li><code>gatewayFreezes</code></li>
+<li><code>gatewayActivatesAfterTimeout</code>: epoch 2, <code>pending</code> cleared, request 1 still in <code>atApi</code></li>
+<li><code>gatewayAdmits(2)</code></li>
+<li><code>providerExecutes(2)</code></li>
+<li><code>providerExecutes(1)</code></li>
 </ol>
-<p>The log is <code>[2, 1]</code>: the old request took effect after the new one. Other runs print a longer trace that first moves to epoch 2 with a normal <code>activate</code> and ends with the log <code>[3, 2]</code>. The mechanism is the same.</p>
-<p><strong><code>stuck</code>.</strong> The conditions on <code>atApi</code> and <code>replies</code> separate this state from normal draining. While either is non-empty, a reply can still arrive and <code>confirm</code> can empty <code>pending</code>. The test &quot;stuck is precise&quot; in <code>./check 18.1</code> checks this: after <code>admit(1)</code>, <code>freeze</code>, <code>effect(1)</code> the reply is under way and <code>stuck</code> must be false. TLC reaches <code>stuck</code> in 4 steps, for example:</p>
+<p>The log is <code>[2, 1]</code>: the old request took effect after the new one. Other runs print a longer trace that first moves to epoch 2 with a normal <code>gatewayActivates</code> and ends with the log <code>[3, 2]</code>. The mechanism is the same.</p>
+<p><strong><code>stuck</code>.</strong> The conditions on <code>atApi</code> and <code>replies</code> separate this state from normal draining. While either is non-empty, a reply can still arrive and <code>gatewayConfirms</code> can empty <code>pending</code>. The test &quot;stuck is precise&quot; in <code>./check 18.1</code> checks this: after <code>gatewayAdmits(1)</code>, <code>gatewayFreezes</code>, <code>providerExecutes(1)</code> the reply is under way and <code>stuck</code> must be false. TLC reaches <code>stuck</code> in 4 steps, for example:</p>
 <ol>
-<li><code>admit(1)</code></li>
-<li><code>freeze</code></li>
-<li><code>effect(1)</code></li>
-<li><code>loseReply(1)</code></li>
+<li><code>gatewayAdmits(1)</code></li>
+<li><code>gatewayFreezes</code></li>
+<li><code>providerExecutes(1)</code></li>
+<li><code>replyLost(1)</code></li>
 </ol>
 <p>Other runs can print another 4-step order. From there no action except <code>s&#39; = s</code> is enabled:</p>
 <ul>
-<li>The action <code>admit</code> needs <code>Open</code>.</li>
-<li>The action <code>activate</code> needs an empty <code>pending</code>.</li>
+<li>The action <code>gatewayAdmits</code> needs <code>Open</code>.</li>
+<li>The action <code>gatewayActivates</code> needs an empty <code>pending</code>.</li>
 <li>No other action can change <code>pending</code>.</details></li>
 </ul>
 </section>

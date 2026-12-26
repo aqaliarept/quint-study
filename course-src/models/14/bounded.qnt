@@ -9,34 +9,43 @@ module bounded {
   pure val ServiceInstances = Set(1, 2)
   const MaxEpoch: int
 
-  var owner: int
-  var epoch: int
-  var localEpoch: int -> int
+  // One field for each part of the system, as in lesson 9.
+  type State = {
+    coordination: { owner: int, epoch: int },  // the lease (0 = nobody) and the newest epoch
+    instances: int -> { localEpoch: int },     // the epoch each service instance believes it holds
+  }
+  var s: State
 
-  action init = all { owner' = 0, epoch' = 0, localEpoch' = ServiceInstances.mapBy(_ => 0) }
-
-  action elect(p) = all {
-    owner == 0,
-//S
-    epoch < MaxEpoch,
-//T
-//E
-    owner' = p,
-    epoch' = epoch + 1,
-    localEpoch' = localEpoch.set(p, epoch + 1),
+  action init = s' = {
+    coordination: { owner: 0, epoch: 0 },
+    instances: ServiceInstances.mapBy(_ => { localEpoch: 0 }),
   }
 
-  action expire = all { owner != 0, owner' = 0, epoch' = epoch, localEpoch' = localEpoch }
+  action coordinationElects(p) = all {
+    s.coordination.owner == 0,
+//S
+    s.coordination.epoch < MaxEpoch,
+//T
+//E
+    s' = {
+      coordination: { owner: p, epoch: s.coordination.epoch + 1 },
+      instances: s.instances.set(p, { localEpoch: s.coordination.epoch + 1 }),
+    },
+  }
+
+  action leaseExpires = all {
+    s.coordination.owner != 0, s' = { ...s, coordination: { ...s.coordination, owner: 0 } },
+  }
 
   // `stay` changes nothing: the model may remain in any state (see lesson 9).
-  action stay = all { owner' = owner, epoch' = epoch, localEpoch' = localEpoch }
+  action stay = s' = s
 
   action step = {
     nondet p = ServiceInstances.oneOf()
-    any { elect(p), expire, stay }
+    any { coordinationElects(p), leaseExpires, stay }
   }
 
-  invariant neverAhead = ServiceInstances.forall(p => localEpoch.get(p) <= epoch)
+  invariant neverAhead = ServiceInstances.forall(p => s.instances.get(p).localEpoch <= s.coordination.epoch)
 }
 
 module bounded3 {

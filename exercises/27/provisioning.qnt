@@ -16,23 +16,20 @@ module provisioning {
   pure val Tokens = tuples(Resources, 1.to(MaxAttempt))
     .map(((r, a)) => { resource: r, attempt: a })
 
+  // One field for each part of the system.
   type State = {
-    // the coordination service (Kubernetes)
-    leaseOwner: int, leaseEpoch: int,
-    // service instances
-    localEpoch: int -> int,
-    // the database (PostgreSQL)
-    dbEpoch: int, records: str -> ResourceRecord,
-    // network
-    ready: Set[Token], inFlight: Set[Token], ok: Set[Token], failed: Set[Token],
-    // the provider
-    created: str -> int,
+    coordination: { leaseOwner: int, leaseEpoch: int },       // the coordination service (Kubernetes)
+    instances: int -> { localEpoch: int },                    // one entry per service instance
+    database: { dbEpoch: int, records: str -> ResourceRecord },   // the database (PostgreSQL)
+    service: { ready: Set[Token] },   // tokens not sent yet; any service instance can send them
+    network: { inFlight: Set[Token], ok: Set[Token], failed: Set[Token] },
+    provider: { created: str -> int },
   }
   var s: State
 
-  // TODO: initial, init, the actions, step, unsafeReset(r), unsafeStep,
+  // TODO: initial, init, the actions, step, operatorResets(r), unsafeStep,
   //       two invariants and two observations.
-  // Start with initial, init and elect, typecheck, then grow one action at a time.
+  // Start with initial, init and coordinationElects, typecheck, then grow one action at a time.
   action init = s' = s
   action step = s' = s
 }

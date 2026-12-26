@@ -8,11 +8,11 @@ module stories {
   var created: int
 
   action init = all { phase' = Idle, waiting' = false, created' = 0 }
-  action reserve = all { phase == Idle, phase' = Busy, waiting' = true, created' = created }
-  action createOk = all { phase == Busy, waiting, phase' = Created, waiting' = false, created' = created + 1 }
-  action createReplyLost = all { phase == Busy, waiting, phase' = phase, waiting' = false, created' = created + 1 }
-  action timeout = all { phase == Busy, phase' = Unknown, waiting' = false, created' = created }
-  action step = any { reserve, createOk, createReplyLost, timeout }
+  action serviceReserves = all { phase == Idle, phase' = Busy, waiting' = true, created' = created }
+  action providerCreates = all { phase == Busy, waiting, phase' = Created, waiting' = false, created' = created + 1 }
+  action providerCreatesReplyLost = all { phase == Busy, waiting, phase' = phase, waiting' = false, created' = created + 1 }
+  action timeoutFires = all { phase == Busy, phase' = Unknown, waiting' = false, created' = created }
+  action step = any { serviceReserves, providerCreates, providerCreatesReplyLost, timeoutFires }
 
   invariant noDuplicateResource = created <= 1
 
@@ -32,8 +32,8 @@ module stories {
 
   // "The resource exists while the resource record is still Busy and a service instance waits for the reply."
 //S
-  observation replyLost = phase == Busy and created == 1
+  observation createdWhileBusy = phase == Busy and created == 1
 //T
-  observation replyLost = false // TODO
+  observation createdWhileBusy = false // TODO
 //E
 }

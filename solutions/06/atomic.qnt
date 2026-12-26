@@ -1,54 +1,76 @@
 // Exercise 6.2: the bug that a convenient model hides.
-// `callApi` sends, creates and confirms in ONE step, and the invariant passes.
+// `serviceCallsProvider` sends, creates and reads the reply in ONE step, and the invariant passes.
 // 1. Run `quint run exercises/06/atomic.qnt`: no violation.
-// 2. Split callApi into send(t), apiCreate(t), confirm(t) and put all three in
-//    `step` instead of callApi. Leave the other actions alone.
+// 2. Split serviceCallsProvider into serviceSends(t), providerCreates(t) and
+//    serviceReadsSuccess(t), and put all three in `step` instead of
+//    serviceCallsProvider. Leave the other actions alone.
 // 3. Run again and read the counterexample. Run: ./check 6.2
 module atomic {
   type Phase = Idle | Busy | Created
+
+  // One field for each part of the system, as in exercise 6.1.
   type State = {
-    phase: Phase, counter: int,
-    ready: Set[int], inFlight: Set[int], ok: Set[int],
-    created: int,
+    database: { phase: Phase, counter: int },         // the resource record
+    service: { ready: Set[int] },                     // the memory of the service
+    network: { inFlight: Set[int], ok: Set[int] },    // requests and replies
+    provider: { created: int },                       // the resources that exist
   }
   var s: State
 
   pure val Tokens = 1.to(2)
 
   action init = s' = {
-    phase: Idle, counter: 0, ready: Set(), inFlight: Set(), ok: Set(), created: 0
+    database: { phase: Idle, counter: 0 },
+    service: { ready: Set() },
+    network: { inFlight: Set(), ok: Set() },
+    provider: { created: 0 },
   }
 
-  action reserve = all {
-    s.phase == Idle, s.counter < 2,
-    s' = { ...s, phase: Busy, counter: s.counter + 1, ready: Set(s.counter + 1) },
+  action serviceReserves = all {
+    s.database.phase == Idle, s.database.counter < 2,
+    s' = { ...s,
+      database: { phase: Busy, counter: s.database.counter + 1 },
+      service: { ready: Set(s.database.counter + 1) },
+    },
   }
 
   // Looks careful: every request not sent yet is cancelled before unlocking.
-  action timeoutAndReset = all {
-    s.phase == Busy,
-    s' = { ...s, phase: Idle, ready: Set() },
+  action timeoutFiresAndResets = all {
+    s.database.phase == Busy,
+    s' = { ...s,
+      database: { ...s.database, phase: Idle },
+      service: { ready: Set() },
+    },
   }
 
-  action send(t) = all {
-    s.ready.contains(t),
-    s' = { ...s, ready: s.ready.exclude(Set(t)), inFlight: s.inFlight.union(Set(t)) },
+  action serviceSends(t) = all {
+    s.service.ready.contains(t),
+    s' = { ...s,
+      service: { ready: s.service.ready.exclude(Set(t)) },
+      network: { ...s.network, inFlight: s.network.inFlight.union(Set(t)) },
+    },
   }
 
-  action apiCreate(t) = all {
-    s.inFlight.contains(t),
-    s' = { ...s, inFlight: s.inFlight.exclude(Set(t)), ok: s.ok.union(Set(t)), created: s.created + 1 },
+  action providerCreates(t) = all {
+    s.network.inFlight.contains(t),
+    s' = { ...s,
+      network: { inFlight: s.network.inFlight.exclude(Set(t)), ok: s.network.ok.union(Set(t)) },
+      provider: { created: s.provider.created + 1 },
+    },
   }
 
-  action confirm(t) = all {
-    s.phase == Busy, s.ok.contains(t),
-    s' = { ...s, phase: Created, ok: s.ok.exclude(Set(t)) },
+  action serviceReadsSuccess(t) = all {
+    s.database.phase == Busy, s.network.ok.contains(t),
+    s' = { ...s,
+      database: { ...s.database, phase: Created },
+      network: { ...s.network, ok: s.network.ok.exclude(Set(t)) },
+    },
   }
 
   action step = {
     nondet t = Tokens.oneOf()
-    any { reserve, timeoutAndReset, send(t), apiCreate(t), confirm(t) }
+    any { serviceReserves, timeoutFiresAndResets, serviceSends(t), providerCreates(t), serviceReadsSuccess(t) }
   }
 
-  invariant noDuplicateResource = s.created <= 1
+  invariant noDuplicateResource = s.provider.created <= 1
 }

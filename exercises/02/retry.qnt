@@ -9,31 +9,31 @@ module retry {
 
   action init = all { phase' = Idle, waiting' = false, created' = 0 }
 
-  action reserve = all {
+  action serviceReserves = all {
     phase == Idle,
     phase' = Busy, waiting' = true, created' = created,
   }
 
   // The provider creates the resource, and its reply reaches a service instance.
-  action createOk = all {
+  action providerCreates = all {
     phase == Busy, waiting,
     phase' = Created, waiting' = false, created' = created + 1,
   }
 
   // The provider creates the resource, but the reply never arrives.
-  action createReplyLost = all {
+  action providerCreatesReplyLost = all {
     phase == Busy, waiting,
     phase' = phase, waiting' = false, created' = created + 1,
   }
 
   // 2.2: fix this action. Timeouts must still happen, so do not delete it.
-  action timeout = all {
+  action timeoutFires = all {
     phase == Busy,
     phase' = Idle,
     waiting' = false, created' = created,
   }
 
-  action step = any { reserve, createOk, createReplyLost, timeout }
+  action step = any { serviceReserves, providerCreates, providerCreatesReplyLost, timeoutFires }
 
   // 2.1: the provider must never hold two resources.
   invariant noDuplicateResource = true // TODO

@@ -11,12 +11,12 @@ module dead {
 
   action init = all { phase' = Idle, attempts' = 0, created' = 0 }
 
-  action reserve = all {
+  action serviceReserves = all {
     phase == Idle,
     phase' = Busy, attempts' = attempts + 1, created' = created,
   }
 
-  action create = all {
+  action providerCreates = all {
     phase == Busy,
 //S
     attempts == 1,
@@ -26,7 +26,7 @@ module dead {
     phase' = Created, attempts' = attempts, created' = created + 1,
   }
 
-  action step = any { reserve, create }
+  action step = any { serviceReserves, providerCreates }
 
   invariant noDuplicateResource = created <= 1
 

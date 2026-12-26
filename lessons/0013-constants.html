@@ -167,7 +167,7 @@ import courier(VanSize = VanSize) as C from &quot;./courier&quot;
 <li><p>Check the same invariant in the configuration <code>p2v2</code>:</p>
 <pre><code class="language-bash">quint verify exercises/13/configs.qnt --main=p2v2 --backend=tlc --invariant=neverAllOnVan
 </code></pre>
-<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. The violation is the intended result: the trace has two <code>load</code> steps, after which the van holds both parcels.</p>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. The trace has two <code>load</code> steps, after which the van holds both parcels.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 13.2

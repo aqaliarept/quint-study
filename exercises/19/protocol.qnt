@@ -6,73 +6,94 @@ module protocol {
   pure val MaxEpoch = 3
 
   type Phase = Idle | Busy | Unknown | Created
+
+  // One field for each part of the system. An action names the parts it changes
+  // and copies the others with ...s.
   type State = {
-    // leadership
-    leaseOwner: int, epoch: int, localEpoch: int -> int,
-    // database resource record
-    phase: Phase, counter: int, active: int,
-    // requests and replies, by token
-    ready: Set[int], inFlight: Set[int], ok: Set[int], failed: Set[int],
-    // the outside world: no action may use this in a guard
-    created: int,
+    coordination: { leaseOwner: int },                                // the lease (0 means nobody)
+    database: { phase: Phase, counter: int, active: int, epoch: int }, // the resource record
+    instances: int -> { localEpoch: int },                            // the epoch each service instance was elected with
+    // The tokens that the database issued and no service instance has sent yet.
+    // The model does not say which service instance holds a token: any of them can send it.
+    service: { ready: Set[int] },
+    network: { inFlight: Set[int], ok: Set[int], failed: Set[int] },  // requests and replies, by token
+    provider: { created: int },   // the outside world: no action may use this in a guard
   }
   var s: State
 
   // The initial state, as a value. The monitor in monitor.qnt uses it too.
   pure val initial: State = {
-    leaseOwner: 0, epoch: 0, localEpoch: ServiceInstances.mapBy(_ => 0),
-    phase: Idle, counter: 0, active: 0,
-    ready: Set(), inFlight: Set(), ok: Set(), failed: Set(), created: 0
+    coordination: { leaseOwner: 0 },
+    database: { phase: Idle, counter: 0, active: 0, epoch: 0 },
+    instances: ServiceInstances.mapBy(_ => { localEpoch: 0 }),
+    service: { ready: Set() },
+    network: { inFlight: Set(), ok: Set(), failed: Set() },
+    provider: { created: 0 },
   }
 
   action init = s' = initial
 
-  action elect(p) = all {
-    s.leaseOwner == 0, s.epoch < MaxEpoch,
-    s' = { ...s, leaseOwner: p, epoch: s.epoch + 1, localEpoch: s.localEpoch.set(p, s.epoch + 1) },
+  // The coordination service elects service instance p and writes the new epoch
+  // in the resource record, in one step.
+  action coordinationElects(p) = all {
+    s.coordination.leaseOwner == 0, s.database.epoch < MaxEpoch,
+    s' = { ...s,
+      coordination: { leaseOwner: p },
+      database: { ...s.database, epoch: s.database.epoch + 1 },
+      instances: s.instances.set(p, { localEpoch: s.database.epoch + 1 }),
+    },
   }
-  action expire = all { s.leaseOwner != 0, s' = { ...s, leaseOwner: 0 } }
+  action leaseExpires = all {
+    s.coordination.leaseOwner != 0, s' = { ...s, coordination: { leaseOwner: 0 } },
+  }
 
   // Service instance p starts the work in ONE database transaction and receives a new token.
   // Only the current leader may start, and only when no work is under way.
-  // Also keep s.counter < Tokens.size() so the model stays finite.
-  action reserve(p) = all {
+  // Also keep the counter below Tokens.size() so the model stays finite.
+  action serviceReserves(p) = all {
     false, s' = { ...s }, // TODO
   }
 
   // A service instance sends the request that carries token t.
   // Should this check the epoch? Can a real service instance check and send atomically?
-  action send(t) = all {
+  action serviceSends(t) = all {
     false, s' = { ...s }, // TODO
   }
 
-  action apiCreate(t) = all {
-    s.inFlight.contains(t),
-    s' = { ...s, inFlight: s.inFlight.exclude(Set(t)), ok: s.ok.union(Set(t)), created: s.created + 1 },
+  action providerCreates(t) = all {
+    s.network.inFlight.contains(t),
+    s' = { ...s,
+      network: { ...s.network, inFlight: s.network.inFlight.exclude(Set(t)), ok: s.network.ok.union(Set(t)) },
+      provider: { created: s.provider.created + 1 },
+    },
   }
-  action apiReject(t) = all {
-    s.inFlight.contains(t),
-    s' = { ...s, inFlight: s.inFlight.exclude(Set(t)), failed: s.failed.union(Set(t)) },
+  action providerRefuses(t) = all {
+    s.network.inFlight.contains(t),
+    s' = { ...s,
+      network: { ...s.network, inFlight: s.network.inFlight.exclude(Set(t)), failed: s.network.failed.union(Set(t)) },
+    },
   }
 
   // A service instance reads a success reply for request t.
-  action confirmSuccess(t) = all {
+  action serviceReadsSuccess(t) = all {
     false, s' = { ...s }, // TODO
   }
   // A service instance reads a refusal for request t.
-  action confirmFailure(t) = all {
+  action serviceReadsRefusal(t) = all {
     false, s' = { ...s }, // TODO
   }
 
-  action loseGrant(t) = all {
-    s.ready.contains(t), s' = { ...s, ready: s.ready.exclude(Set(t)) },
+  action serviceCrashesBeforeSend(t) = all {
+    s.service.ready.contains(t), s' = { ...s, service: { ready: s.service.ready.exclude(Set(t)) } },
   }
-  action loseReply(t) = all {
-    s.ok.contains(t) or s.failed.contains(t),
-    s' = { ...s, ok: s.ok.exclude(Set(t)), failed: s.failed.exclude(Set(t)) },
+  action replyLost(t) = all {
+    s.network.ok.contains(t) or s.network.failed.contains(t),
+    s' = { ...s,
+      network: { ...s.network, ok: s.network.ok.exclude(Set(t)), failed: s.network.failed.exclude(Set(t)) },
+    },
   }
   // A service instance stops waiting for the reply.
-  action timeout = all {
+  action timeoutFires = all {
     false, s' = { ...s }, // TODO
   }
 
@@ -80,14 +101,15 @@ module protocol {
     nondet p = ServiceInstances.oneOf()
     nondet t = Tokens.oneOf()
     any {
-      elect(p), expire, reserve(p), send(t), apiCreate(t), apiReject(t),
-      confirmSuccess(t), confirmFailure(t), loseGrant(t), loseReply(t), timeout,
+      coordinationElects(p), leaseExpires, serviceReserves(p), serviceSends(t),
+      providerCreates(t), providerRefuses(t), serviceReadsSuccess(t), serviceReadsRefusal(t),
+      serviceCrashesBeforeSend(t), replyLost(t), timeoutFires,
       s' = s,
     }
   }
 
-  invariant noDuplicateResource = s.created <= 1
-  observation provisioned = s.phase == Created   // the work can be done
+  invariant noDuplicateResource = s.provider.created <= 1
+  observation provisioned = s.database.phase == Created   // the work can be done
 
   // 19.2 (a): resources that exist, plus tokens and requests that could still
   // create one, are together at most 1.
@@ -98,8 +120,8 @@ module protocol {
 
   // 19.2 (c): the tempting bug. An operator releases a resource record that is in Unknown,
   // so that the work can start again. The operator changes only the database resource record.
-  action unsafeReset = all {
+  action operatorResets = all {
     false, s' = { ...s }, // TODO
   }
-  action unsafeStep = any { step, unsafeReset }
+  action unsafeStep = any { step, operatorResets }
 }

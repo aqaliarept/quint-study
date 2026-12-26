@@ -17,17 +17,42 @@
 <li><code>Busy</code> reverts to <code>Idle</code> while the request is still in flight, which allows a duplicate.</li>
 <li>The counter or epoch decreases, and old numbers are issued <strong>again</strong>, which breaks fencing.</li>
 </ul>
-<figure class="fsm map"><svg viewBox="0 0 760 320" role="img" aria-label="The parts of the system in lesson 25: a primary and a standby database"><defs><marker id="map14-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map14-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map14-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="e " d="M116.0,186.5 L116.0,114.0" marker-end="url(#map14-a)"/><path class="e " d="M144.0,114.0 L144.0,186.5" marker-end="url(#map14-a)"/><path class="e new" d="M212.8,55.0 L386.8,55.0" marker-end="url(#map14-n)"/><path class="e new" d="M386.8,75.0 L212.8,75.0" marker-end="url(#map14-n)"/><path class="e " d="M219.6,245.0 L555.0,245.0" marker-end="url(#map14-a)"/><g class="n part "><rect x="47.2" y="16" width="165.6" height="98" rx="8"/><text class="name" x="130" y="37" text-anchor="middle">Primary database</text><text class="sub" x="130" y="54" text-anchor="middle">takes the writes</text><path class="sep" d="M55.2,62 L204.8,62"/><text class="item " x="61.2" y="77">record: phase</text><text class="item " x="61.2" y="96">record: counter</text></g><g class="n part new"><rect x="386.8" y="16" width="186.4" height="98" rx="8"/><text class="name" x="480" y="37" text-anchor="middle">Standby database</text><text class="sub" x="480" y="54" text-anchor="middle">takes over on failover</text><path class="sep" d="M394.8,62 L565.2,62"/><text class="item new" x="400.8" y="77">record: phase</text><text class="item new" x="400.8" y="96">record: counter</text></g><g class="n part "><rect x="40.39999999999999" y="186.5" width="179.20000000000002" height="117" rx="8"/><text class="name" x="130" y="207.5" text-anchor="middle">Service instances</text><text class="sub" x="130" y="224.5" text-anchor="middle">copies of the service</text><path class="sep" d="M48.39999999999999,232.5 L211.60000000000002,232.5"/><text class="item new" x="54.39999999999999" y="247.5">waiting</text><text class="item new" x="54.39999999999999" y="266.5">grants</text><text class="item new" x="54.39999999999999" y="285.5">acked</text></g><g class="n part "><rect x="555" y="205.5" width="130" height="79" rx="8"/><text class="name" x="620" y="226.5" text-anchor="middle">Provider</text><text class="sub" x="620" y="243.5" text-anchor="middle">the cloud API</text><path class="sep" d="M563,251.5 L677,251.5"/><text class="item " x="569" y="266.5">created</text></g><text class="lbl " x="109.0" y="154.3" text-anchor="end"><tspan x="109.0" dy="0">reserve</tspan></text><text class="lbl " x="151.0" y="154.3" text-anchor="start"><tspan x="151.0" dy="0">acknowledge</tspan></text><text class="lbl new" x="299.8" y="48.0" text-anchor="middle"><tspan x="299.8" dy="0">replicate</tspan></text><text class="lbl new" x="299.8" y="98.0" text-anchor="middle"><tspan x="299.8" dy="0">failover</tspan></text><text class="lbl " x="387.3" y="238.0" text-anchor="middle"><tspan x="387.3" dy="0">sendAndCreate</tspan></text></svg><figcaption><strong>The parts of the system, lesson 25.</strong> New in colour: the database is two servers. The primary database takes the writes and copies its resource record to the standby database (<code>replicate</code>). On <code>failover</code> the copy on the standby becomes the resource record of the primary. A service instance that waits for the answer to its COMMIT is <code>waiting</code>; the answer gives it a permission (<code>grants</code>). The model has no network: <code>sendAndCreate</code> uses a permission and creates the resource in one step.</figcaption></figure>
+<figure class="fsm map"><svg viewBox="0 0 760 320" role="img" aria-label="The parts of the system in lesson 25: a primary and a standby database"><defs><marker id="map14-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map14-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map14-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="e " d="M116.0,186.5 L116.0,114.0" marker-end="url(#map14-a)"/><path class="e " d="M144.0,114.0 L144.0,186.5" marker-end="url(#map14-a)"/><path class="e new" d="M212.8,55.0 L386.8,55.0" marker-end="url(#map14-n)"/><path class="e new" d="M386.8,75.0 L212.8,75.0" marker-end="url(#map14-n)"/><path class="e " d="M219.6,245.0 L555.0,245.0" marker-end="url(#map14-a)"/><g class="n part "><rect x="47.2" y="16" width="165.6" height="98" rx="8"/><text class="name" x="130" y="37" text-anchor="middle">Primary database</text><text class="sub" x="130" y="54" text-anchor="middle">takes the writes</text><path class="sep" d="M55.2,62 L204.8,62"/><text class="item " x="61.2" y="77">record: phase</text><text class="item " x="61.2" y="96">record: counter</text></g><g class="n part new"><rect x="386.8" y="16" width="186.4" height="98" rx="8"/><text class="name" x="480" y="37" text-anchor="middle">Standby database</text><text class="sub" x="480" y="54" text-anchor="middle">takes over on failover</text><path class="sep" d="M394.8,62 L565.2,62"/><text class="item new" x="400.8" y="77">record: phase</text><text class="item new" x="400.8" y="96">record: counter</text></g><g class="n part "><rect x="40.39999999999999" y="186.5" width="179.20000000000002" height="117" rx="8"/><text class="name" x="130" y="207.5" text-anchor="middle">Service instances</text><text class="sub" x="130" y="224.5" text-anchor="middle">copies of the service</text><path class="sep" d="M48.39999999999999,232.5 L211.60000000000002,232.5"/><text class="item new" x="54.39999999999999" y="247.5">waiting</text><text class="item new" x="54.39999999999999" y="266.5">grants</text><text class="item new" x="54.39999999999999" y="285.5">acked</text></g><g class="n part "><rect x="555" y="205.5" width="130" height="79" rx="8"/><text class="name" x="620" y="226.5" text-anchor="middle">Provider</text><text class="sub" x="620" y="243.5" text-anchor="middle">the cloud API</text><path class="sep" d="M563,251.5 L677,251.5"/><text class="item " x="569" y="266.5">created</text></g><text class="lbl " x="109.0" y="154.3" text-anchor="end"><tspan x="109.0" dy="0">reserve</tspan></text><text class="lbl " x="151.0" y="154.3" text-anchor="start"><tspan x="151.0" dy="0">acknowledge</tspan></text><text class="lbl new" x="299.8" y="48.0" text-anchor="middle"><tspan x="299.8" dy="0">replicate</tspan></text><text class="lbl new" x="299.8" y="98.0" text-anchor="middle"><tspan x="299.8" dy="0">failover</tspan></text><text class="lbl " x="387.3" y="238.0" text-anchor="middle"><tspan x="387.3" dy="0">send and create</tspan></text></svg><figcaption><strong>The parts of the system, lesson 25.</strong> New in colour: the database is two servers. The primary database takes the writes and copies its resource record to the standby database (<code>databaseReplicates</code>). On <code>databaseFailsOver</code> the copy on the standby becomes the resource record of the primary. A service instance that waits for the answer to its COMMIT is <code>waiting</code>; the answer gives it a permission (<code>grants</code>). The model has no network: the step <code>serviceSendsAndProviderCreates</code> uses a permission and creates the resource in one step.</figcaption></figure>
 
 
 
+<p><strong>The state.</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Part of the real system</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>database</code></td>
+<td>the primary database and the standby database</td>
+<td><code>primary</code> and <code>standby</code>: the copy of the resource record on each server; <code>failovers</code>: how many failovers happened</td>
+</tr>
+<tr>
+<td><code>service</code></td>
+<td>the memory of the service instances</td>
+<td><code>waiting</code>, <code>grants</code> and <code>acked</code></td>
+</tr>
+<tr>
+<td><code>provider</code></td>
+<td>the provider</td>
+<td><code>created</code>: the resources that it made</td>
+</tr>
+</tbody></table></div>
 <p><strong>Model assumptions.</strong> The model of this lesson assumes:</p>
 <ul>
 <li>one resource, so one resource record. The primary database and the standby database each hold a copy of it;</li>
 <li>the service instances are not modelled one by one. The flag <code>waiting</code> says whether a service instance waits for the answer to its COMMIT, <code>grants</code> counts the permissions that service instances hold, and <code>acked</code> is the highest counter value that any service instance was told;</li>
-<li>the step <code>reserve</code> changes the resource record on the primary, and the answer to the COMMIT (<code>acknowledge</code>) is a later step;</li>
-<li>the step <code>replicate</code> copies the whole resource record from the primary to the standby in one step, at any time;</li>
-<li>on <code>failover</code> the copy on the standby becomes the resource record of the primary, and the service instance that waits gets an error instead of an answer. At most 2 failovers, so that the model has finitely many states;</li>
+<li>the step <code>serviceReserves</code> changes the resource record on the primary, and the answer to the COMMIT (<code>databaseAcknowledges</code>) is a later step;</li>
+<li>the step <code>databaseReplicates</code> copies the whole resource record from the primary to the standby in one step, at any time;</li>
+<li>on <code>databaseFailsOver</code> the copy on the standby becomes the resource record of the primary, and the service instance that waits gets an error instead of an answer. At most 2 failovers, so that the model has finitely many states;</li>
 <li>a service instance with a permission sends the request and the provider creates the resource in one step. There is no network, no fault on the way to the provider, no refusal and no timeout;</li>
 <li>the model has no confirmation: only a failover can bring the resource record back to <code>Idle</code>.</li>
 </ul>
@@ -35,11 +60,11 @@
 <li><p>Run TLC on the starter:</p>
 <pre><code class="language-bash">quint verify exercises/25/failover.qnt --backend=tlc --invariant=noDuplicateResource
 </code></pre>
-<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. The violation is the intended result before the fix: in the last state, <code>created</code> plus <code>grants</code> is 2.</p>
+<p><strong>Expected before the fix:</strong> <code>[violation] Found an issue</code>. In the last state, <code>created</code> plus <code>grants</code> is 2.</p>
 </li>
 <li><p>Read the counterexample and find the step in which the standby becomes primary and the <code>Busy</code> resource record is lost.</p>
 </li>
-<li><p>Open <code>exercises/25/failover.qnt</code> and add one guard.</p>
+<li><p>Open <code>exercises/25/failover.qnt</code> and add one guard to <code>databaseAcknowledges</code>.</p>
 </li>
 <li><p>Run TLC again:</p>
 <pre><code class="language-bash">quint verify exercises/25/failover.qnt --backend=tlc --invariant=noDuplicateResource
@@ -54,13 +79,13 @@
 </ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
-<pre><code class="language-quint">action acknowledge = all {
-  s.waiting,
-  s.standby == s.primary,   // the new guard
-  s&#39; = { ...s, waiting: false, grants: s.grants + 1, acked: s.primary.counter },
+<pre><code class="language-quint">action databaseAcknowledges = all {
+  s.service.waiting,
+  s.database.standby == s.database.primary,   // the new guard
+  s&#39; = { ...s, service: { waiting: false, grants: s.service.grants + 1, acked: s.database.primary.counter } },
 }
 </code></pre>
-<p><strong>The lost commit.</strong> Without the guard, TLC finds this sequence (the printed trace may begin with an extra <code>failover</code>):</p>
+<p><strong>The lost commit.</strong> Without the guard, TLC finds this sequence (the printed trace may begin with an extra <code>databaseFailsOver</code>):</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -69,24 +94,24 @@
 </tr>
 </thead>
 <tbody><tr>
-<td><code>reserve</code></td>
+<td><code>serviceReserves</code></td>
 <td>primary is <code>Busy</code> with counter 1, standby is still <code>Idle</code> with counter 0</td>
 </tr>
 <tr>
-<td><code>acknowledge</code></td>
+<td><code>databaseAcknowledges</code></td>
 <td>the service instance gets a grant</td>
 </tr>
 <tr>
-<td><code>failover</code></td>
+<td><code>databaseFailsOver</code></td>
 <td>the standby becomes primary: <code>Idle</code>, counter 0</td>
 </tr>
 <tr>
-<td><code>reserve</code>, <code>acknowledge</code></td>
+<td><code>serviceReserves</code>, <code>databaseAcknowledges</code></td>
 <td>a second grant; <code>grants</code> is 2 and <code>noDuplicateResource</code> fails</td>
 </tr>
 </tbody></table></div>
-<p><strong>Idea.</strong> The guard models synchronous replication to the standby that takes over. The service instance hears &quot;committed&quot; only after the standby holds the same resource record as the primary. After that, the primary&#39;s resource record stays <code>Busy</code>, because <code>reserve</code> requires <code>Idle</code>. A later failover therefore copies <code>Busy</code> to the new primary, and no second <code>reserve</code> is possible. If the failover happens while the service instance is still waiting, <code>waiting</code> becomes false and the service instance holds no grant.</p>
-<p><strong>Numbers.</strong> Without the guard, <code>numbersNeverGoBack</code> also fails: after <code>reserve</code>, <code>acknowledge</code> and <code>failover</code>, the counter is 0 while a service instance was told 1. With the guard, TLC reports [ok] for both invariants.</p>
+<p><strong>Idea.</strong> The guard models synchronous replication to the standby that takes over. The service instance hears &quot;committed&quot; only after the standby holds the same resource record as the primary. After that, the primary&#39;s resource record stays <code>Busy</code>, because <code>serviceReserves</code> requires <code>Idle</code>. A later failover therefore copies <code>Busy</code> to the new primary, and no second <code>serviceReserves</code> is possible. If the failover happens while the service instance is still waiting, <code>waiting</code> becomes false and the service instance holds no grant.</p>
+<p><strong>Numbers.</strong> Without the guard, <code>numbersNeverGoBack</code> also fails: after <code>serviceReserves</code>, <code>databaseAcknowledges</code> and <code>databaseFailsOver</code>, the counter is 0 while a service instance was told 1. With the guard, TLC reports [ok] for both invariants.</p>
 </details></section>
 
 
@@ -121,14 +146,14 @@
 </tr>
 </tbody></table></div>
 <p><strong>After restoring a backup.</strong> Raise the epoch above every value ever issued. Treat every resource record that might have been in progress as <code>Unknown</code>.</p>
-<p><strong>Scope.</strong> These requirements are outside what the protocol can enforce. Every proof depends on assumptions, and a specification should list them.</p>
+<p><strong>Scope.</strong> These requirements are outside what the protocol can enforce.</p>
 <div class="quiz"><p><strong>Does synchronous replication to <em>some</em> standby suffice?</strong></p><button type="button">Yes, in each possible case</button><button type="button" data-ok>Only if it takes over</button><button type="button">No, it never really helps</button><p class="why" role="status">If a different standby is promoted, the commit is still lost. The failover policy is part of the protocol.</p></div>
 
 
 
 
 
-<div class="quiz"><p><strong>Recall: without any leader, what protected the resource?</strong></p><button type="button">The lease of each</button><button type="button">The epoch of each</button><button type="button" data-ok>The committed <code>Busy</code> resource record</button><p class="why" role="status">This is why losing that resource record is the most damaging database failure for this protocol.</p></div>
+<div class="quiz"><p><strong>Recall: without any leader, what protected the resource?</strong></p><button type="button">The lease of each worker</button><button type="button">The epoch of each worker</button><button type="button" data-ok>The committed <code>Busy</code> resource record</button><p class="why" role="status">This is why losing that resource record is the most damaging database failure for this protocol.</p></div>
 
 
 
