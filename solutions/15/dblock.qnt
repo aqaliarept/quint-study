@@ -49,14 +49,16 @@ module dblock {
 
   // --- version 2: two short transactions, nothing held in between ---
 
-  // Commit Busy. Same conditions as lockAndGo, but take no lasting lock:
-  // after this step lockedBy is still 0. p may send; attempts grows by one.
+  // First short transaction: pod p claims the row for its request and commits.
+  // The transaction ends here, so no lock is held while p calls the API.
+  // Count each claim in attempts: the model allows at most 3.
   action reserve(p) = all {
     s.lockedBy == 0, s.row == Idle, s.attempts < 3,
     s' = { ...s, row: Busy, maySend: s.maySend.union(Set(p)), attempts: s.attempts + 1 },
   }
 
-  // The row is Busy and p has its reply: the row becomes Done, the reply is used.
+  // Second short transaction: pod p has the reply to its request and records
+  // that the work is done.
   action complete(p) = all {
     s.row == Busy, s.ok.contains(p),
     s' = { ...s, row: Done, ok: s.ok.exclude(Set(p)) },

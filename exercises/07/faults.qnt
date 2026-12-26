@@ -36,33 +36,32 @@ module faults {
 
   // --- 7.1: three faults ---
 
-  // The process crashes after the DB commit and before sending:
-  // the ready token disappears. Nothing else changes.
+  // The process crashes after the database commit and before it sends the request.
   action loseGrant(t) = all {
-    false, s' = { ...s, counter: s.counter }, // TODO
+    false, s' = { ...s }, // TODO
   }
 
-  // The HTTP reply is lost: t disappears from `ok` or from `failed`.
+  // The reply to request t is lost in the network, or the process crashes
+  // while it waits for the reply.
   action loseReply(t) = all {
-    false, s' = { ...s, counter: s.counter }, // TODO
+    false, s' = { ...s }, // TODO
   }
 
-  // We stop waiting. Busy becomes Unknown. Nothing else changes.
+  // The service stops waiting for the reply.
   action timeout = all {
-    false, s' = { ...s, counter: s.counter }, // TODO
+    false, s' = { ...s }, // TODO
   }
 
-  // --- 7.2: definitive failure, the only safe road back to Idle ---
+  // --- 7.2: definitive failure ---
 
-  // The provider refuses request t for good: inFlight -> failed, nothing created.
+  // The provider refuses request t for good.
   action apiReject(t) = all {
-    false, s' = { ...s, counter: s.counter }, // TODO
+    false, s' = { ...s }, // TODO
   }
 
-  // We learn that the ACTIVE request was refused, while Busy or Unknown.
-  // Back to Idle, active is 0, t leaves `failed`.
+  // The service reads a refusal for request t.
   action confirmFailure(t) = all {
-    false, s' = { ...s, counter: s.counter }, // TODO
+    false, s' = { ...s }, // TODO
   }
 
   action step = {

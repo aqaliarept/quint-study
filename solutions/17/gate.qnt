@@ -28,8 +28,9 @@ module gate {
   }
   action expire = all { s.leaseOwner != 0, s' = { ...s, leaseOwner: 0 } }
 
-  // 17.2 (a): p registers its epoch. Only forwards: never replace a newer epoch.
-  // phase and counter must survive: an old request may still be running.
+  // 17.2 (a): pod p registers its epoch in the database, so that the database
+  // refuses older leaders. The row never goes back to an older epoch.
+  // A request of an older leader may still be running at this moment.
   action activate(p) = all {
     s.localEpoch.get(p) > s.row.epoch,
     s' = { ...s, row: { ...s.row, epoch: s.localEpoch.get(p) } },
@@ -49,8 +50,8 @@ module gate {
     any { elect(p), expire, activate(p), request(p), complete, s' = s }
   }
 
-  // 17.2 (b): an already replaced leader still holds the latest token: the pod
-  // in grantedTo is behind leaseEpoch while the row is Busy.
+  // 17.2 (b): a leader that was already replaced holds the latest token,
+  // and its request is still running.
   observation grantInGap = and {
     s.row.phase == Busy,
     Pods.exists(p => p == s.grantedTo and s.localEpoch.get(p) < s.leaseEpoch),

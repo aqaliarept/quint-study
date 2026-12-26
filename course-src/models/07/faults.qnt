@@ -36,57 +36,56 @@ module faults {
 
   // --- 7.1: three faults ---
 
-  // The process crashes after the DB commit and before sending:
-  // the ready token disappears. Nothing else changes.
+  // The process crashes after the database commit and before it sends the request.
   action loseGrant(t) = all {
 //S
     s.ready.contains(t),
     s' = { ...s, ready: s.ready.exclude(Set(t)) },
 //T
-    false, s' = { ...s, counter: s.counter }, // TODO
+    false, s' = { ...s }, // TODO
 //E
   }
 
-  // The HTTP reply is lost: t disappears from `ok` or from `failed`.
+  // The reply to request t is lost in the network, or the process crashes
+  // while it waits for the reply.
   action loseReply(t) = all {
 //S
     s.ok.contains(t) or s.failed.contains(t),
     s' = { ...s, ok: s.ok.exclude(Set(t)), failed: s.failed.exclude(Set(t)) },
 //T
-    false, s' = { ...s, counter: s.counter }, // TODO
+    false, s' = { ...s }, // TODO
 //E
   }
 
-  // We stop waiting. Busy becomes Unknown. Nothing else changes.
+  // The service stops waiting for the reply.
   action timeout = all {
 //S
     s.phase == Busy,
     s' = { ...s, phase: Unknown },
 //T
-    false, s' = { ...s, counter: s.counter }, // TODO
+    false, s' = { ...s }, // TODO
 //E
   }
 
-  // --- 7.2: definitive failure, the only safe road back to Idle ---
+  // --- 7.2: definitive failure ---
 
-  // The provider refuses request t for good: inFlight -> failed, nothing created.
+  // The provider refuses request t for good.
   action apiReject(t) = all {
 //S
     s.inFlight.contains(t),
     s' = { ...s, inFlight: s.inFlight.exclude(Set(t)), failed: s.failed.union(Set(t)) },
 //T
-    false, s' = { ...s, counter: s.counter }, // TODO
+    false, s' = { ...s }, // TODO
 //E
   }
 
-  // We learn that the ACTIVE request was refused, while Busy or Unknown.
-  // Back to Idle, active is 0, t leaves `failed`.
+  // The service reads a refusal for request t.
   action confirmFailure(t) = all {
 //S
     t == s.active, s.failed.contains(t), s.phase.in(Set(Busy, Unknown)),
-    s' = { ...s, phase: Idle, active: 0, failed: s.failed.exclude(Set(t)) },
+    s' = { ...s, phase: Idle, active: 0 },
 //T
-    false, s' = { ...s, counter: s.counter }, // TODO
+    false, s' = { ...s }, // TODO
 //E
   }
 

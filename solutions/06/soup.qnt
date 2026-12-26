@@ -19,13 +19,13 @@ module soup {
     s' = { ...s, counter: s.counter + 1, ready: s.ready.union(Set(s.counter + 1)) },
   }
 
-  // Token t leaves `ready` and enters `inFlight`.
+  // The service sends the create request that carries token t.
   action send(t) = all {
     s.ready.contains(t),
     s' = { ...s, ready: s.ready.exclude(Set(t)), inFlight: s.inFlight.union(Set(t)) },
   }
 
-  // Token t leaves `inFlight` and enters `ok`; one more resource exists.
+  // The provider executes request t and answers with a success reply.
   action apiCreate(t) = all {
     s.inFlight.contains(t),
     s' = { ...s, inFlight: s.inFlight.exclude(Set(t)), ok: s.ok.union(Set(t)), created: s.created + 1 },

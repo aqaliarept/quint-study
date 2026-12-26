@@ -103,9 +103,9 @@ const X = {
     inv('still safe', 's.created <= 1') ] },
   '7.2': { file: '07/faults.qnt', checks: [
     tests('a refusal creates nothing', 'run aTest = init.then(reserve).then(send(1)).then(apiReject(1)).expect(s.failed == Set(1) and s.inFlight == Set() and s.created == 0 and s.phase == Busy)'),
-    tests('a confirmed refusal unlocks, even from Unknown', 'run aTest = init.then(reserve).then(send(1)).then(apiReject(1)).then(timeout).then(confirmFailure(1)).expect(s.phase == Idle and s.active == 0 and s.failed == Set())'),
+    tests('a confirmed refusal unlocks, even from Unknown, and stays in failed', 'run aTest = init.then(reserve).then(send(1)).then(apiReject(1)).then(timeout).then(confirmFailure(1)).expect(s.phase == Idle and s.active == 0 and s.failed == Set(1))'),
     tests('no unlock without a refusal', 'run aTest = init.then(reserve).then(timeout).then(confirmFailure(1).fail())'),
-    tests('an old refusal unlocks nothing', 'run aTest = init.then(s\' = { ...s, phase: Created, counter: 1, active: 1, failed: Set(1), created: 1 }).then(confirmFailure(1).fail())\n run bTest = init.then(s\' = { ...s, phase: Busy, counter: 2, active: 2, failed: Set(1) }).then(confirmFailure(1).fail())'),
+    tests('an old refusal unlocks nothing', 'run aTest = init.then(s\' = { ...s, phase: Created, counter: 1, active: 1, failed: Set(1), created: 1 }).then(confirmFailure(1).fail())\n run bTest = init.then(reserve).then(send(1)).then(apiReject(1)).then(confirmFailure(1)).then(reserve).then(confirmFailure(1).fail())'),
     reach('second attempt can succeed', 's.phase == Created and s.counter == 2'),
     inv('still safe with retries', 's.created <= 1'),
     tlc('phase and active agree', ['--invariant=activeMeansWaiting']) ] },

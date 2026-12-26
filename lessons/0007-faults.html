@@ -41,32 +41,32 @@
 <td>the network and the memory of the service process: replies on their way back, and replies not read yet</td>
 </tr>
 </tbody></table></div>
-<p><strong>What a fault does.</strong> A real fault destroys what is kept in one place and leaves the other places as they are. The action for a fault does the same: it removes that part of the state and copies the rest with <code>...s</code>. So to model a fault, find the place that it destroys:</p>
+<p><strong>What a fault does.</strong> A real fault destroys what is kept in one place and leaves the other places as they are. The action for a fault does the same: it removes that part of the state and copies the rest with <code>...s</code>. So to model a fault, find the place that it destroys, using the table above. The exercises use these faults:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
 <th>Real fault</th>
-<th>What it destroys</th>
 <th>Action</th>
 </tr>
 </thead>
 <tbody><tr>
 <td>The process crashes after the database commit and before it sends the request</td>
-<td>the process memory, so the token in <code>ready</code></td>
 <td><code>loseGrant</code></td>
 </tr>
 <tr>
 <td>The reply is lost in the network, or the process crashes while it waits</td>
-<td>the reply in <code>ok</code> or <code>failed</code></td>
 <td><code>loseReply</code></td>
 </tr>
 <tr>
 <td>The service times out</td>
-<td>nothing; the service only stops waiting, and the provider may still work on the request</td>
 <td><code>timeout</code></td>
 </tr>
+<tr>
+<td>The network delivers the same reply a second time</td>
+<td>decided in exercise 7.2</td>
+</tr>
 </tbody></table></div>
-<p>A token in <code>ready</code> is a <dfn id="term-grant">grant</dfn>: a permission that the database has issued and the process has not used yet. This is where the name <code>loseGrant</code> comes from. The action <code>timeout</code> removes nothing. It sets the phase of the row to <code>Unknown</code>, because the service no longer knows the outcome.</p>
+<p>A token in <code>ready</code> is a <dfn id="term-grant">grant</dfn>: a permission that the database has issued and the process has not used yet. This is where the name <code>loseGrant</code> comes from. A fault can also destroy nothing. Then its action changes only what the service believes, or nothing at all.</p>
 <p><strong>The database row survives all of these faults.</strong> The protocol relies on this: <code>Busy</code> is <strong>committed before</strong> the request is sent, so it persists after the process, the connection or the lease ends.</p>
 <p><strong>Provider side.</strong> A closed TCP connection or a killed process does not cancel anything at the provider. After a timeout, the request may be lost, queued, running, done or refused. The service cannot tell which.</p>
 <h2>Leaving Busy and Unknown</h2>
@@ -102,11 +102,11 @@
 </tbody></table></div>
 <p>So <code>confirmFailure</code> is the only way back to <code>Idle</code>. A timeout is not, because it tells the service nothing about the request. A reply that arrives after the timeout still counts: both confirm actions accept the phases <code>Busy</code> and <code>Unknown</code>. Without any reply, a row in <code>Unknown</code> stays there. Lessons 21 and 23 show two ways to resolve it.</p>
 <p><strong>Which replies are final.</strong> A <code>202 Accepted</code> is a reply, but the provider is still working on the request. It is neither a success nor a refusal, so it confirms nothing. A reply is <dfn id="term-final-reply">final</dfn> only when the request can have no further effect.</p>
-<p><strong>Which request a reply answers.</strong> The field <code>active</code> holds the token of the request that the row waits for. Both confirm actions require <code>t == s.active</code>, so a late reply to an older request cannot change the row.</p>
-<p><strong>Two fields, one fact.</strong> The row is waiting for a request when its phase is <code>Busy</code> or <code>Unknown</code>, and also when <code>active</code> is not 0. The model keeps both: <code>phase</code> also tells <code>Busy</code> from <code>Unknown</code>, and <code>active</code> also tells which token the row waits for. The confirm actions check both, and the invariant <code>activeMeansWaiting</code> checks that the two never disagree:</p>
+<p><strong>Which request a reply answers.</strong> A refusal that is delivered a second time arrives after the row has moved on. By then the row may wait for a new request, so the old refusal says nothing about it. The field <code>active</code> holds the token of the request that the row waits for. The row accepts a reply only for the request whose token is in <code>active</code>, so a reply to an older request cannot change the row. Exercise 7.2 shows the duplicate that the model allows without this check.</p>
+<p><strong>Two fields, one fact.</strong> The row is waiting for a request when its phase is <code>Busy</code> or <code>Unknown</code>, and also when <code>active</code> is not 0. The model keeps both: <code>phase</code> also tells <code>Busy</code> from <code>Unknown</code>, and <code>active</code> also tells which token the row waits for. The invariant <code>activeMeansWaiting</code> checks that the two never disagree:</p>
 <pre><code class="language-quint">invariant activeMeansWaiting = (s.active != 0) iff s.phase.in(Set(Busy, Unknown))
 </code></pre>
-<p>Every action that changes the phase into or out of <code>Busy</code> and <code>Unknown</code> must also set or clear <code>active</code>. A <code>confirmFailure</code> that returns to <code>Idle</code> and keeps <code>active</code> breaks this invariant.</p>
+<p>So every action that moves the row into or out of <code>Busy</code> and <code>Unknown</code> must also set or clear <code>active</code>.</p>
 <h2>Exercises</h2>
 <section class="exercise"><h3>Exercise 7.1: Three faults</h3><p>The model in <code>exercises/07/faults.qnt</code> extends the token model of lesson 6.</p>
 <div class="scroll"><table>
@@ -143,7 +143,9 @@
 </tbody></table></div>
 <p>The actions <code>reserve</code>, <code>send</code>, <code>apiCreate</code> and <code>confirmSuccess</code> are complete.</p>
 <ol>
-<li><p>Open <code>exercises/07/faults.qnt</code> and complete <code>loseGrant</code>, <code>loseReply</code> and <code>timeout</code>.</p>
+<li><p>For each of the three faults, decide which part of the state it destroys and what the service learns from it. The table &quot;Where each part of the state lives&quot; says where each part is kept.</p>
+</li>
+<li><p>Open <code>exercises/07/faults.qnt</code> and write <code>loseGrant</code>, <code>loseReply</code> and <code>timeout</code>. The comment above each action describes only the real fault.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 7.1
@@ -168,7 +170,32 @@ action timeout = all {
   s&#39; = { ...s, phase: Unknown },
 }
 </code></pre>
-<p><strong>Idea.</strong> Each fault removes exactly the state listed in the table of faults and copies everything else with <code>...s</code>. <code>phase</code>, <code>counter</code> and <code>active</code> are the database row, which survives a crash. <code>inFlight</code> and <code>created</code> are at the provider, which a fault in the service cannot change.</p>
+<p><strong>Idea.</strong> Each fault removes the state kept in the place that it destroys and copies everything else with <code>...s</code>:</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Fault</th>
+<th>What it destroys</th>
+<th>What the action does</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>loseGrant</code></td>
+<td>the process memory, so the token in <code>ready</code></td>
+<td>removes <code>t</code> from <code>ready</code></td>
+</tr>
+<tr>
+<td><code>loseReply</code></td>
+<td>the reply in the network or in the process memory</td>
+<td>removes <code>t</code> from <code>ok</code> and <code>failed</code></td>
+</tr>
+<tr>
+<td><code>timeout</code></td>
+<td>nothing; the provider may still work on the request</td>
+<td>sets the phase to <code>Unknown</code>, because the service no longer knows the outcome</td>
+</tr>
+</tbody></table></div>
+<p> <code>phase</code>, <code>counter</code> and <code>active</code> are the database row, which survives a crash. <code>inFlight</code> and <code>created</code> are at the provider, which a fault in the service cannot change.</p>
 <p><strong>Common mistakes.</strong> <code>loseReply</code> must leave <code>created</code> unchanged: the resource exists whether or not the reply arrives. <code>timeout</code> must leave <code>inFlight</code> unchanged: the provider can still execute the request after the service stops waiting. The checker tests both.</p>
 <p><strong>What the checker reaches.</strong> The row can end in <code>Unknown</code> in two different situations:</p>
 <div class="scroll"><table>
@@ -195,12 +222,17 @@ action timeout = all {
 
 
 <section class="exercise"><h3>Exercise 7.2: Definitive failure</h3><ol>
-<li><p>In the same file, <code>exercises/07/faults.qnt</code>, complete <code>apiReject</code> and <code>confirmFailure</code>.</p>
+<li><p>In the same file, <code>exercises/07/faults.qnt</code>, write <code>apiReject</code> and <code>confirmFailure</code>. For <code>confirmFailure</code>, decide three things from the rules in &quot;Leaving Busy and Unknown&quot;: which refusals the row may accept, in which phases, and what happens to the refusal after the service reads it, given that the network can deliver it again.</p>
 </li>
 <li><p>Check both invariants in every reachable state:</p>
 <pre><code class="language-bash">quint verify exercises/07/faults.qnt --backend=tlc --invariant=&#39;noDuplicateResource and activeMeansWaiting&#39;
 </code></pre>
-<p><strong>Expected:</strong> <code>43 distinct states found</code>, then <code>[ok] No violation found</code>. If <code>activeMeansWaiting</code> fails, <code>confirmFailure</code> returns to <code>Idle</code> and keeps <code>active</code>.</p>
+<p><strong>Expected:</strong> <code>106 distinct states found</code>, then <code>[ok] No violation found</code>. If <code>activeMeansWaiting</code> fails, <code>confirmFailure</code> returns to <code>Idle</code> and keeps <code>active</code>.</p>
+</li>
+<li><p>See what <code>active</code> protects. In <code>confirmFailure</code>, delete the condition that <code>t</code> is the active token, and run the same command again:</p>
+<pre><code class="language-bash">quint verify exercises/07/faults.qnt --backend=tlc --invariant=&#39;noDuplicateResource and activeMeansWaiting&#39;
+</code></pre>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. In the trace, <code>confirmFailure</code> runs a second time with an old token while a newer request is in <code>inFlight</code>, and the last state has <code>created |-&gt; 2</code>. Put the condition back before you continue.</p>
 </li>
 <li><p>Check that the row can still reach <code>Created</code>:</p>
 <pre><code class="language-bash">quint verify exercises/07/faults.qnt --backend=tlc --observation=provisioned
@@ -222,10 +254,10 @@ action timeout = all {
 
 action confirmFailure(t) = all {
   t == s.active, s.failed.contains(t), s.phase.in(Set(Busy, Unknown)),
-  s&#39; = { ...s, phase: Idle, active: 0, failed: s.failed.exclude(Set(t)) },
+  s&#39; = { ...s, phase: Idle, active: 0 },
 }
 </code></pre>
-<p><strong>Idea.</strong> <code>apiReject</code> takes the request out of <code>inFlight</code>, so the provider can no longer execute it, and leaves <code>created</code> unchanged. <code>confirmFailure</code> returns the row to <code>Idle</code> only when the reply for the active token is a refusal. A new <code>reserve</code> with a new token is then safe, because the refused request has no future effect. The refusal is accepted in <code>Unknown</code> as well, since a reply can arrive after the timeout. TLC reports <code>[ok]</code> with 43 distinct states, and the checker reaches <code>Created</code> on the second attempt (<code>counter == 2</code>).</p>
+<p><strong>Idea.</strong> <code>apiReject</code> takes the request out of <code>inFlight</code>, so the provider can no longer execute it, and leaves <code>created</code> unchanged. <code>confirmFailure</code> returns the row to <code>Idle</code> only when the reply for the active token is a refusal. A new <code>reserve</code> with a new token is then safe, because the refused request has no future effect. The refusal is accepted in <code>Unknown</code> as well, since a reply can arrive after the timeout. The refusal stays in <code>failed</code>, because the network can deliver it again. TLC reports <code>[ok]</code> with 106 distinct states, and the checker reaches <code>Created</code> on the second attempt (<code>counter == 2</code>).</p>
 <p><strong>Why <code>s.failed.contains(t)</code> is required.</strong> Replace the guard with the following, so that a timeout alone unlocks the row:</p>
 <pre><code class="language-quint">t == s.active, s.phase == Unknown,
 </code></pre>
@@ -238,7 +270,16 @@ action confirmFailure(t) = all {
 <li><code>apiCreate(2)</code> and <code>apiCreate(1)</code>: <code>created</code> is 2</li>
 </ol>
 <p>Request 1 was still in <code>inFlight</code> when the row returned to <code>Idle</code>.</p>
-<p><strong>About the guards.</strong> In this model, <code>s.failed.contains(t)</code> alone already implies the other two guards. Each reservation sends one token, the row waits until that token is confirmed, and <code>confirmFailure</code> removes it from <code>failed</code>, so no old refusal is left over. TLC therefore gives the same result without <code>t == s.active</code> and without the phase check. The guards matter in a model where a refusal for an old token can still be in <code>failed</code>, for example after the row was released by hand. The check <code>an old refusal unlocks nothing</code> tests this directly: it starts from two states that this model never reaches, each with a refusal for token 1 in <code>failed</code>. In the first, the row is <code>Created</code> and <code>active</code> is still 1, so only the phase check disables <code>confirmFailure(1)</code>. In the second, the row waits for token 2, so only <code>t == s.active</code> disables it.</p>
+<p><strong>Why <code>t == s.active</code> is required.</strong> After <code>confirmFailure(1)</code>, refusal 1 is still in <code>failed</code>. Without the token check, step 3 finds a run such as this one:</p>
+<ol>
+<li>reserve and send request 1, <code>apiReject(1)</code>, <code>confirmFailure(1)</code>: back to <code>Idle</code></li>
+<li>reserve and send request 2</li>
+<li><code>confirmFailure(1)</code> again: back to <code>Idle</code>, while request 2 is still in <code>inFlight</code></li>
+<li>reserve and send request 3</li>
+<li><code>apiCreate(2)</code> and <code>apiCreate(3)</code>: <code>created</code> is 2</li>
+</ol>
+<p>The second delivery of refusal 1 unlocked the row for request 2, which the provider had not refused.</p>
+<p><strong>About the phase check.</strong> While <code>activeMeansWaiting</code> holds, <code>t == s.active</code> already implies that the phase is <code>Busy</code> or <code>Unknown</code>, because a token is never 0. The phase check protects a model in which the two fields disagree. One test of the check <code>an old refusal unlocks nothing</code> starts from such a state, which this model never reaches: the row is <code>Created</code> and <code>active</code> is still 1. Only the phase check disables <code>confirmFailure(1)</code> there. The other test replays the run above and expects the second <code>confirmFailure(1)</code> to fail.</p>
 </details></section>
 
 

@@ -33,8 +33,8 @@ module protocol {
   }
   action expire = all { s.leaseOwner != 0, s' = { ...s, leaseOwner: 0 } }
 
-  // ONE database transaction: fence by epoch, require Idle, bump the counter,
-  // remember the active token, persist Busy, hand out the token (into `ready`).
+  // Pod p starts the work in ONE database transaction and receives a new token.
+  // Only the current leader may start, and only when no work is under way.
   // Also keep s.counter < Tokens.size() so the model stays finite.
   action reserve(p) = all {
     s.localEpoch.get(p) > 0,
@@ -45,6 +45,7 @@ module protocol {
            ready: s.ready.union(Set(s.counter + 1)) },
   }
 
+  // The process sends the request that carries token t.
   // Should this check the epoch? Can a real process check and send atomically?
   action send(t) = all {
     s.ready.contains(t),
@@ -60,11 +61,12 @@ module protocol {
     s' = { ...s, inFlight: s.inFlight.exclude(Set(t)), failed: s.failed.union(Set(t)) },
   }
 
-  // Only the active token counts. A late reply is welcome in Unknown too.
+  // The service reads a success reply for request t.
   action confirmSuccess(t) = all {
     t == s.active, s.ok.contains(t), s.phase.in(Set(Busy, Unknown)),
     s' = { ...s, phase: Created, active: 0, ok: s.ok.exclude(Set(t)) },
   }
+  // The service reads a refusal for request t.
   action confirmFailure(t) = all {
     t == s.active, s.failed.contains(t), s.phase.in(Set(Busy, Unknown)),
     s' = { ...s, phase: Idle, active: 0, failed: s.failed.exclude(Set(t)) },
@@ -77,6 +79,7 @@ module protocol {
     s.ok.contains(t) or s.failed.contains(t),
     s' = { ...s, ok: s.ok.exclude(Set(t)), failed: s.failed.exclude(Set(t)) },
   }
+  // The service stops waiting for the reply.
   action timeout = all {
     s.phase == Busy, s' = { ...s, phase: Unknown },
   }
@@ -104,7 +107,8 @@ module protocol {
     s.phase == Unknown,
   }
 
-  // 19.2 (c): the tempting bug. From Unknown, go back to Idle with active 0.
+  // 19.2 (c): the tempting bug. An operator releases a row that is in Unknown,
+  // so that the work can start again. The operator changes only the database row.
   action unsafeReset = all {
     s.phase == Unknown, s' = { ...s, phase: Idle, active: 0 },
   }

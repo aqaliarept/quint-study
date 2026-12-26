@@ -19,16 +19,16 @@ module soup {
     s' = { ...s, counter: s.counter + 1, ready: s.ready.union(Set(s.counter + 1)) },
   }
 
-  // Token t leaves `ready` and enters `inFlight`.
+  // The service sends the create request that carries token t.
   action send(t) = all {
     false, // TODO guard
-    s' = { ...s, counter: s.counter }, // TODO update
+    s' = { ...s }, // TODO update
   }
 
-  // Token t leaves `inFlight` and enters `ok`; one more resource exists.
+  // The provider executes request t and answers with a success reply.
   action apiCreate(t) = all {
     false, // TODO guard
-    s' = { ...s, counter: s.counter }, // TODO update
+    s' = { ...s }, // TODO update
   }
 
   action step = {

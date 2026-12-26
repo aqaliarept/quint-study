@@ -18,7 +18,9 @@ module drain {
     mode: Open, active: 1, pending: Set(), atApi: Set(), replies: Set(), log: List()
   }
 
-  // (a) The gateway is Open, e is the active epoch, and e has nothing pending.
+  // (a) The gateway admits a request of epoch e and passes it to the API.
+  //     Only the active epoch may send, only while the gateway is open,
+  //     and an epoch has at most one request whose outcome is not confirmed.
   action admit(e) = all {
     s.log.length() < 4,
 //S
@@ -43,14 +45,14 @@ module drain {
 
   action freeze = all { s.mode == Open, s.active < 3, s' = { ...s, mode: Frozen } }
 
-  // (b) The gateway is Frozen and its books show nothing pending.
-  //     Then the next epoch becomes active and the gateway opens.
+  // (b) The gateway hands over to the next epoch and opens again. It may do so
+  //     only after the freeze, once its books confirm every admitted request.
   action activate = all {
 //S
     s.mode == Frozen, s.pending == Set(),
     s' = { ...s, mode: Open, active: s.active + 1 },
 //T
-    false, s' = { ...s, active: s.active }, // TODO
+    false, s' = { ...s }, // TODO
 //E
   }
 

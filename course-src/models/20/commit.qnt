@@ -37,22 +37,24 @@ module commit {
     s.memory.get(p) == Asked, s.row != 0, s' = { ...s, memory: remember(p, Nothing) },
   }
 
-  // (a) p reconnects and reads the row. It is p's own reservation: p may send.
+  // (a) Pod p does not know whether its commit happened. It reconnects,
+  //     reads the row, and finds its own reservation there.
   action foundMine(p) = all {
 //S
     s.memory.get(p) == Unsure, s.row == p,
     s' = { ...s, memory: remember(p, MaySend) },
 //T
-    false, s' = { ...s, row: s.row }, // TODO
+    false, s' = { ...s }, // TODO
 //E
   }
-  // (b) p reads the row, and it is not p's. p starts over with Nothing.
+  // (b) Pod p does not know whether its commit happened. It reads the row,
+  //     and the row is not its own reservation.
   action foundNotMine(p) = all {
 //S
     s.memory.get(p) == Unsure, s.row != p,
     s' = { ...s, memory: remember(p, Nothing) },
 //T
-    false, s' = { ...s, row: s.row }, // TODO
+    false, s' = { ...s }, // TODO
 //E
   }
 

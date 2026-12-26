@@ -19,8 +19,9 @@ module leaderless {
     ready: Set(), inFlight: Set(), ok: Set(), failed: Set(), created: 0
   }
 
-  // One transaction: the row is Idle and counter < 3. It becomes Busy, counter
-  // and active get the next number, which enters `ready`. Record w in `worker`.
+  // Worker w reserves the row in one transaction and receives a new token,
+  // the same way as the leader did in lesson 19, but with no lease to check.
+  // Record w in `worker`, and keep counter < 3 so the model stays finite.
   action reserve(w) = all {
     s.phase == Idle, s.counter < 3,
     s' = { ...s, phase: Busy, counter: s.counter + 1, active: s.counter + 1, worker: w,

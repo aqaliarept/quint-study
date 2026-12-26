@@ -13,8 +13,8 @@ module lease {
 
   action init = s' = { leaseOwner: 0, epoch: 0, localEpoch: Pods.mapBy(_ => 0) }
 
-  // Only when nobody owns the lease and epoch < MaxEpoch.
-  // p becomes owner, epoch grows by one, p remembers the new epoch.
+  // Pod p wins an election. An election takes place only while nobody holds
+  // the lease, and the model stops after MaxEpoch elections.
   action elect(p) = all {
     s.leaseOwner == 0,
     s.epoch < MaxEpoch,
@@ -32,7 +32,8 @@ module lease {
     any { elect(p), expire }
   }
 
-  // Some pod was once a leader (localEpoch > 0) and is behind the current epoch.
+  // Some pod that was a leader once still believes in an older generation
+  // than the newest leader.
   observation staleLeaderExists = Pods.exists(p => and {
     s.localEpoch.get(p) > 0,
     s.localEpoch.get(p) < s.epoch,

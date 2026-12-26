@@ -39,10 +39,11 @@ module idempotent {
 
   action timeout = all { s.phase == Busy, s' = { ...s, phase: Unknown } }
 
-  // 23.2: from Unknown, with attempt < 3: go back to Busy, attempt + 1, and add
-  // the key of the NEW attempt to inFlight.
+  // 23.2: the service does not know the outcome, so it sends the request again
+  // with the key that keyFor gives for this new attempt. The model allows at
+  // most 3 attempts.
   action retry = all {
-    false, s' = { ...s, attempt: s.attempt }, // TODO
+    false, s' = { ...s }, // TODO
   }
 
   action confirm = all {
