@@ -66,7 +66,7 @@ network&#39; = {
 provider&#39; = provider,
 </code></pre>
 <p>The spread <code>...network</code> copies <code>ok</code>. The record <code>service</code> has only one field, so the update writes it completely.</p>
-<aside class="callout"><p class="callout-title">Simplification: sending in one step</p><p>In the real system the service first writes the request to the network and then removes the token from its memory, so these are two events. A crash between them erases the memory of the service: the request is on its way, and the service no longer holds the token. That is the state after <code>serviceSends(t)</code>, so the model loses nothing by taking both changes in one step. A crash before the request leaves is a fault of its own, <code>serviceCrashesBeforeSend(t)</code> in lesson 7.</p>
+<aside class="callout"><p class="callout-title">Simplification: sending in one step</p><p>In the real system the service first writes the request to the network and then removes the token from its memory, so these are two events. The model represents a crash between them as <code>serviceSends(t)</code> followed by a crash of the service, which erases the rest of its memory. Lesson 7 adds the crash as an action of its own, <code>serviceCrashesBeforeSend(t)</code>.</p>
 </aside>
 
 
