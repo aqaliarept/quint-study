@@ -98,10 +98,10 @@
 <section class="exercise"><h3>Exercise 14.2: Bound the state space</h3><p>The model in <code>exercises/14/bounded.qnt</code> has infinitely many states. One guard that uses the constant <code>MaxEpoch</code> fixes this. The module <code>bounded3</code> at the end of the file sets <code>MaxEpoch</code> to 3.</p>
 <p><strong>Model assumptions.</strong> The model is the election of lesson 9 without its bound, with the same variables <code>coordination</code> and <code>instances</code> and the same actions <code>coordinationElects(p)</code> and <code>leaseExpires</code>. It assumes:</p>
 <ul>
-<li>two service instances, and the coordination service, which elects a service instance only while nobody holds the lease;</li>
-<li>an expiry changes only the coordination service and sends no message to the old leader;</li>
-<li>no database, network or provider;</li>
-<li>no limit on the number of elections in the starter; after the fix at most <code>MaxEpoch</code> elections: 3 in <code>bounded3</code>, and 4 in <code>bounded4</code> of exercise 14.3.</li>
+<li>two service instances, and the coordination service, which elects a service instance only while the lease is free;</li>
+<li>an expiry changes only the coordination service, and the old leader keeps its <code>localEpoch</code>;</li>
+<li>the model keeps only the coordination service and the epoch of each service instance;</li>
+<li>the starter allows any number of elections; after the fix at most <code>MaxEpoch</code> elections: 3 in <code>bounded3</code>, and 4 in <code>bounded4</code> of exercise 14.3.</li>
 </ul>
 <ol>
 <li><p>Run TLC on the starter, before the fix:</p>

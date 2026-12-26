@@ -72,9 +72,9 @@
 <p><strong>Model assumptions.</strong> The model of this lesson assumes:</p>
 <ul>
 <li>one resource, so one resource record;</li>
-<li>the service instances are not modelled one by one: <code>service.ready</code> counts the permissions that the service instances hold, and <code>operatorKillsInstance</code> stops every service instance that holds one;</li>
-<li>no replies: the resource record leaves <code>Busy</code> only by <code>timeoutFires</code>, and it leaves <code>Unknown</code> only by a step of the operator;</li>
-<li>the provider never refuses a request. A request at the provider can create the resource or be lost (<code>requestLost</code>);</li>
+<li>the service instances are modelled together: <code>service.ready</code> counts the permissions that the service instances hold, and <code>operatorKillsInstance</code> stops every service instance that holds one;</li>
+<li>the provider changes only its own state: the resource record leaves <code>Busy</code> only by <code>timeoutFires</code>, and it leaves <code>Unknown</code> only by a step of the operator;</li>
+<li>a request at the provider either creates the resource or is lost (<code>requestLost</code>);</li>
 <li>the actions <code>operatorAdopts</code> and <code>operatorResetsCarefully</code> each read what they check and change the resource record in one step. The steps that read <code>provider.inFlight</code> and <code>provider.created</code> stand for queries that the provider answers correctly;</li>
 <li>a new <code>serviceReserves</code> clears the evidence, so the operator collects it again for each attempt;</li>
 <li>at most 3 attempts, so that the model has finitely many states.</li>

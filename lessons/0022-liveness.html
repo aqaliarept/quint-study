@@ -40,9 +40,9 @@ State 3: Stuttering
 <p><strong>Model assumptions.</strong> The model of this lesson keeps only the phase of the resource record, and it assumes:</p>
 <ul>
 <li>one resource, so one resource record;</li>
-<li>the service instances, the network and the provider are not modelled. The action <code>serviceReadsSuccess</code> stands for a service instance reading a success reply, and it is enabled in <code>Busy</code> and <code>Unknown</code>;</li>
-<li>the provider never refuses, so the resource record never returns to <code>Idle</code>;</li>
-<li>the only fault is the timeout; a lost reply is a <code>serviceReadsSuccess</code> that never happens;</li>
+<li>the action <code>serviceReadsSuccess</code> stands for the whole path of the request: the provider creates the resource and a service instance reads the success reply. It is enabled in <code>Busy</code> and <code>Unknown</code>;</li>
+<li>the provider creates the resource for every request, so after <code>serviceReserves</code> the resource record stays in <code>Busy</code>, <code>Unknown</code> or <code>Created</code>;</li>
+<li>the only fault is the timeout; a lost reply is a trace in which <code>serviceReadsSuccess</code> never runs;</li>
 <li><code>stay</code> is a stuttering step, so the model may stop changing in any state;</li>
 <li><strong>fairness</strong>: which steps eventually happen is also an assumption of the model; exercise 22.1 asks you to decide it.</li>
 </ul>

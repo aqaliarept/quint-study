@@ -65,12 +65,12 @@
 <p><strong>Model assumptions.</strong> The model of exercises 23.1 and 23.2 assumes:</p>
 <ul>
 <li>one resource, so one resource record, and one business operation, <code>&quot;create-cluster-123&quot;</code>;</li>
-<li>the service instances are not modelled one by one, and neither is the leader. The action <code>leaderChanges</code> stands for a new leader and only raises <code>epoch</code>, at most to 3;</li>
+<li>the service instances, the leader included, are modelled together. The action <code>leaderChanges</code> stands for a new leader and only raises <code>epoch</code>, at most to 3;</li>
 <li>the steps <code>serviceSends</code> and <code>serviceRetries</code> each change the resource record and put the request on the network in one step;</li>
-<li><strong>several requests at a time.</strong> A retry does not wait for the earlier request, so <code>inFlight</code> can hold the keys of several attempts. With the key of 23.1 these keys are equal;</li>
-<li>the network never removes a request. The provider can handle the same key any number of times, which also stands for a request that the network duplicates;</li>
-<li>the provider creates a resource for a new key and never refuses a request;</li>
-<li>there are no reply messages. The step <code>serviceReadsSuccess</code> reads <code>resources</code> directly, and a lost reply is represented by <code>timeoutFires</code>;</li>
+<li><strong>several requests at a time.</strong> A retry starts while the earlier request may still be on the network, so <code>inFlight</code> can hold the keys of several attempts. With the key of 23.1 these keys are equal;</li>
+<li>a request stays on the network after the provider handles it. The provider can handle the same key any number of times, which also stands for a request that the network duplicates;</li>
+<li>the provider accepts every request and creates a resource for a new key;</li>
+<li>the step <code>serviceReadsSuccess</code> reads <code>resources</code> directly and stands for the reply; a lost reply is represented by <code>timeoutFires</code>;</li>
 <li>at most 3 attempts, so that the model has finitely many states.</li>
 </ul>
 <section class="exercise"><h3>Exercise 23.1: Choose the key fields</h3><ol>
@@ -167,9 +167,9 @@ action step = any {
 <p><strong>Model assumptions.</strong> The model of exercise 23.3 assumes:</p>
 <ul>
 <li>one resource, so one resource record, and one key;</li>
-<li>a service instance sends one create request, and there is no timeout and no retry;</li>
-<li>the network loses nothing, and a message stays in <code>msgs</code> after it is received, so the network can deliver it again;</li>
-<li>the provider never refuses a request;</li>
+<li>a service instance sends exactly one create request and waits for the reply as long as it takes;</li>
+<li>the network delivers every message, and a message stays in <code>msgs</code> after it is received, so the network can deliver it again;</li>
+<li>the provider accepts every request;</li>
 <li>the provider receives at most 3 requests (<code>deliveries &lt; 3</code>), so that the model has finitely many states.</li>
 </ul>
 <section class="exercise"><h3>Exercise 23.3: Optional: deduplicate in the provider</h3><p>In the starter, <code>providerCreates</code> creates a resource for every request it receives.</p>

@@ -86,12 +86,12 @@
 <p>The service instances have no variable: the model names each request by the epoch of its leader.</p>
 <p><strong>Model assumptions.</strong> The model of this lesson assumes:</p>
 <ul>
-<li>no database and no resource record: the model keeps only the gateway, the requests at the provider, the replies and the log of effects;</li>
-<li>the service instances are not modelled one by one. A request is named by the epoch of the leader that sent it, and each epoch has at most one request whose outcome the gateway has not confirmed;</li>
+<li>the model keeps only the gateway, the requests at the provider, the replies and the log of effects;</li>
+<li>the service instances are modelled together. A request is named by the epoch of the leader that sent it, and each epoch has at most one request that waits for the gateway to confirm its outcome;</li>
 <li>the gateway admits a request and passes it to the provider in one step;</li>
-<li>the gateway never crashes and never loses its books;</li>
-<li>the provider never refuses a request, and no request is lost on its way: a request in <code>atApi</code> stays there until it takes effect. Only replies can be lost (<code>replyLost</code>);</li>
-<li>the gateway may freeze at any time while it is open; the model does not say what starts a change of leader;</li>
+<li>the gateway keeps running and keeps its books in every trace;</li>
+<li>the provider carries out every request, and every request reaches it: a request in <code>atApi</code> stays there until it takes effect. Replies are the only messages that the network can lose (<code>replyLost</code>);</li>
+<li>the gateway may freeze at any time while it is open, so any event can start a change of leader;</li>
 <li>the epochs are 1 to 3, and <code>gatewayAdmits</code> needs fewer than 4 entries in the log, so that the model has finitely many states.</li>
 </ul>
 <section class="exercise"><h3>Exercise 18.1: Build the gateway</h3><ol>

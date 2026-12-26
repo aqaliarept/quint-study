@@ -45,8 +45,8 @@
 <li>two workers, modelled one by one;</li>
 <li>the desired state is one version number. The user edits it up to version 4;</li>
 <li>reading the desired state and applying the version are separate steps of a worker, so another worker can act in between. A worker can apply the version it read any number of times;</li>
-<li>the provider receives a version and changes <code>applied</code> in one step. Requests and replies are not modelled, and nothing is lost;</li>
-<li>the value <code>newest</code> of the provider is history for the invariant only. No step reads it to decide anything.</li>
+<li>the provider receives a version and changes <code>applied</code> in one step. This step stands for the request and the reply, and every version that a worker applies reaches the provider;</li>
+<li>the value <code>newest</code> of the provider is history for the invariant only: the invariant is its only reader.</li>
 </ul>
 <p><code>database</code> holds the desired version, <code>workers</code> holds the version that each worker read last, and <code>provider</code> holds <code>applied</code> and <code>newest</code>. The actions are <code>userEdits</code>, <code>workerReadsDesired(w)</code> and <code>workerApplies(w)</code>.</p>
 <section class="exercise"><h3>Exercise 24.1: Reject stale versions</h3><ol>
@@ -130,10 +130,10 @@
 <p><strong>Model assumptions.</strong> The model of exercise 24.2 in <code>exercises/24/leaderless.qnt</code> assumes:</p>
 <ul>
 <li>one resource, so one resource record;</li>
-<li>two workers. Only <code>workerReserves(w)</code> names the worker. Any worker can send a token, read a reply or time out, as in lesson 7, and the tokens in <code>ready</code> are kept in the variable <code>service</code>, which no single worker owns;</li>
-<li>no leader: there is no lease and no epoch, and <code>workerReserves</code> checks only the resource record;</li>
+<li>two workers. Only <code>workerReserves(w)</code> names the worker. Any worker can send a token, read a reply or time out, as in lesson 7, and the tokens in <code>ready</code> are kept in the variable <code>service</code>, which all workers share;</li>
+<li>all workers have the same role, and <code>workerReserves</code> checks only the resource record;</li>
 <li>one request at a time, as in lesson 7: a worker reserves only from <code>Idle</code>;</li>
-<li>a token in <code>ready</code> or a reply can be lost (<code>tokenOrReplyLost</code>), a lost request stays in <code>inFlight</code>, and a <code>Busy</code> resource record can time out (<code>timeoutFires</code>). The network does not duplicate a refusal;</li>
+<li>a token in <code>ready</code> or a reply can be lost (<code>tokenOrReplyLost</code>), a lost request stays in <code>inFlight</code>, and a <code>Busy</code> resource record can time out (<code>timeoutFires</code>). The network delivers each refusal once;</li>
 <li>the provider either creates the resource or refuses the request;</li>
 <li>the database issues at most 3 tokens, so that the model has finitely many states.</li>
 </ul>

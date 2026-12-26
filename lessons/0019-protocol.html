@@ -86,7 +86,7 @@
 <td><code>created</code>: the resources that it made</td>
 </tr>
 </tbody></table></div>
-<p>The model does not say which service instance holds a token, so <code>ready</code> is a field of <code>service</code>, which all service instances share.</p>
+<p>Any service instance can hold a token, so <code>ready</code> is a field of <code>service</code>, which all service instances share.</p>
 <p>Crossplane uses the same pattern in production. It records <code>external-create-pending</code> before calling the cloud. If it cannot determine the result, it <a href="https://docs.crossplane.io/latest/managed-resources/managed-resources/">stops and asks a human</a>.</p>
 <h2>Two design decisions</h2>
 <p><strong><code>serviceSends</code> does not check the epoch.</strong> A service instance can check its epoch and then be paused before it sends. An action that checks and sends in one step would model an atomic check-and-send, which real systems do not have. A check in real code is still useful to skip some useless requests, but safety must not depend on it. The epoch is checked in <code>serviceReserves</code>, where the resource record in the database can compare it.</p>
@@ -94,12 +94,12 @@
 <p><strong>Model assumptions.</strong> The models of this lesson assume:</p>
 <ul>
 <li>one resource, so one resource record;</li>
-<li>two service instances. The model tracks the epoch of each service instance (<code>localEpoch</code>), but not which service instance holds a token: the field <code>service.ready</code> holds the tokens of all service instances together, and any service instance can send a token, read a reply or time out;</li>
+<li>two service instances. The model tracks the epoch of each service instance (<code>localEpoch</code>) and keeps the tokens of all service instances together in the field <code>service.ready</code>, and any service instance can send a token, read a reply or time out;</li>
 <li><strong>one request at a time</strong>, as in lesson 7: <code>serviceReserves</code> needs the phase <code>Idle</code>;</li>
 <li>election and activation are one step, <code>coordinationElects</code>. The coordination service gives the lease to one service instance at a time. When the lease expires (<code>leaseExpires</code>), the old leader keeps its <code>localEpoch</code>, and the tokens in <code>ready</code> stay there and can still be sent;</li>
 <li>the provider either creates the resource or refuses the request;</li>
 <li>the faults are those of lesson 7: a lost grant, a lost reply and a timeout. A request that the network loses is the same as a request that stays in <code>inFlight</code> forever;</li>
-<li><strong>each reply is read at most once.</strong> The action <code>serviceReadsRefusal</code> removes the refusal from <code>network.failed</code>, and the network does not deliver a reply twice. Lesson 7 keeps the refusal in <code>failed</code>, so that a service instance can read it a second time;</li>
+<li><strong>each reply is read at most once.</strong> The action <code>serviceReadsRefusal</code> removes the refusal from <code>network.failed</code>, and the network delivers each reply once. Lesson 7 keeps the refusal in <code>failed</code>, so that a service instance can read it a second time;</li>
 <li>at most 3 tokens and at most 3 epochs, so that the model has finitely many states.</li>
 </ul>
 <h2>Recall</h2>

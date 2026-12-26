@@ -90,9 +90,9 @@
 <p>The invariant <code>noStaleWrite</code> is <code>neverDecreases</code> from lesson 10, applied to the log: the epochs in the log never decrease.</p>
 <p><strong>Model assumptions.</strong> The model of exercise 12.1 assumes:</p>
 <ul>
-<li>two service instances, and the coordination service of lesson 9 with at most 3 elections; an expiry still sends no message to the old leader;</li>
-<li>a write is one step: it leaves the service instance and reaches the storage at once, so nothing is lost or delayed on the way, and the storage either accepts it or the step does not happen;</li>
-<li>every service instance that has ever won an election can write, with the epoch it believes it holds, whether or not it still holds the lease;</li>
+<li>two service instances, and the coordination service of lesson 9 with at most 3 elections; an expiry still changes only the coordination service;</li>
+<li>a write is one step: it leaves the service instance and reaches the storage at once, so every write arrives without delay. The step happens only when the storage accepts the write;</li>
+<li>every service instance that has ever won an election can write, with the epoch it believes it holds, also after its lease has expired;</li>
 <li>the storage knows only its own variables and the epoch of each write;</li>
 <li>at most 4 accepted writes, so that the model has finitely many states.</li>
 </ul>
@@ -171,9 +171,9 @@
 </tbody></table></div>
 <p><strong>Model assumptions.</strong> The model of exercise 12.2 assumes:</p>
 <ul>
-<li>the epochs 1 to 3, and <code>leaderChanges</code> starts the next one; the leaders themselves are not modelled, only the epoch of each request;</li>
+<li>the epochs 1 to 3, and <code>leaderChanges</code> starts the next one; the model represents each leader by the epoch of its requests;</li>
 <li><code>proxy.checked</code> is a set, so the proxy holds at most one checked request per epoch;</li>
-<li>the provider accepts every request that reaches it and has no epoch to compare;</li>
+<li>the provider accepts every request that reaches it, whatever its epoch;</li>
 <li>at most 4 requests reach the provider, so that the model has finitely many states.</li>
 </ul>
 <ol>

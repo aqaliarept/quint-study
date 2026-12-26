@@ -154,11 +154,11 @@
 <ul>
 <li>one resource, so one resource record. The resource record holds the number of the service instance that reserved it, and this number plays the role of the <code>request_id</code>;</li>
 <li>two service instances, modelled one by one, each with its own memory;</li>
-<li>no leader and no epochs: any service instance can ask for the resource record;</li>
-<li>the resource record is never released: no action sets it back to 0;</li>
-<li>the model has no step for an unreachable database. A service instance in <code>Unsure</code> reads the resource record (<code>serviceFindsOwnRecord</code> or <code>serviceFindsOtherRecord</code>) or takes no step;</li>
-<li>a restart erases the memory of the service instance, and a restarted service instance takes no further step in <code>step</code>. Only the shortcut <code>serviceResumesAfterRestart</code> lets it continue;</li>
-<li>the provider creates the resource for every request that reaches it, and no request is lost. The model has no replies from the provider;</li>
+<li>all service instances have the same role: any service instance can ask for the resource record;</li>
+<li>once the resource record holds the number of a service instance, it keeps that number for the rest of the run;</li>
+<li>the database is always reachable. A service instance in <code>Unsure</code> reads the resource record (<code>serviceFindsOwnRecord</code> or <code>serviceFindsOtherRecord</code>) or stays in <code>Unsure</code>;</li>
+<li>a restart erases the memory of the service instance, and in <code>step</code> a restarted service instance stays stopped. The shortcut <code>serviceResumesAfterRestart</code> is the only step that lets it continue;</li>
+<li>the provider creates the resource for every request, and every request reaches it. The step <code>providerCreates</code> changes only the network and the provider, and a service instance ends its work in <code>Sent</code>;</li>
 <li>at most 2 requests are sent in all, so that the model has finitely many states.</li>
 </ul>
 <ol>

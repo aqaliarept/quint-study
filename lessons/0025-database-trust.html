@@ -49,12 +49,12 @@
 <p><strong>Model assumptions.</strong> The model of this lesson assumes:</p>
 <ul>
 <li>one resource, so one resource record. The primary database and the standby database each hold a copy of it;</li>
-<li>the service instances are not modelled one by one. The flag <code>waiting</code> says whether a service instance waits for the answer to its COMMIT, <code>grants</code> counts the permissions that service instances hold, and <code>acked</code> is the highest counter value that any service instance was told;</li>
+<li>the service instances are modelled together. The flag <code>waiting</code> says whether a service instance waits for the answer to its COMMIT, <code>grants</code> counts the permissions that service instances hold, and <code>acked</code> is the highest counter value that any service instance was told;</li>
 <li>the step <code>serviceReserves</code> changes the resource record on the primary, and the answer to the COMMIT (<code>databaseAcknowledges</code>) is a later step;</li>
 <li>the step <code>databaseReplicates</code> copies the whole resource record from the primary to the standby in one step, at any time;</li>
-<li>on <code>databaseFailsOver</code> the copy on the standby becomes the resource record of the primary, and the service instance that waits gets an error instead of an answer. At most 2 failovers, so that the model has finitely many states;</li>
-<li>a service instance with a permission sends the request and the provider creates the resource in one step. There is no network, no fault on the way to the provider, no refusal and no timeout;</li>
-<li>the model has no confirmation: only a failover can bring the resource record back to <code>Idle</code>.</li>
+<li>on <code>databaseFailsOver</code> the copy on the standby becomes the resource record of the primary, and the service instance that waits gets an error as its answer. At most 2 failovers, so that the model has finitely many states;</li>
+<li>a service instance with a permission sends the request and the provider creates the resource in one step. This step stands for the network and the provider, and it always succeeds: the request reaches the provider at once, and the provider creates the resource;</li>
+<li>a failover is the only step that brings the resource record back to <code>Idle</code>.</li>
 </ul>
 <section class="exercise"><h3>Exercise 25.1: Find the lost commit</h3><ol>
 <li><p>Run TLC on the starter:</p>

@@ -195,17 +195,17 @@ service.ready.filter(t =&gt; t.resource == &quot;vm&quot;)       // the ready to
 </tbody></table></div>
 <p><strong>Model assumptions.</strong> The capstone model assumes:</p>
 <ul>
-<li>two service instances, modelled one by one in <code>coordinationElects</code>, <code>serviceActivates</code> and <code>serviceReserves</code>. The other steps do not name a service instance: any service instance can send a token, read a reply or time out. For this reason the tokens in <code>ready</code> are in the variable <code>service</code> and not in <code>instances</code>;</li>
+<li>two service instances, modelled one by one in <code>coordinationElects</code>, <code>serviceActivates</code> and <code>serviceReserves</code>. In the other steps any service instance can send a token, read a reply or time out. For this reason the tokens in <code>ready</code> are kept in the variable <code>service</code>, which all service instances share;</li>
 <li>two resources, <code>&quot;vm&quot;</code> and <code>&quot;disk&quot;</code>, each with its own resource record (one resource in <code>p2r1</code>);</li>
-<li>the coordination service elects a service instance only while nobody holds the lease. The election is one step: the new owner, the new epoch and the epoch that the winner remembers change together. The expiry of the lease sends no message to the service instances;</li>
-<li>a service instance reserves if its epoch equals <code>dbEpoch</code>. The reservation does not check the lease, so the old leader can reserve until a newer epoch is activated;</li>
+<li>the coordination service elects a service instance only while the lease is free. The election is one step: the new owner, the new epoch and the epoch that the winner remembers change together. The expiry of the lease changes only the coordination service;</li>
+<li>a service instance reserves if its epoch equals <code>dbEpoch</code>. The reservation checks only the epoch, so the old leader can reserve until a newer epoch is activated;</li>
 <li>the epoch in the database, <code>dbEpoch</code>, only grows. The check of the epoch and the change of the resource record in <code>serviceReserves</code> are one transaction;</li>
-<li>one database, which never loses a commit, and the answer to every commit arrives. Lessons 20 and 25 studied these faults, and the extensions at the end of this lesson add them to this model;</li>
+<li>one database, which keeps every commit, and the answer to every commit arrives. Lessons 20 and 25 studied these faults, and the extensions at the end of this lesson add them to this model;</li>
 <li><strong>one request at a time for each resource.</strong> A resource record is reserved only from <code>Idle</code>, and it returns to <code>Idle</code> only after a confirmed refusal. Requests for different resources can be on the network at the same time;</li>
-<li>a token is used once: it moves from <code>ready</code> to <code>inFlight</code> and then to <code>ok</code> or <code>failed</code>. The network does not duplicate a request or a reply;</li>
+<li>a token is used once: it moves from <code>ready</code> to <code>inFlight</code> and then to <code>ok</code> or <code>failed</code>. The network delivers each request and each reply once;</li>
 <li>the faults are a lost token in <code>ready</code>, a lost reply and a timeout. A lost request stays in <code>inFlight</code>;</li>
-<li>the provider either creates the resource or refuses the request. It has no idempotency keys (lesson 23);</li>
-<li>nobody changes a resource record by hand and nobody calls the provider around the protocol. The reset of an <code>Unknown</code> resource record, <code>operatorResets</code>, exists only in <code>unsafeStep</code>;</li>
+<li>the provider either creates the resource or refuses the request. It treats every request as a new one (lesson 23 adds idempotency keys);</li>
+<li>only the steps of the protocol change the resource records and call the provider. The reset of an <code>Unknown</code> resource record, <code>operatorResets</code>, exists only in <code>unsafeStep</code>;</li>
 <li>at most 2 epochs (<code>MaxEpoch</code>) and 2 attempts for each resource (<code>MaxAttempt</code>), so that the model has finitely many states.</li>
 </ul>
 <section class="exercise"><h3>Exercise 27.1: Build it</h3><p>Suggested order: <code>init</code> and <code>coordinationElects</code>; <code>leaseExpires</code> and <code>serviceActivates</code>; <code>serviceReserves</code>; the network; confirmations; faults; properties. Include in <code>step</code> an action that assigns every variable its current value, as in the earlier lessons, so that the system may remain in any state.</p>

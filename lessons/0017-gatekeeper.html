@@ -129,10 +129,10 @@
 <p><strong>Model assumptions.</strong> The model of this lesson assumes:</p>
 <ul>
 <li>one resource, so one resource record, with the phases <code>Idle</code> and <code>Busy</code>;</li>
-<li>two service instances, modelled one by one, and the coordination service of lesson 9 with at most 3 elections. An expiry still sends no message to the old leader;</li>
-<li><code>serviceRequestsToken</code> is one transaction: the database compares the epoch and the phase and grants the token in one step. A refused request changes nothing;</li>
+<li>two service instances, modelled one by one, and the coordination service of lesson 9 with at most 3 elections. An expiry still changes only the coordination service;</li>
+<li>the step <code>serviceRequestsToken</code> is one transaction: the database compares the epoch and the phase and grants the token in one step. A refused request leaves the state unchanged;</li>
 <li>the resource record grants a token only while it is <code>Idle</code>, so at most one request is in progress at a time;</li>
-<li>the network and the provider are left out. A grant ends the part of the request that the model covers, and <code>requestCompletes</code> returns the resource record to <code>Idle</code> without a service instance, an epoch or an outcome;</li>
+<li>the model keeps the coordination service, the service instances and the database. A grant ends the part of the request that the model covers, and <code>requestCompletes</code> is a step of the database alone: it returns the resource record to <code>Idle</code>, whichever service instance, epoch or outcome the request had;</li>
 <li>at most 3 tokens (<code>counter &lt; 3</code>), so that the model has finitely many states.</li>
 </ul>
 <section class="exercise"><h3>Exercise 17.1: Write the answers</h3><ol>
