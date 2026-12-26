@@ -6,7 +6,7 @@ module msgs {
   type Phase = Idle | Busy | Created
   type Msg = CreateRequest(str) | CreateOk(str)
   type State = {
-    phase: Phase,       // our row
+    phase: Phase,       // the resource record
     msgs: Set[Msg],     // the network: every message sent so far
     keys: Set[str],     // the provider: the keys it has handled
     created: int,       // the provider: resources that exist

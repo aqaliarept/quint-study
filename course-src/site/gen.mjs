@@ -1,5 +1,5 @@
 // Generates index.html, lessons/ and reference/ from NN.md and refN.md. Run: npm install && node gen.mjs
-import fs from 'fs';import {fileURLToPath} from 'url';process.chdir(fileURLToPath(new URL('.', import.meta.url)));import {marked} from 'marked';import {fsm} from './fsm.mjs';import {seq} from './seq.mjs';
+import fs from 'fs';import {fileURLToPath} from 'url';process.chdir(fileURLToPath(new URL('.', import.meta.url)));import {marked} from 'marked';import {fsm} from './fsm.mjs';import {seq} from './seq.mjs';import {map} from './map.mjs';
 const R=fileURLToPath(new URL('../../', import.meta.url)),esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 const inl=s=>marked.parseInline(s);
 const parse=f=>{const t=fs.readFileSync(f,'utf8'),i=t.indexOf('\n---\n');const m={};for(const l of t.slice(0,i).split('\n')){const k=l.indexOf(': ');m[l.slice(0,k)]=l.slice(k+2)}return{...m,body:t.slice(i+5)}};
@@ -15,6 +15,7 @@ function body(md){
  md=md.replace(/\[\[([^\]|]+?)(?:\|([^\]]+?))?\]\]/g,(_,shown,key)=>{const k=(key||shown).trim();if(curLesson)TERMS.push({k,lesson:curLesson});return `<dfn id="${slugT(k)}">${shown}</dfn>`});
  md=md.replace(/```quiz\n([\s\S]*?)```/g,(_,q)=>{const L=q.trim().split('\n');const cl=L.find(l=>l.startsWith('C: '));let btn='';if(cl){const k=cl.slice(3).trim();if(!CODE[k])throw new Error('quiz code not found: '+k);used[k]=CODE[k].code;btn=` <button type="button" class="qcode" data-code="${k}" data-title="${esc(CODE[k].title)}" aria-expanded="false">Show code</button>`}let o='<div class="quiz">';for(const l of L){if(l.startsWith('C: '))continue;const c=l[0],x=inl(l.slice(l[1]===':'?3:2));o+=c==='Q'?`<p><strong>${x}</strong>${btn}</p>`:c==='W'?`<p class="why" role="status">${x}</p>`:`<button type="button"${c==='*'?' data-ok':''}>${x}</button>`}return hold(o+'</div>')});
  md=md.replace(/```seq\n([\s\S]*?)```/g,(_,j)=>{const s=JSON.parse(j);if(s.caption)s.caption=inl(s.caption);return hold(seq(s))});
+ md=md.replace(/```map\n([\s\S]*?)```/g,(_,j)=>{const s=JSON.parse(j);if(s.caption)s.caption=inl(s.caption);return hold(map(s))});
  md=md.replace(/```fsm\n([\s\S]*?)```/g,(_,j)=>{const s=JSON.parse(j);if(s.caption)s.caption=inl(s.caption);return hold(fsm(s))});
  md=md.replace(/```trace\n([\s\S]*?)```/g,(_,j)=>{JSON.parse(j);return hold(`<div class="trace"><script type="application/json">${j.trim()}</script></div>`)});
  md=md.replace(/:::example(?: (.*))?\n([\s\S]*?)\n:::/g,(_,t,b)=>hold(`<aside class="example"><p class="example-title">Example${t?': '+inl(t):''}</p>${marked.parse(b)}</aside>`));

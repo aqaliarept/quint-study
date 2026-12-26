@@ -1,5 +1,5 @@
 // Exercise 4.1: write three scenarios. Run: ./check 4.1
-// The checker also runs your tests against broken gateways. They must fail there.
+// The checker also runs your tests against broken versions of gateway.qnt. They must fail there.
 module gatewayTest {
   import gateway.* from "./gateway"
 

@@ -20,7 +20,7 @@ module monitor {
   // The epoch never goes back.
   invariant epochNeverDecreases = now.epoch >= prev.epoch
 
-  // 19.3: the row goes from Unknown to Idle only after a confirmed failure
+  // 19.3: the resource record goes from Unknown to Idle only after a confirmed failure
   // of the active token: prev.failed contained prev.active.
   invariant leavesUnknownOnlyOnFailure = true // TODO
 }

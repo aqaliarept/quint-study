@@ -6,9 +6,9 @@ module drain {
     mode: Mode,
     active: int,          // epoch that may send requests
     pending: Set[int],    // the gateway's books: admitted, outcome not confirmed
-    atApi: Set[int],      // reality: requests that can still take effect
+    atApi: Set[int],      // the provider: requests that can still take effect
     replies: Set[int],    // replies on their way back
-    log: List[int],       // effects at the API, in order
+    log: List[int],       // effects at the provider, in order
   }
   var s: State
 
@@ -18,7 +18,7 @@ module drain {
     mode: Open, active: 1, pending: Set(), atApi: Set(), replies: Set(), log: List()
   }
 
-  // (a) The gateway admits a request of epoch e and passes it to the API.
+  // (a) The gateway admits a request of epoch e and passes it to the provider.
   //     Only the active epoch may send, only while the gateway is open,
   //     and an epoch has at most one request whose outcome is not confirmed.
   action admit(e) = all {
@@ -72,7 +72,7 @@ module drain {
     s.log.indices().forall(i => s.log.indices().forall(j =>
       i < j implies s.log[i] <= s.log[j]))
 
-  // (c) The price: Frozen, something is pending, but nothing is left at the API
+  // (c) The price: Frozen, something is pending, but nothing is left at the provider
   //     and no reply is under way. The gateway waits for a message that will
   //     never come.
 //S

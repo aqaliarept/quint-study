@@ -2,7 +2,7 @@
 // 17.1 is in logic.qnt, 17.2 in this file.
 // Run: ./check 17.1   then   ./check 17.2
 module gate {
-  pure val Pods = Set(1, 2)
+  pure val ServiceInstances = Set(1, 2)
 
   // The types and the function answer are in logic.qnt (exercise 17.1).
   import logic.* from "./logic"
@@ -10,15 +10,15 @@ module gate {
 
   type State = {
     leaseOwner: int, leaseEpoch: int,    // the election
-    localEpoch: int -> int,              // what each pod was given
-    row: Row,                            // the database
-    grantedTo: int,                      // pod that got the latest token
+    localEpoch: int -> int,              // what each service instance was given
+    record: ResourceRecord,                            // the database
+    grantedTo: int,                      // service instance that got the latest token
   }
   var s: State
 
   action init = s' = {
-    leaseOwner: 0, leaseEpoch: 0, localEpoch: Pods.mapBy(_ => 0),
-    row: { epoch: 0, counter: 0, phase: Idle }, grantedTo: 0
+    leaseOwner: 0, leaseEpoch: 0, localEpoch: ServiceInstances.mapBy(_ => 0),
+    record: { epoch: 0, counter: 0, phase: Idle }, grantedTo: 0
   }
 
   action elect(p) = all {
@@ -28,45 +28,45 @@ module gate {
   }
   action expire = all { s.leaseOwner != 0, s' = { ...s, leaseOwner: 0 } }
 
-  // 17.2 (a): pod p registers its epoch in the database, so that the database
-  // refuses older leaders. The row never goes back to an older epoch.
+  // 17.2 (a): service instance p registers its epoch in the database, so that the database
+  // refuses older leaders. The resource record never goes back to an older epoch.
   // A request of an older leader may still be running at this moment.
   action activate(p) = all {
-    s.localEpoch.get(p) > s.row.epoch,
-    s' = { ...s, row: { ...s.row, epoch: s.localEpoch.get(p) } },
+    s.localEpoch.get(p) > s.record.epoch,
+    s' = { ...s, record: { ...s.record, epoch: s.localEpoch.get(p) } },
   }
 
   action request(p) = all {
-    s.localEpoch.get(p) > 0, s.row.counter < 3,
-    match answer(s.row, s.localEpoch.get(p)) {
-      | Granted(n) => s' = { ...s, row: { ...s.row, counter: n, phase: Busy }, grantedTo: p }
+    s.localEpoch.get(p) > 0, s.record.counter < 3,
+    match answer(s.record, s.localEpoch.get(p)) {
+      | Granted(n) => s' = { ...s, record: { ...s.record, counter: n, phase: Busy }, grantedTo: p }
       | _ => s' = s     // refused: nothing changes
     },
   }
-  action complete = all { s.row.phase == Busy, s' = { ...s, row: { ...s.row, phase: Idle } } }
+  action complete = all { s.record.phase == Busy, s' = { ...s, record: { ...s.record, phase: Idle } } }
 
   action step = {
-    nondet p = Pods.oneOf()
+    nondet p = ServiceInstances.oneOf()
     any { elect(p), expire, activate(p), request(p), complete, s' = s }
   }
 
   // 17.2 (b): a leader that was already replaced holds the latest token,
   // and its request is still running.
   observation grantInGap = and {
-    s.row.phase == Busy,
-    Pods.exists(p => p == s.grantedTo and s.localEpoch.get(p) < s.leaseEpoch),
+    s.record.phase == Busy,
+    ServiceInstances.exists(p => p == s.grantedTo and s.localEpoch.get(p) < s.leaseEpoch),
   }
 
   // 17.2 (c): the database never holds an epoch that the election did not issue.
-  invariant onlyIssuedEpochs = s.row.epoch <= s.leaseEpoch
+  invariant onlyIssuedEpochs = s.record.epoch <= s.leaseEpoch
 
-  // The forbidden shortcut: after StaleLeader, a pod invents its own new epoch.
+  // The forbidden shortcut: after StaleLeader, a service instance invents its own new epoch.
   action selfPromote(p) = all {
-    s.localEpoch.get(p) > 0, s.localEpoch.get(p) < s.row.epoch, s.row.epoch < 4,
-    s' = { ...s, localEpoch: s.localEpoch.set(p, s.row.epoch + 1), row: { ...s.row, epoch: s.row.epoch + 1 } },
+    s.localEpoch.get(p) > 0, s.localEpoch.get(p) < s.record.epoch, s.record.epoch < 4,
+    s' = { ...s, localEpoch: s.localEpoch.set(p, s.record.epoch + 1), record: { ...s.record, epoch: s.record.epoch + 1 } },
   }
   action selfPromoteStep = {
-    nondet p = Pods.oneOf()
+    nondet p = ServiceInstances.oneOf()
     any { step, selfPromote(p) }
   }
 }

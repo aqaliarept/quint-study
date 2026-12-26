@@ -8,7 +8,7 @@ module provisioning {
   import types.* from "./types"
   export types.*
 
-  const Pods: Set[int]
+  const ServiceInstances: Set[int]
   const Resources: Set[str]
   const MaxEpoch: int
   const MaxAttempt: int
@@ -17,12 +17,12 @@ module provisioning {
     .map(((r, a)) => { resource: r, attempt: a })
 
   type State = {
-    // Kubernetes
+    // the coordination service (Kubernetes)
     leaseOwner: int, leaseEpoch: int,
-    // pods
+    // service instances
     localEpoch: int -> int,
-    // PostgreSQL
-    dbEpoch: int, rows: str -> Row,
+    // the database (PostgreSQL)
+    dbEpoch: int, records: str -> ResourceRecord,
     // network
     ready: Set[Token], inFlight: Set[Token], ok: Set[Token], failed: Set[Token],
     // the provider
@@ -31,8 +31,8 @@ module provisioning {
   var s: State
 
   pure val initial: State = {
-    leaseOwner: 0, leaseEpoch: 0, localEpoch: Pods.mapBy(_ => 0), dbEpoch: 0,
-    rows: Resources.mapBy(_ => { phase: Idle, attempt: 0 }),
+    leaseOwner: 0, leaseEpoch: 0, localEpoch: ServiceInstances.mapBy(_ => 0), dbEpoch: 0,
+    records: Resources.mapBy(_ => { phase: Idle, attempt: 0 }),
     ready: Set(), inFlight: Set(), ok: Set(), failed: Set(),
     created: Resources.mapBy(_ => 0),
   }
@@ -53,12 +53,12 @@ module provisioning {
   }
 
   action reserve(p, r) = {
-    val row = s.rows.get(r)
-    val n = row.attempt + 1
+    val record = s.records.get(r)
+    val n = record.attempt + 1
     all {
       s.localEpoch.get(p) > 0, s.localEpoch.get(p) == s.dbEpoch,
-      row.phase == Idle, row.attempt < MaxAttempt,
-      s' = { ...s, rows: s.rows.set(r, { phase: Busy, attempt: n }),
+      record.phase == Idle, record.attempt < MaxAttempt,
+      s' = { ...s, records: s.records.set(r, { phase: Busy, attempt: n }),
              ready: s.ready.union(Set({ resource: r, attempt: n })) },
     }
   }
@@ -79,22 +79,22 @@ module provisioning {
     s' = { ...s, inFlight: s.inFlight.exclude(Set(t)), failed: s.failed.union(Set(t)) },
   }
 
-  // Is t the operation that its row is waiting for?
+  // Is t the operation that its resource record is waiting for?
   def isPending(t) = {
-    val row = s.rows.get(t.resource)
-    row.phase.in(Set(Busy, Unknown)) and row.attempt == t.attempt
+    val record = s.records.get(t.resource)
+    record.phase.in(Set(Busy, Unknown)) and record.attempt == t.attempt
   }
 
   action confirmSuccess(t) = all {
     isPending(t), s.ok.contains(t),
     s' = { ...s, ok: s.ok.exclude(Set(t)),
-           rows: s.rows.set(t.resource, { phase: Created, attempt: t.attempt }) },
+           records: s.records.set(t.resource, { phase: Created, attempt: t.attempt }) },
   }
 
   action confirmFailure(t) = all {
     isPending(t), s.failed.contains(t),
     s' = { ...s, failed: s.failed.exclude(Set(t)),
-           rows: s.rows.set(t.resource, { phase: Idle, attempt: t.attempt }) },
+           records: s.records.set(t.resource, { phase: Idle, attempt: t.attempt }) },
   }
 
   action loseGrant(t) = all { s.ready.contains(t), s' = { ...s, ready: s.ready.exclude(Set(t)) } }
@@ -105,12 +105,12 @@ module provisioning {
   }
 
   action timeout(r) = all {
-    s.rows.get(r).phase == Busy,
-    s' = { ...s, rows: s.rows.setBy(r, row => { ...row, phase: Unknown }) },
+    s.records.get(r).phase == Busy,
+    s' = { ...s, records: s.records.setBy(r, record => { ...record, phase: Unknown }) },
   }
 
   action step = {
-    nondet p = Pods.oneOf()
+    nondet p = ServiceInstances.oneOf()
     nondet r = Resources.oneOf()
     nondet t = Tokens.oneOf()
     any {
@@ -121,8 +121,8 @@ module provisioning {
   }
 
   action unsafeReset(r) = all {
-    s.rows.get(r).phase == Unknown,
-    s' = { ...s, rows: s.rows.setBy(r, row => { ...row, phase: Idle }) },
+    s.records.get(r).phase == Unknown,
+    s' = { ...s, records: s.records.setBy(r, record => { ...record, phase: Idle }) },
   }
 
   action unsafeStep = {
@@ -138,15 +138,15 @@ module provisioning {
   observation activationGap = s.leaseEpoch > s.dbEpoch and s.dbEpoch > 0
 
   observation isolatedFailure =
-    s.rows.get("vm").phase == Unknown and s.rows.get("disk").phase == Created
+    s.records.get("vm").phase == Unknown and s.records.get("disk").phase == Created
 }
 
-// The configuration of the requirements: two pods, two resources, two epochs, two attempts.
+// The configuration of the requirements: two service instances, two resources, two epochs, two attempts.
 module p2r2 {
-  import provisioning(Pods = Set(1, 2), Resources = Set("vm", "disk"), MaxEpoch = 2, MaxAttempt = 2).*
+  import provisioning(ServiceInstances = Set(1, 2), Resources = Set("vm", "disk"), MaxEpoch = 2, MaxAttempt = 2).*
 }
 
 // R10: the same protocol with one resource, "vm".
 module p2r1 {
-  import provisioning(Pods = Set(1, 2), Resources = Set("vm"), MaxEpoch = 2, MaxAttempt = 2).*
+  import provisioning(ServiceInstances = Set(1, 2), Resources = Set("vm"), MaxEpoch = 2, MaxAttempt = 2).*
 }

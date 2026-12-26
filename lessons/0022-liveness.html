@@ -36,7 +36,16 @@ State 3: Stuttering
 <p>To exclude such executions, state a <dfn id="term-fairness-assumption">fairness assumption</dfn> explicitly, an assumption that some enabled step eventually happens:</p>
 <pre><code class="language-quint">temporal goal = work.weakFair(x) implies eventually(done)
 </code></pre>
-<p><strong>Weak fairness.</strong> <dfn id="term-weak-fairness">Weak fairness</dfn> of <code>work</code> (<a href="https://quint.sh/docs/lang#fairness">Quint manual</a>) means: if <code>work</code> stays enabled forever, it eventually happens. The argument <code>x</code> names the state variables that <code>work</code> must change for a step to count as progress. With one variable <code>phase</code>, write <code>work.weakFair(phase)</code>. With several variables the argument is a <dfn id="term-tuple">tuple</dfn>, a group of a fixed number of values (lesson 26); this course needs only one. Fairness is an assumption about the environment, and Quint does not check it. Assume it only for steps you control. Your own timer firing is such a step. A reply from the provider is not.</p>
+<p><strong>Weak fairness.</strong> <dfn id="term-weak-fairness">Weak fairness</dfn> of <code>work</code> (<a href="https://quint.sh/docs/lang#fairness">Quint manual</a>) means: if <code>work</code> stays enabled forever, it eventually happens. The argument <code>x</code> names the state variables that <code>work</code> must change for a step to count as progress. With one variable <code>phase</code>, write <code>work.weakFair(phase)</code>. With several variables the argument is a <dfn id="term-tuple">tuple</dfn>, a group of a fixed number of values (lesson 26); this course needs only one. Fairness is an assumption about the environment, and Quint does not check it. Assume it only for steps that the service instances control. A service instance&#39;s own timer firing is such a step. A reply from the provider is not.</p>
+<p><strong>Model assumptions.</strong> The model of this lesson keeps only the phase of the resource record, and it assumes:</p>
+<ul>
+<li>one resource, so one resource record;</li>
+<li>the service instances, the network and the provider are not modelled. <code>confirm</code> stands for a service instance reading a success reply, and it is enabled in <code>Busy</code> and <code>Unknown</code>;</li>
+<li>the provider never refuses, so the resource record never returns to <code>Idle</code>;</li>
+<li>the only fault is the timeout; a lost reply is a <code>confirm</code> that never happens;</li>
+<li><code>stay</code> is a stuttering step, so the model may stop changing in any state;</li>
+<li><strong>fairness is a model assumption too.</strong> Which steps the model may assume to happen eventually is part of the model. Exercise 22.1 asks you to decide it.</li>
+</ul>
 <h2>Exercise</h2>
 <section class="exercise"><h3>Exercise 22.1: Two liveness properties and one that fails</h3><ol>
 <li><p>Open <code>exercises/22/liveness.qnt</code> and write the temporal properties <code>settles</code>, <code>hopeful</code> and <code>createdIsFinal</code>. One of them must be false.</p>
@@ -60,7 +69,7 @@ State 3: Stuttering
 temporal hopeful = progress.weakFair(phase) implies eventually(phase == Created)
 temporal createdIsFinal = always(phase == Created implies always(phase == Created))
 </code></pre>
-<p><strong>Idea.</strong> The assumption <code>progress.weakFair(phase)</code> assumes that our own steps, <code>reserve</code> and <code>timeout</code>, eventually happen while they stay enabled. Nothing is assumed about <code>confirm</code>, because the provider&#39;s reply can be lost.</p>
+<p><strong>Idea.</strong> The assumption <code>progress.weakFair(phase)</code> assumes that the steps of the service instances, <code>reserve</code> and <code>timeout</code>, eventually happen while they stay enabled. Nothing is assumed about <code>confirm</code>, because the provider&#39;s reply can be lost.</p>
 <p><strong>Why <code>settles</code> holds.</strong> In <code>Idle</code>, <code>reserve</code> stays enabled until it happens, so the phase becomes <code>Busy</code>. In <code>Busy</code>, <code>timeout</code> stays enabled until either <code>timeout</code> fires (<code>Unknown</code>) or <code>confirm</code> fires (<code>Created</code>). Both end states satisfy the property.</p>
 <p><strong>Why <code>hopeful</code> fails.</strong> TLC reports these states:</p>
 <ol>

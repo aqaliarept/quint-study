@@ -3,7 +3,7 @@
 module retry {
   type Phase = Idle | Busy | Unknown | Created
 
-  var phase: Phase    // our database
+  var phase: Phase    // the resource record in the database
   var waiting: bool   // is a request still on its way to the provider?
   var created: int    // the provider
 
@@ -14,7 +14,7 @@ module retry {
     phase' = Busy, waiting' = true, created' = created,
   }
 
-  // The provider creates the resource and we hear about it.
+  // The provider creates the resource, and its reply reaches a service instance.
   action createOk = all {
     phase == Busy, waiting,
     phase' = Created, waiting' = false, created' = created + 1,

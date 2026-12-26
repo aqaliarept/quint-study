@@ -98,7 +98,7 @@ Learn Quint on real-world examples (lost messages, frozen and returning machines
 - [Amazon Builders' Library: Leader election](https://aws.amazon.com/builders-library/leader-election-in-distributed-systems/) and [Making retries safe](https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/)
   Use for: lessons 9, 19 and 23.
 - [Kubernetes: force-deleting StatefulSet pods](https://kubernetes.io/docs/tasks/run-application/force-delete-stateful-set-pod/) and [API concepts](https://kubernetes.io/docs/reference/using-api/api-concepts/)
-  A deleted pod object does not mean a stopped process. Use for: lesson 9.
+  A deleted pod object does not mean a stopped service instance. Use for: lesson 9.
 - [PostgreSQL: explicit locking](https://www.postgresql.org/docs/current/explicit-locking.html)
   Advisory and row locks end with the session. Use for: lesson 15.
 - [PostgreSQL: synchronous replication](https://www.postgresql.org/docs/current/warm-standby.html#SYNCHRONOUS-REPLICATION)
@@ -138,6 +138,8 @@ Lesson Markdown supports these blocks besides normal Markdown:
 - ```` ```quiz ````: `Q:` question, `C:` optional name of a code block to show, `-` wrong option, `*` correct option, `W:` explanation. All options of a question must have the same number of words.
 - ```` ```trace ````: a JSON list of steps `{"a": action, "s": changed fields, "n": note, "bad": ["field"]}`.
 - ```` ```fsm ````: a JSON state diagram, described at the top of `course-src/site/fsm.mjs`.
+- ```` ```seq ````: a JSON sequence diagram, described at the top of `course-src/site/seq.mjs`.
+- ```` ```map ````: a JSON map of the parts of the system and the state each part holds, described at the top of `course-src/site/map.mjs`. Lesson 1 draws the first one; a lesson that adds a part draws it again with the new parts in colour.
 - `:::exercise N.M Title` … `:::`: an exercise box. Write each step as a numbered item with its full command and a paragraph that starts with `**Expected:**`.
 - `:::example Title` … `:::`: an example box. Not inside an exercise or a note.
 - `:::note Title` … `:::`: a note box.

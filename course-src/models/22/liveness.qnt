@@ -10,14 +10,14 @@ module liveness {
   action stay = phase' = phase
 
   // After a timeout the confirmation may never come, so `confirm` is not
-  // something we may assume. `progress` is what our own code does.
+  // something the model may assume. `progress` is what the service instances do on their own.
   action progress = any { reserve, timeout }
   action step = any { reserve, confirm, timeout, stay }
 
   // Given: too strong even without faults, because nobody is forced to move.
   temporal noAssumptions = eventually(phase == Created or phase == Unknown)
 
-  // (a) Assuming weak fairness of `progress`, we eventually reach Created or
+  // (a) Assuming weak fairness of `progress`, the resource record eventually reaches Created or
   //     Unknown. Pattern: A.weakFair(phase) implies eventually(...)
 //S
   temporal settles = progress.weakFair(phase) implies eventually(phase == Created or phase == Unknown)

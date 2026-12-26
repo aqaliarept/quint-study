@@ -1,5 +1,5 @@
 // Exercise 24.2: no leader at all.
-// Two equal workers compete for one database row. There is no lease and no
+// Two equal workers compete for one database resource record. There is no lease and no
 // epoch. Write `reserve`, then let TLC decide whether this is safe.
 // Run: ./check 24.2
 module leaderless {
@@ -9,7 +9,7 @@ module leaderless {
   type Phase = Idle | Busy | Unknown | Created
   type State = {
     phase: Phase, counter: int, active: int,
-    worker: int,        // who made the latest reservation
+    worker: int,        // the worker that made the latest reservation
     ready: Set[int], inFlight: Set[int], ok: Set[int], failed: Set[int], created: int,
   }
   var s: State
@@ -19,7 +19,7 @@ module leaderless {
     ready: Set(), inFlight: Set(), ok: Set(), failed: Set(), created: 0
   }
 
-  // Worker w reserves the row in one transaction and receives a new token,
+  // Worker w reserves the resource record in one transaction and receives a new token,
   // the same way as the leader did in lesson 19, but with no lease to check.
   // Record w in `worker`, and keep counter < 3 so the model stays finite.
   action reserve(w) = all {

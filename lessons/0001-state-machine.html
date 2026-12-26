@@ -10,78 +10,79 @@
 <main>
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 1 of 27</p>
 <h1>Modeling a protocol as a state machine</h1>
-<p><em>After this lesson you can write a provisioning protocol that runs.</em></p>
-<p><strong>What Quint is.</strong> Quint is a specification language for systems that change state over time. You describe the system&#39;s <dfn id="term-state">state</dfn>: the values it stores at one moment. You also describe its allowed <dfn id="term-transition">transitions</dfn>: the changes from one state to the next. The tools check the model against the <dfn id="term-property">properties</dfn> you require, which are conditions that the system must satisfy.</p>
-<p>The tools work in two ways. A <dfn id="term-simulation">simulation</dfn> (<code>quint run</code>) runs random executions of the model. A full check (<code>quint verify</code>) visits every <dfn id="term-reachable-state">reachable state</dfn>. A reachable state is a state that some sequence of transitions leads to from the start.</p>
+<p><em>After this lesson you can write a small state machine in Quint, run it, and check every state it can reach.</em></p>
+<p><strong>What Quint is.</strong> Quint is a language for specifying and checking distributed protocols: consensus algorithms, replication, leader election, and protocols such as the provisioning protocol of this course. In such a protocol several components act at the same time, and any of them can crash or lose a message at any moment. A bug can need a rare order of events, which tests seldom produce and which can still happen in production. Teams that build these protocols write a Quint model of the protocol and let the tools search all orders of events for one that breaks it. Published examples are the specifications of the Malachite and ChonkyBFT consensus protocols and of the CometBFT mempool (lesson 11).</p>
+<p>Quint uses the logic of TLA+, Leslie Lamport&#39;s language for the same purpose, with a syntax close to a programming language. A model describes the system&#39;s <dfn id="term-state">state</dfn>: the values it stores at one moment. It also describes the allowed <dfn id="term-transition">transitions</dfn>: the changes from one state to the next. The tools check the model against the <dfn id="term-property">properties</dfn> you require, which are conditions that the system must satisfy.</p>
+<p>The tools work in two ways. A <dfn id="term-simulation">simulation</dfn> (<code>quint run</code>) runs random executions of the model. <dfn id="term-model-checking">Model checking</dfn> (<code>quint verify</code>) visits every <dfn id="term-reachable-state">reachable state</dfn>. A reachable state is a state that some sequence of transitions leads to from the start. When model checking finds no violation, the property holds in every state of that model. This is a proof for the sizes that the model fixes, for example two service instances and three requests, and not for every size.</p>
 <p><strong>Running example.</strong> The course models a service that creates cloud resources such as VMs, disks and databases. Creating resources on request is called <dfn id="term-provisioning">provisioning</dfn>. Creating one has a cost and side effects, so a duplicate create is a real bug. The model starts as a single lock here and is extended in each lesson. In lesson 27 it becomes a complete provisioning protocol.</p>
 <p><strong>Why provisioning is hard.</strong> A provisioning service depends on two components that it cannot make reliable.</p>
-<p><em>1. The runtime environment.</em> The service runs as several <dfn id="term-pod">pods</dfn> on a cloud-native platform such as Kubernetes. A pod is one running copy of the service program, with its own memory. The platform itself fails:</p>
+<p><em>1. The runtime environment.</em> A <dfn id="term-service-instance">service instance</dfn> is one running copy of the service program, with its own memory. The service runs as several service instances at the same time, for three reasons:</p>
 <ul>
-<li>Pods are restarted, rescheduled or killed at any time, and lose their memory (lessons 7 and 20).</li>
-<li><dfn id="term-leader-election">Leader election</dfn> picks one pod, the <dfn id="term-leader">leader</dfn>, to do the work. The leader holds a lease. A leader that is paused, or cut off from the others by a network partition, keeps acting after its lease expires. So two replicas can act as leader at once (lessons 9, 12 and 18).</li>
-<li>A pod deleted from the Kubernetes API <a href="https://kubernetes.io/docs/tasks/run-application/force-delete-stateful-set-pod/">may still be running</a> (lesson 9).</li>
-<li>Database locks end with the session. A failover from the primary to a standby can lose committed rows when the database uses asynchronous replication (lessons 15 and 25).</li>
+<li><strong>Availability.</strong> With a single service instance, the service stops whenever that instance crashes, its machine fails, or it is replaced during a deployment. With several service instances, the others continue the work.</li>
+<li><strong>Updates without downtime.</strong> A new version is rolled out one service instance at a time, so service instances of the old and the new version run side by side for a while.</li>
+<li><strong>Load.</strong> One service instance can handle only a limited number of requests. More service instances handle more.</li>
+</ul>
+<p>The price is that several service instances can work on the same resource at the same time, and each of them can fail on its own. Most of this course is about keeping that safe.</p>
+<p>The service instances run on a cloud-native platform such as Kubernetes. Kubernetes runs each service instance in a <dfn id="term-pod">pod</dfn>, its unit for running containers on a machine. The platform itself fails:</p>
+<ul>
+<li>Service instances are restarted, rescheduled or killed at any time, and lose their memory (lessons 7 and 20).</li>
+<li><dfn id="term-leader-election">Leader election</dfn> picks one service instance, the <dfn id="term-leader">leader</dfn>, to do the work. The leader holds a <dfn id="term-lease">lease</dfn>: a lock with an expiry time, which the leader must renew before it expires. A leader that is paused, or cut off from the other service instances by the network, keeps acting after its lease expires. So two service instances can act as leader at once (lessons 9, 12 and 18).</li>
+<li>A service instance whose pod was deleted from the Kubernetes API <a href="https://kubernetes.io/docs/tasks/run-application/force-delete-stateful-set-pod/">may still be running</a> (lesson 9).</li>
+<li>Even the database has limits. A database lock ends when the connection of the service instance that holds it ends (lesson 15), and switching to a copy of the database after a crash can lose recent writes (lesson 25).</li>
 </ul>
 <p><em>2. The cloud provider API.</em> Every create is a network call to a system the service does not control:</p>
 <ul>
 <li>A timeout or a lost reply does not tell whether the resource was created (lessons 6, 7 and 21).</li>
-<li>A request can still take effect after the caller stops waiting for it (lesson 18).</li>
-<li>A retry of a create that succeeded creates a duplicate, unless the API gives one of two protections (lessons 2 and 23):<ul>
-<li>an <dfn id="term-idempotency-key">idempotency key</dfn> (<a href="https://docs.aws.amazon.com/AWSEC2/latest/APIReference/Run_Instance_Idempotency.html">AWS documentation</a>): a retry with the same key returns the original result;</li>
-<li>a <dfn id="term-unique-resource-key">unique resource key</dfn>, such as a name the provider enforces: a second create fails with an &quot;already exists&quot; error, and the service must look the resource up and confirm that it created it before using it.</li>
+<li>A request can still take effect after the service instance that sent it stops waiting for it (lesson 18).</li>
+<li>A create request can succeed while its reply is lost. A retry of that request then creates a second resource (lessons 2 and 23).</li>
+<li>Reads are <dfn id="term-eventual-consistency">eventually consistent</dfn> (<a href="https://docs.aws.amazon.com/ec2/latest/devguide/eventual-consistency.html">AWS documentation</a>): a read can return old data for some time after a write. A describe call right after a create can return <code>NotFound</code> for a resource that exists, so <code>NotFound</code> is not proof of absence. AWS recommends retrying such reads, with a longer wait after each attempt (lessons 21 and 22).</li>
 </ul>
-</li>
-<li>Reads are <dfn id="term-eventual-consistency">eventually consistent</dfn> (<a href="https://docs.aws.amazon.com/ec2/latest/devguide/eventual-consistency.html">AWS documentation</a>): a read can return old data for some time after a write. A describe call right after a create can return <code>NotFound</code> for a resource that exists, so <code>NotFound</code> is not proof of absence. AWS recommends retrying such reads with exponential backoff (lessons 21 and 22).</li>
-</ul>
-<p><strong>Terms used in this overview.</strong></p>
+<h2>The parts of the system</h2>
+<p>The course uses one name for each part of the system, and the same name in every lesson:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
-<th>Term</th>
-<th>Meaning</th>
+<th>Part</th>
+<th>Role in the system</th>
 </tr>
 </thead>
 <tbody><tr>
-<td><dfn id="term-lease">lease</dfn></td>
-<td>a lock with an expiry time; the leader must renew it before it expires</td>
+<td>the <dfn id="term-service">service</dfn></td>
+<td>the program that the course models. It gets the task to provision a resource and creates the resource at the provider.</td>
 </tr>
 <tr>
-<td><dfn id="term-network-partition">network partition</dfn></td>
-<td>a network fault that cuts some pods off from the others</td>
+<td>a service instance</td>
+<td>one running copy of the service, with its own memory. A restart erases the memory. Several service instances run at the same time, for the reasons above.</td>
 </tr>
 <tr>
-<td><dfn id="term-replica">replica</dfn></td>
-<td>a running copy of the same service</td>
+<td>the <dfn id="term-database">database</dfn></td>
+<td>stores the state of the service that must survive a restart of a service instance. The models treat it as one durable store: a change that it has committed is never lost. Lesson 25 examines this assumption.</td>
 </tr>
 <tr>
-<td><dfn id="term-session">session</dfn></td>
-<td>a client&#39;s connection to the database</td>
+<td>the <dfn id="term-resource-record">resource record</dfn></td>
+<td>what the database stores about one resource. Each resource has its own resource record, and everything in it is about that resource only. Here it holds the <dfn id="term-phase">phase</dfn> of the work on the resource: <code>Idle</code>, <code>Busy</code> or <code>Created</code>. Later lessons add fields, such as a counter of the create requests for the resource (lesson 6).</td>
 </tr>
 <tr>
-<td><dfn id="term-primary">primary</dfn></td>
-<td>the database that accepts writes</td>
+<td>the <dfn id="term-provider">provider</dfn></td>
+<td>the cloud provider&#39;s API, which creates the resources. The service does not control it.</td>
 </tr>
 <tr>
-<td><dfn id="term-standby">standby</dfn></td>
-<td>a copy of the database that receives the primary&#39;s changes</td>
-</tr>
-<tr>
-<td><dfn id="term-failover">failover</dfn></td>
-<td>switching the service from the primary to a standby</td>
-</tr>
-<tr>
-<td><dfn id="term-commit">commit</dfn></td>
-<td>a database write that the database has confirmed as final</td>
-</tr>
-<tr>
-<td><dfn id="term-asynchronous-replication">asynchronous replication</dfn></td>
-<td>the standby receives each commit only after the primary has confirmed it</td>
-</tr>
-<tr>
-<td><dfn id="term-exponential-backoff">exponential backoff</dfn></td>
-<td>a wait between attempts that doubles after each failure</td>
+<td>the <dfn id="term-network">network</dfn></td>
+<td>carries the <dfn id="term-request">requests</dfn> of a service instance to the provider and the <dfn id="term-reply">replies</dfn> back. It can lose and delay them.</td>
 </tr>
 </tbody></table></div>
+<figure class="fsm map"><svg viewBox="0 0 720 200" role="img" aria-label="The parts of the system in lesson 1: a service instance, the database and the provider"><defs><marker id="map0-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map0-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map0-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="e " d="M199.3,100.0 L284.8,76.1" marker-end="url(#map0-a)"/><path class="e " d="M199.6,115.0 L535.0,115.0" marker-end="url(#map0-a)"/><path class="e " d="M535.0,135.0 L199.6,135.0" marker-end="url(#map0-a)"/><g class="n part "><rect x="20.39999999999999" y="100" width="179.20000000000002" height="50" rx="8"/><text class="name" x="110" y="121" text-anchor="middle">Service instance</text><text class="sub" x="110" y="138" text-anchor="middle">a copy of the service</text></g><g class="n part "><rect x="284.8" y="15.5" width="150.4" height="79" rx="8"/><text class="name" x="360" y="36.5" text-anchor="middle">Database</text><text class="sub" x="360" y="53.5" text-anchor="middle">survives restarts</text><path class="sep" d="M292.8,61.5 L427.20000000000005,61.5"/><text class="item " x="298.8" y="76.5">record: phase</text></g><g class="n part "><rect x="535" y="85.5" width="130" height="79" rx="8"/><text class="name" x="600" y="106.5" text-anchor="middle">Provider</text><text class="sub" x="600" y="123.5" text-anchor="middle">the cloud API</text><path class="sep" d="M543,131.5 L657,131.5"/><text class="item " x="549" y="146.5">created</text></g><text class="lbl " x="242.0" y="81.0" text-anchor="middle"><tspan x="242.0" dy="0">reserve</tspan></text><text class="lbl " x="367.3" y="108.0" text-anchor="middle"><tspan x="367.3" dy="0">create request</tspan></text><text class="lbl " x="367.3" y="158.0" text-anchor="middle"><tspan x="367.3" dy="0">reply</tspan></text></svg><figcaption><strong>The parts of the system.</strong> A service instance runs the code of the service. It records the phase of the work in the resource record in the database, and it asks the provider to create the resource. The provider holds what really exists. The lists under each name are the parts of the state that the model of lesson 1 keeps.</figcaption></figure>
+
+
+
+<p>Later lessons add parts to this map: the network as a part of its own (lesson 6), the coordination service that elects the leader (lesson 9), the gateway (lesson 18), the operator (lesson 21) and workers (lesson 24). Each lesson that adds a part shows the map again, with the new parts in colour.</p>
+<p><strong>Model assumptions.</strong> A model leaves out most of the real system. Each lesson lists what its model assumes, so that you know which conclusions carry over to the real system. The model of exercise 1.1 assumes:</p>
+<ul>
+<li>one resource, so one resource record;</li>
+<li>one service instance, which never fails;</li>
+<li>one create request, and the step <code>create</code> covers the request, the creation at the provider and the reply. Nothing can happen in between, and nothing gets lost. Lesson 6 splits this step, and lesson 7 adds the faults.</li>
+</ul>
+<h2>From the system to a model</h2>
 <p><strong>Requirement.</strong> A robust provisioning protocol must stay correct when any of these failures happens, in any order, together with the others. It must never create a resource twice, and never lose track of one it created. The number of combinations is too large to check by hand or by testing. Quint models each failure as an <dfn id="term-action">action</dfn>, one kind of step that the system can take. It checks the <dfn id="term-invariant">invariants</dfn> against all orders in which the actions can happen. An invariant is a property that must hold in every reachable state.</p>
 <p><strong>Structure of a model.</strong> Every Quint model defines three things:</p>
 <ul>
@@ -237,7 +238,7 @@ action create = all {
   created&#39; = created + 1,
 }
 </code></pre>
-<p><strong>Idea.</strong> Each action has one guard and assigns both variables. <code>reserve</code> changes only our database, so <code>created</code> keeps its value. <code>create</code> is the step in which the provider makes the resource, so it is the only action that increments <code>created</code>.</p>
+<p><strong>Idea.</strong> Each action has one guard and assigns both variables. <code>reserve</code> changes only the resource record in the database, so <code>created</code> keeps its value. <code>create</code> is the step in which the provider makes the resource, so it is the only action that increments <code>created</code>.</p>
 <p><strong>What the check tests.</strong> Four scenarios: <code>reserve</code> leads from <code>Idle</code> to <code>Busy</code> with <code>created == 0</code>; <code>create</code> is disabled in the initial state; <code>reserve</code> then <code>create</code> ends in <code>Created</code> with <code>created == 1</code>; <code>reserve</code> is disabled in <code>Created</code>. Without the guard <code>phase == Busy</code>, the second scenario fails. Without <code>phase == Idle</code>, the fourth fails.</p>
 <p><strong>Result.</strong> TLC finds 3 distinct states. No action is enabled in <code>Created</code>, so every trace of <code>quint run</code> has 3 states (<code>Trace length statistics: max=3, min=3</code>).</p>
 </details></section>
@@ -316,7 +317,7 @@ action step = any { reserve, create }   // fix 2: was `reserve or create`
 
 
 <section class="exercise"><h3>Exercise 1.3: Write an action from scratch</h3><ol>
-<li><p>Open <code>exercises/01/destroy.qnt</code> and add the action <code>destroy</code>: it removes the resource and returns the row to <code>Idle</code>.</p>
+<li><p>Open <code>exercises/01/destroy.qnt</code> and add the action <code>destroy</code>: it removes the resource and returns the resource record to <code>Idle</code>.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 1.3

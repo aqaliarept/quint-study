@@ -4,20 +4,20 @@
 // 2. Write reserve and complete for the durable version, used by `step`.
 // Run: ./check 15.1
 module dblock {
-  pure val Pods = Set(1, 2)
-  type Row = Idle | Busy | Done
+  pure val ServiceInstances = Set(1, 2)
+  type ResourceRecord = Idle | Busy | Done
 
   type State = {
-    row: Row,             // committed state of the row
+    record: ResourceRecord,             // committed state of the resource record
     lockedBy: int,        // who holds the row lock, 0 = nobody
-    maySend: Set[int],    // pods that BELIEVE they may send
+    maySend: Set[int],    // service instances that BELIEVE they may send
     inFlight: Set[int], ok: Set[int],
     attempts: int, created: int,
   }
   var s: State
 
   action init = s' = {
-    row: Idle, lockedBy: 0, maySend: Set(), inFlight: Set(), ok: Set(), attempts: 0, created: 0
+    record: Idle, lockedBy: 0, maySend: Set(), inFlight: Set(), ok: Set(), attempts: 0, created: 0
   }
 
   // --- the network, the same for both versions ---
@@ -35,38 +35,38 @@ module dblock {
 
   // --- version 1: one transaction around everything ---
   action lockAndGo(p) = all {
-    s.lockedBy == 0, s.row == Idle, s.attempts < 3,
+    s.lockedBy == 0, s.record == Idle, s.attempts < 3,
     s' = { ...s, lockedBy: p, maySend: s.maySend.union(Set(p)), attempts: s.attempts + 1 },
   }
   action finishAndUnlock(p) = all {
     s.lockedBy == p, s.ok.contains(p),
-    s' = { ...s, row: Done, lockedBy: 0, ok: s.ok.exclude(Set(p)) },
+    s' = { ...s, record: Done, lockedBy: 0, ok: s.ok.exclude(Set(p)) },
   }
   action lockStep = {
-    nondet p = Pods.oneOf()
+    nondet p = ServiceInstances.oneOf()
     any { lockAndGo(p), sessionLost, send(p), apiCreate(p), finishAndUnlock(p), s' = s }
   }
 
   // --- version 2: two short transactions, nothing held in between ---
 
-  // First short transaction: pod p claims the row for its request and commits.
-  // The transaction ends here, so no lock is held while p calls the API.
+  // First short transaction: service instance p claims the resource record for its request and commits.
+  // The transaction ends here, so no lock is held while p sends its request.
   // Count each claim in attempts: the model allows at most 3.
   action reserve(p) = all {
     false, s' = { ...s }, // TODO
   }
 
-  // Second short transaction: pod p has the reply to its request and records
+  // Second short transaction: service instance p has the reply to its request and records
   // that the work is done.
   action complete(p) = all {
     false, s' = { ...s }, // TODO
   }
 
   action step = {
-    nondet p = Pods.oneOf()
+    nondet p = ServiceInstances.oneOf()
     any { reserve(p), sessionLost, send(p), apiCreate(p), complete(p), s' = s }
   }
 
   invariant noDuplicateResource = s.created <= 1
-  observation provisioned = s.row == Done   // the work can be done
+  observation provisioned = s.record == Done   // the work can be done
 }

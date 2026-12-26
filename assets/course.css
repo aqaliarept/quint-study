@@ -53,3 +53,6 @@ dfn { font-style:normal; font-weight:700; color:var(--accent); background:var(--
 :root { --ex:#3b5bb5 } @media (prefers-color-scheme:dark) { :root { --ex:#8fa8f0 } }
 .example { border:1px solid var(--line); border-left:4px solid var(--ex); border-radius:4px; padding:.2rem 1.2rem .5rem; margin:1.4rem 0 } .example-title { font:600 15px/1.4 var(--sans); color:var(--ex); margin:.7rem 0 .3rem; text-transform:none } .example pre { background:var(--wash) }
 @media print { .example { break-inside:avoid } }
+.map svg { max-width:100% } .map .part .name { font:600 14px var(--sans); fill:var(--ink) } .map .part .item { font:13px var(--mono); fill:var(--ink) }
+.map .part .item.new { fill:var(--accent); font-weight:600 } .map .part .item.gone { fill:var(--soft); text-decoration:line-through } .map .part .sep { stroke:var(--line); stroke-width:1 }
+.fsm .n.part.skip .item { fill:var(--soft) }

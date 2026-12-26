@@ -1,5 +1,5 @@
 // Exercise 12.1: the storage. It imports no other module, so it cannot read
-// the variables of the lease service. It knows only its own variables and the
+// the variables of the coordination service. It knows only its own variables and the
 // epoch e that arrives with a write. Run: ./check 12.1
 module storage {
   var highest: int      // the highest epoch accepted so far

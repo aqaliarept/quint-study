@@ -1,7 +1,7 @@
 // Capstone, exercise 27.2: a monitor for the rules about steps (R11 and R12).
 // It checks the configuration p2r2. Run: ./check 27.2
 module monitor {
-  import provisioning(Pods = Set(1, 2), Resources = Set("vm", "disk"), MaxEpoch = 2, MaxAttempt = 2) as P from "./provisioning"
+  import provisioning(ServiceInstances = Set(1, 2), Resources = Set("vm", "disk"), MaxEpoch = 2, MaxAttempt = 2) as P from "./provisioning"
 
   var prev: P::State    // the protocol state before the last step
 
@@ -13,10 +13,10 @@ module monitor {
 
   // R11: a created resource stays created.
   invariant createdIsFinal = P::Resources.forall(r =>
-    prev.rows.get(r).phase == P::Created implies now.rows.get(r).phase == P::Created)
+    prev.records.get(r).phase == P::Created implies now.records.get(r).phase == P::Created)
 
-  // R12: a row goes from Unknown to Idle only after a confirmed failure of its attempt.
+  // R12: a resource record goes from Unknown to Idle only after a confirmed failure of its attempt.
   invariant leavesUnknownOnlyOnFailure = P::Resources.forall(r =>
-    (prev.rows.get(r).phase == P::Unknown and now.rows.get(r).phase == P::Idle) implies
-      prev.failed.contains({ resource: r, attempt: prev.rows.get(r).attempt }))
+    (prev.records.get(r).phase == P::Unknown and now.records.get(r).phase == P::Idle) implies
+      prev.failed.contains({ resource: r, attempt: prev.records.get(r).attempt }))
 }

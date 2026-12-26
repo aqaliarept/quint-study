@@ -1,6 +1,6 @@
 // Exercise 12.2: time of check, time of use.
-// A proxy in front of an API that knows nothing about epochs. `proxy` checks the
-// epoch and calls the API in ONE step, and the invariant passes.
+// A proxy in front of the provider's API, which knows nothing about epochs. `proxy` checks the
+// epoch and calls the provider in ONE step, and the invariant passes.
 // Split it into validate(e) and execute(e):
 //   validate(e): e is the active epoch; e enters `checked`
 //   execute(e):  e leaves `checked`; e is appended to `log`
@@ -9,7 +9,7 @@ module toctou {
   type State = {
     active: int,         // the current epoch
     checked: Set[int],   // requests that passed the check, by epoch
-    log: List[int],      // effects at the API, in order
+    log: List[int],      // effects at the provider, in order
   }
   var s: State
 

@@ -39,7 +39,7 @@ module idempotent {
 
   action timeout = all { s.phase == Busy, s' = { ...s, phase: Unknown } }
 
-  // 23.2: the service does not know the outcome, so it sends the request again
+  // 23.2: a service instance does not know the outcome, so it sends the request again
   // with the key that keyFor gives for this new attempt. The model allows at
   // most 3 attempts.
   action retry = all {

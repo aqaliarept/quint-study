@@ -1,57 +1,57 @@
 // Exercise 20.1: "did my COMMIT succeed?"  Run: ./check 20.1
 module commit {
-  pure val Pods = Set(1, 2)
+  pure val ServiceInstances = Set(1, 2)
 
-  // What a pod's MEMORY says. A restart erases it.
+  // What a service instance's MEMORY says. A restart erases it.
   type Memory = Nothing | Asked | Unsure | MaySend | Sent | Restarted
 
   type State = {
-    row: int,               // database: whose request reserved the row, 0 = Idle
+    record: int,               // database: whose request reserved the resource record, 0 = Idle
     memory: int -> Memory,
-    sent: int,              // requests sent so far, by all pods (only for the bound)
+    sent: int,              // requests sent so far, by all service instances (only for the bound)
     inFlight: int, created: int,
   }
   var s: State
 
-  action init = s' = { row: 0, memory: Pods.mapBy(_ => Nothing), sent: 0, inFlight: 0, created: 0 }
+  action init = s' = { record: 0, memory: ServiceInstances.mapBy(_ => Nothing), sent: 0, inFlight: 0, created: 0 }
 
   def remember(p, m) = s.memory.set(p, m)
 
   action ask(p) = all { s.memory.get(p) == Nothing, s' = { ...s, memory: remember(p, Asked) } }
 
-  // The database commits, and p hears about it.
+  // The database commits, and service instance p hears about it.
   action commitOk(p) = all {
-    s.memory.get(p) == Asked, s.row == 0,
-    s' = { ...s, row: p, memory: remember(p, MaySend) },
+    s.memory.get(p) == Asked, s.record == 0,
+    s' = { ...s, record: p, memory: remember(p, MaySend) },
   }
   // The database commits, but the acknowledgement is lost.
   action commitAckLost(p) = all {
-    s.memory.get(p) == Asked, s.row == 0,
-    s' = { ...s, row: p, memory: remember(p, Unsure) },
+    s.memory.get(p) == Asked, s.record == 0,
+    s' = { ...s, record: p, memory: remember(p, Unsure) },
   }
-  // The connection breaks before the commit. To p this looks the same.
+  // The connection breaks before the commit. To service instance p this looks the same.
   action commitNeverHappened(p) = all {
     s.memory.get(p) == Asked, s' = { ...s, memory: remember(p, Unsure) },
   }
   action refused(p) = all {
-    s.memory.get(p) == Asked, s.row != 0, s' = { ...s, memory: remember(p, Nothing) },
+    s.memory.get(p) == Asked, s.record != 0, s' = { ...s, memory: remember(p, Nothing) },
   }
 
-  // (a) Pod p does not know whether its commit happened. It reconnects,
-  //     reads the row, and finds its own reservation there.
+  // (a) Service instance p does not know whether its commit happened. It reconnects,
+  //     reads the resource record, and finds its own reservation there.
   action foundMine(p) = all {
 //S
-    s.memory.get(p) == Unsure, s.row == p,
+    s.memory.get(p) == Unsure, s.record == p,
     s' = { ...s, memory: remember(p, MaySend) },
 //T
     false, s' = { ...s }, // TODO
 //E
   }
-  // (b) Pod p does not know whether its commit happened. It reads the row,
-  //     and the row is not its own reservation.
+  // (b) Service instance p does not know whether its commit happened. It reads the resource record,
+  //     and the resource record is not its own reservation.
   action foundNotMine(p) = all {
 //S
-    s.memory.get(p) == Unsure, s.row != p,
+    s.memory.get(p) == Unsure, s.record != p,
     s' = { ...s, memory: remember(p, Nothing) },
 //T
     false, s' = { ...s }, // TODO
@@ -72,7 +72,7 @@ module commit {
   }
 
   action step = {
-    nondet p = Pods.oneOf()
+    nondet p = ServiceInstances.oneOf()
     any {
       ask(p), commitOk(p), commitAckLost(p), commitNeverHappened(p), refused(p),
       foundMine(p), foundNotMine(p), send(p), apiCreate, restart(p), s' = s,
@@ -84,14 +84,14 @@ module commit {
     s.memory.get(p) == Unsure, s.sent < 2,
     s' = { ...s, memory: remember(p, Sent), sent: s.sent + 1, inFlight: s.inFlight + 1 },
   }
-  action hastyStep = { nondet p = Pods.oneOf() any { step, sendWhileUnsure(p) } }
+  action hastyStep = { nondet p = ServiceInstances.oneOf() any { step, sendWhileUnsure(p) } }
 
-  // Tempting 2: "I restarted, and the row is mine, so I carry on."
+  // Tempting 2: "I restarted, and the resource record is mine, so I carry on."
   action resumeAfterRestart(p) = all {
-    s.memory.get(p) == Restarted, s.row == p,
+    s.memory.get(p) == Restarted, s.record == p,
     s' = { ...s, memory: remember(p, MaySend) },
   }
-  action resumeStep = { nondet p = Pods.oneOf() any { step, resumeAfterRestart(p) } }
+  action resumeStep = { nondet p = ServiceInstances.oneOf() any { step, resumeAfterRestart(p) } }
 
   // (c) Resources that exist plus requests in flight: never more than one.
 //S

@@ -36,7 +36,7 @@ module faults {
 
   // --- 7.1: three faults ---
 
-  // The process crashes after the database commit and before it sends the request.
+  // A service instance crashes after the database commit and before it sends the request.
   action loseGrant(t) = all {
 //S
     s.ready.contains(t),
@@ -46,8 +46,8 @@ module faults {
 //E
   }
 
-  // The reply to request t is lost in the network, or the process crashes
-  // while it waits for the reply.
+  // The reply to request t is lost in the network, or the service instance that waits
+  // for it crashes.
   action loseReply(t) = all {
 //S
     s.ok.contains(t) or s.failed.contains(t),
@@ -57,7 +57,7 @@ module faults {
 //E
   }
 
-  // The service stops waiting for the reply.
+  // A service instance stops waiting for the reply.
   action timeout = all {
 //S
     s.phase == Busy,
@@ -79,7 +79,7 @@ module faults {
 //E
   }
 
-  // The service reads a refusal for request t.
+  // A service instance reads a refusal for request t.
   action confirmFailure(t) = all {
 //S
     t == s.active, s.failed.contains(t), s.phase.in(Set(Busy, Unknown)),
@@ -99,7 +99,7 @@ module faults {
   }
 
   invariant noDuplicateResource = s.created <= 1
-  // The row waits for a request exactly when it holds the request's token.
+  // The resource record waits for a request exactly when it holds the request's token.
   invariant activeMeansWaiting = (s.active != 0) iff s.phase.in(Set(Busy, Unknown))
   observation provisioned = s.phase == Created   // the work can be done
 }

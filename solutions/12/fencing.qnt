@@ -12,14 +12,14 @@ module fencing {
   action elect(p: int): bool = all { L::elect(p), S::stutter }
   action expire = all { L::expire, S::stutter }
 
-  // A write by pod p. The pod sends the epoch it believes it holds.
+  // A write by service instance p. The service instance sends the epoch it believes it holds.
   action write(p: int): bool = {
     val e = L::localEpoch.get(p)
     all { e > 0, S::accept(e), L::stutter }
   }
 
   action step = {
-    nondet p = Pods.oneOf()
+    nondet p = ServiceInstances.oneOf()
     any { elect(p), expire, write(p) }
   }
 

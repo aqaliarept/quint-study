@@ -3,19 +3,19 @@
 // holds the state and calls answer. Run: ./check 17.1
 module logic {
   type Phase = Idle | Busy
-  type Row = { epoch: int, counter: int, phase: Phase }
+  type ResourceRecord = { epoch: int, counter: int, phase: Phase }
 
   // What the database answers to "may I send a request?"
-  type Answer = StaleLeader | NotActivated | RowBusy | Granted(int)
+  type Answer = StaleLeader | NotActivated | RecordBusy | Granted(int)
 
-  // 17.1: compare the caller's epoch with the row.
-  //   older than the row  -> StaleLeader
-  //   newer than the row  -> NotActivated
-  //   equal, row not Idle -> RowBusy
+  // 17.1: compare the epoch of the service instance that asks with the resource record.
+  //   older than the resource record  -> StaleLeader
+  //   newer than the resource record  -> NotActivated
+  //   equal, resource record not Idle -> RecordBusy
   //   otherwise           -> Granted(the next counter value)
-  pure def answer(row: Row, epoch: int): Answer =
-    if (epoch < row.epoch) StaleLeader
-    else if (epoch > row.epoch) NotActivated
-    else if (row.phase != Idle) RowBusy
-    else Granted(row.counter + 1)
+  pure def answer(record: ResourceRecord, epoch: int): Answer =
+    if (epoch < record.epoch) StaleLeader
+    else if (epoch > record.epoch) NotActivated
+    else if (record.phase != Idle) RecordBusy
+    else Granted(record.counter + 1)
 }

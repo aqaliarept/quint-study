@@ -11,7 +11,7 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 26 of 27</p>
 <h1>Building sets: map, filter and tuples</h1>
 <p><em>After this lesson you can build sets of records from smaller sets, select elements, and update one entry of a map by a function.</em></p>
-<p>This lesson introduces only language. Its model is a small warehouse with apples and pears, so you can concentrate on the constructs. Lesson 27, the capstone, uses them for one row per resource and for tokens that name a resource and an attempt.</p>
+<p>This lesson introduces only language. Its model is a small warehouse with apples and pears, so you can concentrate on the constructs. Lesson 27, the capstone, uses them for one resource record per resource and for tokens that name a resource and an attempt.</p>
 <h2>Strings as map keys</h2>
 <p>A map key can be a string as well as a number. Both expressions below build the same map, of type <code>str -&gt; int</code>, with the value 2 for both keys:</p>
 <pre><code class="language-quint">Set(&quot;apple&quot;, &quot;pear&quot;).mapBy(_ =&gt; 2)
@@ -23,7 +23,7 @@ Map(&quot;apple&quot; -&gt; 2, &quot;pear&quot; -&gt; 2)
 </code></pre>
 <p>The call <code>setBy(k, f)</code> returns the map in which key <code>k</code> has the value <code>f(old value)</code>. The operation <code>set</code> needs the new value itself, while <code>setBy</code> computes it from the old one.</p>
 <p>With records as values, <code>setBy</code> can change one field of one entry and keep the others:</p>
-<pre><code class="language-quint">rows.setBy(r, row =&gt; { ...row, phase: Idle })
+<pre><code class="language-quint">records.setBy(r, record =&gt; { ...record, phase: Idle })
 </code></pre>
 <h2>Tuples</h2>
 <p>A tuple groups a fixed number of values, which may have different types. The tuple <code>(1, &quot;a&quot;)</code> has the type <code>(int, str)</code>.</p>

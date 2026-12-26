@@ -6,14 +6,14 @@
 //   quint verify exercises/14/bounded.qnt --main=bounded3 --backend=tlc --invariant=neverAhead
 // Run: ./check 14.2
 module bounded {
-  pure val Pods = Set(1, 2)
+  pure val ServiceInstances = Set(1, 2)
   const MaxEpoch: int
 
   var owner: int
   var epoch: int
   var localEpoch: int -> int
 
-  action init = all { owner' = 0, epoch' = 0, localEpoch' = Pods.mapBy(_ => 0) }
+  action init = all { owner' = 0, epoch' = 0, localEpoch' = ServiceInstances.mapBy(_ => 0) }
 
   action elect(p) = all {
     owner == 0,
@@ -29,11 +29,11 @@ module bounded {
   action stay = all { owner' = owner, epoch' = epoch, localEpoch' = localEpoch }
 
   action step = {
-    nondet p = Pods.oneOf()
+    nondet p = ServiceInstances.oneOf()
     any { elect(p), expire, stay }
   }
 
-  invariant neverAhead = Pods.forall(p => localEpoch.get(p) <= epoch)
+  invariant neverAhead = ServiceInstances.forall(p => localEpoch.get(p) <= epoch)
 }
 
 module bounded3 {

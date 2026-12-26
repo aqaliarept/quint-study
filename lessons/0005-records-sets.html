@@ -77,7 +77,7 @@ action lendBook1 = all {
 </tbody></table></div>
 <p>Two sets are equal, <code>S == T</code>, when they have the same elements, in any order. So <code>S.intersect(T) == Set()</code> means that <code>S</code> and <code>T</code> have no element in common.</p>
 <h2>Records</h2>
-<p>A <dfn id="term-record">record</dfn> groups several values under named <dfn id="term-field">fields</dfn>: each field has a name and holds one value. This type groups the two sets of the library, a counter of all loans made since the start, and a flag for the opening hours:</p>
+<p>A <dfn id="term-record">record</dfn> groups several values under named <dfn id="term-field">fields</dfn>: each field has a name and holds one value. This Quint record is a data type, and it is a different thing from the resource record of lesson 1. This type groups the two sets of the library, a counter of all loans made since the start, and a flag for the opening hours:</p>
 <pre><code class="language-quint">type State = { open: bool, onShelf: Set[int], lent: Set[int], loans: int }
 var s: State
 </code></pre>
@@ -150,6 +150,10 @@ action step = {
 
 <h2>Exercises</h2>
 <p>The four exercises follow the sections of this lesson. Exercises 5.1 and 5.2 use a car park with three spots. Exercises 5.3 and 5.4 use a service desk with three tickets.</p>
+<p><strong>Model assumptions.</strong> The model of exercises 5.3 and 5.4 assumes:</p>
+<ul>
+<li>the desk serves at most 5 times in a run: <code>serve</code> requires <code>s.total &lt; 5</code>. In exercise 5.4 a served ticket can go back to the queue, and without this bound <code>total</code> would grow without limit and the model would have infinitely many states.</li>
+</ul>
 <section class="exercise"><h3>Exercise 5.1: Sets</h3><p>The file <code>exercises/05/spots.qnt</code> keeps the car park in two plain variables, as in the section on sets.</p>
 <div class="scroll"><table>
 <thead>

@@ -96,6 +96,13 @@
 
 
 <section class="exercise"><h3>Exercise 14.2: Bound the state space</h3><p>The model in <code>exercises/14/bounded.qnt</code> has infinitely many states. One guard that uses the constant <code>MaxEpoch</code> fixes this. The module <code>bounded3</code> at the end of the file sets <code>MaxEpoch</code> to 3.</p>
+<p><strong>Model assumptions.</strong> The model is the election of lesson 9 without its bound. It assumes:</p>
+<ul>
+<li>two service instances, and the coordination service, which elects a service instance only while nobody holds the lease;</li>
+<li>an expiry changes only the coordination service and sends no message to the old leader;</li>
+<li>no database, network or provider;</li>
+<li>no limit on the number of elections in the starter; after the fix at most <code>MaxEpoch</code> elections: 3 in <code>bounded3</code>, and 4 in <code>bounded4</code> of exercise 14.3.</li>
+</ul>
 <ol>
 <li><p>Run TLC on the starter, before the fix:</p>
 <pre><code class="language-bash">quint verify exercises/14/bounded.qnt --main=bounded3 --backend=tlc --invariant=neverAhead
@@ -131,7 +138,7 @@
 <li>With the guard, <code>epoch</code> stays in 0..3, <code>owner</code> in 0..2 and each <code>localEpoch</code> value in 0..3, so the number of states is finite.</li>
 </ul>
 <p><strong>State count.</strong> TLC reports <code>[ok]</code> for <code>neverAhead</code> with 25 distinct states and a search depth of 7. The checker also confirms that <code>epoch == 3</code> is still reachable, so the guard limits the model without removing the third election.</p>
-<p><strong>The bound is part of the result.</strong> The statement that TLC proves is &quot;<code>neverAhead</code> holds for two pods and up to three elections&quot;. Exercise 14.3 checks a larger bound.</p>
+<p><strong>The bound is part of the result.</strong> The statement that TLC proves is &quot;<code>neverAhead</code> holds for two service instances and up to three elections&quot;. Exercise 14.3 checks a larger bound.</p>
 </details></section>
 
 
@@ -178,7 +185,7 @@
 
 
 
-<div class="quiz"><p><strong>Recall: what is a zombie leader?</strong></p><button type="button" data-ok>A pod with outdated epoch</button><button type="button">A pod that just crashed</button><button type="button">A pod without a lease</button><p class="why" role="status">It is running and acts on an outdated epoch. A crashed pod cannot do harm.</p></div>
+<div class="quiz"><p><strong>Recall: what is a zombie leader?</strong></p><button type="button" data-ok>A service instance with outdated epoch</button><button type="button">A service instance that just crashed</button><button type="button">A service instance without a lease</button><p class="why" role="status">It is running and acts on an outdated epoch. A crashed service instance cannot do harm.</p></div>
 
 
 

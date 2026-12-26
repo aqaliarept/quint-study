@@ -12,17 +12,17 @@
 <h1>Manual recovery from Unknown</h1>
 <p><em>After this lesson you can write a safe manual recovery procedure.</em></p>
 <p>Leaving <code>Unknown</code> requires evidence, which is often collected by a person. Crossplane works this way. When it cannot determine the creation result, it stops and asks you to remove the <code>external-create-pending</code> annotation <a href="https://docs.crossplane.io/latest/managed-resources/managed-resources/">&quot;if it is safe to proceed&quot;</a>.</p>
-<p><strong>Problem.</strong> The <dfn id="term-operator">operator</dfn>, the person who runs the service, checks the provider&#39;s console. There are two outcomes:</p>
+<p><strong>Problem.</strong> The <dfn id="term-operator">operator</dfn> is the person who runs the service and can change the resource record by hand. The operator checks the provider&#39;s console. There are two outcomes:</p>
 <ul>
 <li><strong>The resource exists.</strong> Verify that it is yours, record its ID, and set <code>Created</code>. This is called <dfn id="term-adoption">adoption</dfn>.</li>
 <li><strong>The resource does not exist.</strong> This does not allow a reset. A request may still arrive later:</li>
 </ul>
-<aside class="example"><p class="example-title">Example: The console was empty too early</p><div class="trace"><script type="application/json">[{"a":"reserve","s":{"row":"Busy","pod may send":"yes","at the provider":"nothing","resources":"0"},"n":"Then the pod is paused before it sends."},
-{"a":"timeout","s":{"row":"Unknown"}},
-{"a":"operator looks, then resets","s":{"row":"Idle"},"n":"The console shows nothing. True, for now."},
-{"a":"new attempt succeeds","s":{"row":"Created","resources":"1"}},
-{"a":"old pod wakes up and sends","s":{"pod may send":"no","at the provider":"1 request"}},
-{"a":"provider creates","s":{"at the provider":"nothing","resources":"2"},"n":"The console was empty when the operator checked, but the old pod had not sent its request yet. Now two resources exist.","bad":["resources"]}]</script></div>
+<aside class="example"><p class="example-title">Example: The console was empty too early</p><div class="trace"><script type="application/json">[{"a":"reserve","s":{"resource record":"Busy","service instance may send":"yes","at the provider":"nothing","resources":"0"},"n":"Then the service instance is paused before it sends."},
+{"a":"timeout","s":{"resource record":"Unknown"}},
+{"a":"operator looks, then resets","s":{"resource record":"Idle"},"n":"The console shows nothing. True, for now."},
+{"a":"new attempt succeeds","s":{"resource record":"Created","resources":"1"}},
+{"a":"old service instance wakes up and sends","s":{"service instance may send":"no","at the provider":"1 request"}},
+{"a":"provider creates","s":{"at the provider":"nothing","resources":"2"},"n":"The console was empty when the operator checked, but the old service instance had not sent its request yet. Now two resources exist.","bad":["resources"]}]</script></div>
 
 </aside>
 
@@ -30,18 +30,32 @@
 
 <p><strong>Fix.</strong> Before unlocking, establish that no request can still arrive:</p>
 <ol>
-<li><strong>No sender left</strong>: the old process is confirmed dead, or cannot use its permission.</li>
+<li><strong>No sender left</strong>: the old service instance is confirmed dead, or cannot use its permission.</li>
 <li><strong>Nothing under way</strong>: the provider reports no operation in progress, or cancelled it with a guarantee.</li>
 <li><strong>Then</strong> look whether the resource exists.</li>
 </ol>
 <p>The order matters. The model in the exercise shows why.</p>
+<figure class="fsm map"><svg viewBox="0 0 760 330" role="img" aria-label="The parts of the system in lesson 21: the operator next to the database, service instances and the provider"><defs><marker id="map11-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map11-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map11-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="e " d="M130.0,225.5 L130.0,104.5" marker-end="url(#map11-a)"/><path class="e " d="M219.6,265.0 L495.0,265.0" marker-end="url(#map11-a)"/><path class="e new" d="M495.0,69.2 L205.2,65.9" marker-end="url(#map11-n)"/><path class="e new" d="M495.0,99.5 L217.1,225.5" marker-end="url(#map11-n)"/><path class="e new" d="M560.0,119.0 L560.0,216.0" marker-end="url(#map11-n)"/><g class="n part "><rect x="54.8" y="25.5" width="150.4" height="79" rx="8"/><text class="name" x="130" y="46.5" text-anchor="middle">Database</text><text class="sub" x="130" y="63.5" text-anchor="middle">survives restarts</text><path class="sep" d="M62.8,71.5 L197.2,71.5"/><text class="item " x="68.8" y="86.5">record: phase</text></g><g class="n part new"><rect x="495" y="21" width="130" height="98" rx="8"/><text class="name" x="560" y="42" text-anchor="middle">Operator</text><text class="sub" x="560" y="59" text-anchor="middle">a person</text><path class="sep" d="M503,67 L617,67"/><text class="item new" x="509" y="82">instanceGone</text><text class="item new" x="509" y="101">apiQuiet</text></g><g class="n part "><rect x="40.39999999999999" y="225.5" width="179.20000000000002" height="79" rx="8"/><text class="name" x="130" y="246.5" text-anchor="middle">Service instances</text><text class="sub" x="130" y="263.5" text-anchor="middle">copies of the service</text><path class="sep" d="M48.39999999999999,271.5 L211.60000000000002,271.5"/><text class="item " x="54.39999999999999" y="286.5">ready</text></g><g class="n part "><rect x="495" y="216" width="130" height="98" rx="8"/><text class="name" x="560" y="237" text-anchor="middle">Provider</text><text class="sub" x="560" y="254" text-anchor="middle">the cloud API</text><path class="sep" d="M503,262 L617,262"/><text class="item " x="509" y="277">inFlight</text><text class="item " x="509" y="296">created</text></g><text class="lbl " x="137.0" y="161.5" text-anchor="start"><tspan x="137.0" dy="0">reserve,</tspan><tspan x="137.0" dy="15">timeout</tspan></text><text class="lbl " x="357.3" y="258.0" text-anchor="middle"><tspan x="357.3" dy="0">send</tspan></text><text class="lbl new" x="350.1" y="60.6" text-anchor="middle"><tspan x="350.1" dy="0">adopt, reset</tspan></text><text class="lbl new" x="332.1" y="151.5" text-anchor="middle"><tspan x="332.1" dy="0">killInstance</tspan></text><text class="lbl new" x="567.0" y="171.5" text-anchor="start"><tspan x="567.0" dy="0">ask</tspan></text></svg><figcaption><strong>The parts of the system, lesson 21.</strong> New in colour: the operator. The operator stops the old service instance (<code>killInstance</code>), asks the provider for its list of operations (<code>seeQuietApi</code>) and for the resource (<code>adopt</code>), and changes the resource record by hand. The operator keeps the evidence collected so far: <code>instanceGone</code> and <code>apiQuiet</code>. The model has no replies from the provider, so the network is not shown; <code>inFlight</code> holds the requests that the provider accepted and has not finished. The model also counts the attempts, to bound it.</figcaption></figure>
+
+
+
+<p><strong>Model assumptions.</strong> The model of this lesson assumes:</p>
+<ul>
+<li>one resource, so one resource record;</li>
+<li>the service instances are not modelled one by one: <code>ready</code> counts the permissions that the service instances hold, and <code>killInstance</code> stops every service instance that holds one;</li>
+<li>no replies: the resource record leaves <code>Busy</code> only by <code>timeout</code>, and it leaves <code>Unknown</code> only by a step of the operator;</li>
+<li>the provider never refuses a request. A request at the provider can create the resource or be lost (<code>requestLost</code>);</li>
+<li><code>adopt</code> and <code>carefulReset</code> each read what they check and change the resource record in one step. The steps that read <code>inFlight</code> and <code>created</code> stand for queries that the provider answers correctly;</li>
+<li>a new <code>reserve</code> clears the evidence, so the operator collects it again for each attempt;</li>
+<li>at most 3 attempts, so that the model has finitely many states.</li>
+</ul>
 <section class="exercise"><h3>Exercise 21.1: The operator's checklist</h3><p>See <code>naiveStep</code> fail, then complete the guards in <code>exercises/21/evidence.qnt</code>.</p>
-<p><code>recovered</code> is a state in which the row is <code>Created</code> after more than one attempt. It shows that the guards still allow a safe second attempt.</p>
+<p><code>recovered</code> is a state in which the resource record is <code>Created</code> after more than one attempt. It shows that the guards still allow a safe second attempt.</p>
 <ol>
 <li><p>Check the naive reset with TLC:</p>
 <pre><code class="language-bash">quint verify exercises/21/evidence.qnt --backend=tlc --invariant=noDuplicateResource --step=naiveStep
 </code></pre>
-<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. The violation is the intended result: in the trace, the operator resets the row while a request of the old attempt still exists, and the last state has <code>created</code> equal to 2.</p>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. The violation is the intended result: in the trace, the operator resets the resource record while a request of the old attempt still exists, and the last state has <code>created</code> equal to 2.</p>
 </li>
 <li><p>Open <code>exercises/21/evidence.qnt</code> and complete the guards of <code>seeQuietApi</code> and <code>carefulReset</code>.</p>
 </li>
@@ -53,7 +67,7 @@
 <li><p>Check that a second attempt can still succeed:</p>
 <pre><code class="language-bash">quint verify exercises/21/evidence.qnt --backend=tlc --observation=recovered
 </code></pre>
-<p><strong>Expected:</strong> <code>[observed]</code> and a trace that ends with the row in <code>Created</code> after a second attempt. TLC also prints <code>Error: Invariant q_noObservation0 is violated</code>; this line is how Quint checks an observation (lesson 3). If it prints <code>[not observed]</code>, the guards of <code>carefulReset</code> never allow the reset.</p>
+<p><strong>Expected:</strong> <code>[observed]</code> and a trace that ends with the resource record in <code>Created</code> after a second attempt. TLC also prints <code>Error: Invariant q_noObservation0 is violated</code>; this line is how Quint checks an observation (lesson 3). If it prints <code>[not observed]</code>, the guards of <code>carefulReset</code> never allow the reset.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 21.1
@@ -65,18 +79,18 @@
 
 <pre><code class="language-quint">action seeQuietApi = all {
   s.phase == Unknown, s.inFlight == 0,
-  s.podGone,
+  s.instanceGone,
   s&#39; = { ...s, apiQuiet: true },
 }
 
 action carefulReset = all {
   s.phase == Unknown, s.created == 0,
-  s.podGone, s.apiQuiet,
+  s.instanceGone, s.apiQuiet,
   s&#39; = { ...s, phase: Idle },
 }
 </code></pre>
-<p><strong>Idea.</strong> A reset is safe only if no request of the old attempt can still create a resource. There are two places such a request can be: a permission still held by the pod (<code>ready</code>), and a request at the provider (<code>inFlight</code>). <code>killPod</code> sets <code>ready</code> to 0 and nothing increases it again until the next <code>reserve</code>. After that, <code>inFlight</code> can only decrease, so a quiet provider stays quiet. The condition <code>created == 0</code> then shows that the old attempt created nothing.</p>
-<p><strong>Why the pod must be confirmed dead first.</strong> If you check the provider first and it shows no activity, a live pod can still send immediately afterwards. Evidence is valid only if nothing can invalidate it later. TLC shows this for two variants:</p>
+<p><strong>Idea.</strong> A reset is safe only if no request of the old attempt can still create a resource. There are two places such a request can be: a permission still held by the service instance (<code>ready</code>), and a request at the provider (<code>inFlight</code>). <code>killInstance</code> sets <code>ready</code> to 0 and nothing increases it again until the next <code>reserve</code>. After that, <code>inFlight</code> can only decrease, so a quiet provider stays quiet. The condition <code>created == 0</code> then shows that the old attempt created nothing.</p>
+<p><strong>Why the service instance must be confirmed dead first.</strong> If the operator checks the provider first and it shows no activity, a live service instance can still send immediately afterwards. Evidence is valid only if nothing can invalidate it later. TLC shows this for two variants:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -85,12 +99,12 @@ action carefulReset = all {
 </tr>
 </thead>
 <tbody><tr>
-<td>without the <code>s.podGone</code> guard in <code>seeQuietApi</code></td>
-<td><code>reserve</code>, <code>timeout</code>, <code>seeQuietApi</code>, <code>send</code>, <code>killPod</code>, <code>carefulReset</code>, and the new attempt creates a second resource</td>
+<td>without the <code>s.instanceGone</code> guard in <code>seeQuietApi</code></td>
+<td><code>reserve</code>, <code>timeout</code>, <code>seeQuietApi</code>, <code>send</code>, <code>killInstance</code>, <code>carefulReset</code>, and the new attempt creates a second resource</td>
 </tr>
 <tr>
-<td>a <code>carefulReset</code> that checks only <code>s.podGone</code></td>
-<td><code>reserve</code>, <code>timeout</code>, <code>send</code>, <code>killPod</code>, <code>carefulReset</code>, with the old request still in flight</td>
+<td>a <code>carefulReset</code> that checks only <code>s.instanceGone</code></td>
+<td><code>reserve</code>, <code>timeout</code>, <code>send</code>, <code>killInstance</code>, <code>carefulReset</code>, with the old request still in flight</td>
 </tr>
 </tbody></table></div>
 <p><strong>What TLC finds for <code>naiveStep</code>.</strong></p>
@@ -109,14 +123,14 @@ action carefulReset = all {
 
 
 
-<p>In this model, <code>seeQuietApi</code> and <code>adopt</code> read state outside the system. This is allowed because each one represents a query to the provider. Model it this way only where the real provider offers such a query.</p>
-<div class="quiz"><p><strong>Which fact can justify a reset on its own?</strong></p><button type="button">The lease has expired</button><button type="button">The pod returns 404</button><button type="button" data-ok>Neither of those facts</button><p class="why" role="status">Nor can the age of the row, a new epoch or a lost database connection. None of them says what the request will do.</p></div>
+<p>In this model, <code>seeQuietApi</code> and <code>adopt</code> read the state of the provider. This is allowed because each one represents a query to the provider. Model it this way only where the real provider offers such a query.</p>
+<div class="quiz"><p><strong>Which fact can justify a reset on its own?</strong></p><button type="button">The lease has expired</button><button type="button">The service instance returns 404</button><button type="button" data-ok>Neither of those facts</button><p class="why" role="status">Nor can the age of the resource record, a new epoch or a lost database connection. None of them says what the request will do.</p></div>
 
 
 
 
 
-<div class="quiz"><p><strong>Recall: a restarted pod finds its own <code>Busy</code> row. It may:</strong></p><button type="button">Send the request now</button><button type="button" data-ok>Not send the request</button><button type="button">Send after one check</button><p class="why" role="status">It cannot know whether it already sent.</p></div>
+<div class="quiz"><p><strong>Recall: a restarted service instance finds its own <code>Busy</code> resource record. It may:</strong></p><button type="button">Send the request now</button><button type="button" data-ok>Not send the request</button><button type="button">Send after one check</button><p class="why" role="status">It cannot know whether it already sent.</p></div>
 
 
 

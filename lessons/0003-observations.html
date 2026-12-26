@@ -180,11 +180,19 @@ recovered was observed
 
 
 
-<div class="quiz"><p><strong>After a lost reply, which phase is honest?</strong></p><button type="button"><code>Idle</code>, nothing has happened</button><button type="button"><code>Created</code>, it has succeeded</button><button type="button" data-ok><code>Unknown</code>, we cannot tell</button><p class="why" role="status"><code>Unknown</code> is central to the design in this course. It blocks a second create until there is evidence of the outcome.</p></div>
+<div class="quiz"><p><strong>After a lost reply, which phase is honest?</strong></p><button type="button"><code>Idle</code>, nothing has happened</button><button type="button"><code>Created</code>, it has succeeded</button><button type="button" data-ok><code>Unknown</code>, outcome not known</button><p class="why" role="status"><code>Unknown</code> is central to the design in this course. It blocks a second create until there is evidence of the outcome.</p></div>
 
 
 
 <h2>Exercises</h2>
+<p><strong>Model assumptions.</strong> The models of this lesson assume:</p>
+<ul>
+<li>one resource, so one resource record;</li>
+<li>one request at a time: the step <code>reserve</code> runs only from <code>Idle</code>;</li>
+<li>the service instances are not modelled one by one: the model does not say which service instance takes a step;</li>
+<li>in <code>dead.qnt</code>, the step <code>create</code> covers the request, the creation at the provider and the reply, as in lesson 1, and nothing can fail;</li>
+<li>the model <code>stories.qnt</code> is the repaired model of exercise 2.2, with the same assumptions: the provider never refuses a request, the network can lose the reply, and after <code>timeout</code> the request can no longer reach the provider.</li>
+</ul>
 <section class="exercise"><h3>Exercise 3.1: A model that does nothing</h3><p><code>exercises/03/dead.qnt</code> passes its invariant. Write the observation, run it, then find the guard that is never true.</p>
 <ol>
 <li><p>Open <code>exercises/03/dead.qnt</code> and write the observation <code>provisioned</code>: the phase is <code>Created</code>.</p>
@@ -265,17 +273,17 @@ provisioned was observed in 0 trace(s) out of 10000 explored (0.00%)
 </ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
-<pre><code class="language-quint">// &quot;The resource exists, but our database does not know the outcome.&quot;
+<pre><code class="language-quint">// &quot;The resource exists, but the resource record does not record the outcome.&quot;
 observation orphan = phase == Unknown and created == 1
 
-// &quot;We gave up, and nothing was ever created.&quot;
+// &quot;A service instance gave up, and nothing was ever created.&quot;
 observation gaveUpEmpty = phase == Unknown and created == 0
 
-// &quot;The resource exists while we are still Busy waiting for the reply.&quot;
+// &quot;The resource exists while the resource record is still Busy and a service instance waits for the reply.&quot;
 observation replyLost = phase == Busy and created == 1
 </code></pre>
-<p><strong>Idea.</strong> Each sentence states two facts: what our database records (<code>phase</code>) and what exists at the provider (<code>created</code>). Each fact becomes one condition. &quot;Does not know the outcome&quot; and &quot;gave up&quot; both describe <code>Unknown</code>, the phase after <code>timeout</code>. &quot;Still Busy&quot; is <code>Busy</code>.</p>
-<p><strong>Results.</strong> <code>quint run</code> reaches each observation in about a third of the traces. The orphan trace has 4 states: <code>init</code>, <code>reserve</code>, <code>createReplyLost</code>, <code>timeout</code>. The provider created the resource, the reply was lost, and the timeout moved our database to <code>Unknown</code>. <code>quint verify --observation=orphan</code> reports <code>[observed]</code> with the same trace.</p>
+<p><strong>Idea.</strong> Each sentence states two facts: what the resource record records (<code>phase</code>) and what exists at the provider (<code>created</code>). Each fact becomes one condition. &quot;Does not record the outcome&quot; and &quot;gave up&quot; both describe <code>Unknown</code>, the phase after <code>timeout</code>. &quot;Still Busy&quot; is <code>Busy</code>.</p>
+<p><strong>Results.</strong> <code>quint run</code> reaches each observation in about a third of the traces. The orphan trace has 4 states: <code>init</code>, <code>reserve</code>, <code>createReplyLost</code>, <code>timeout</code>. The provider created the resource, the reply was lost, and the timeout moved the resource record to <code>Unknown</code>. <code>quint verify --observation=orphan</code> reports <code>[observed]</code> with the same trace.</p>
 <p><strong>What the check tests.</strong> Each observation must be true in exactly the reachable states that the sentence describes, and each must be reachable.</p>
 </details></section>
 

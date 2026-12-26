@@ -1,5 +1,6 @@
 // Exercise 24.1: idempotent, and still wrong.
-// Two reconcilers read the desired state and apply it: "ensure version v".
+// Two workers (service instances without a leader) read the desired state and apply it:
+// "ensure version v".
 // Applying the same version twice is harmless. Run the model to see what isn't,
 // then add ONE guard to `apply`. The provider compares versions atomically
 // (like ETag / If-Match). Run: ./check 24.1

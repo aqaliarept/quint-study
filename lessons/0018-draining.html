@@ -11,7 +11,7 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 18 of 27</p>
 <h1>Draining in-flight requests before a leader change</h1>
 <p><em>After this lesson you can change leaders without overlap, and state the cost.</em></p>
-<p><strong>Problem.</strong> Fencing stops <em>new</em> requests. It does not affect requests already sent. The options compare as follows. A <dfn id="term-gateway">gateway</dfn> in the table is a process that every request to the API must pass through:</p>
+<p><strong>Problem.</strong> Fencing stops <em>new</em> requests. It does not affect requests that a service instance has already sent. The options compare as follows. A <dfn id="term-gateway">gateway</dfn> in the table is a program between the service instances and the provider: every request of a service instance to the provider must pass through it.</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -41,20 +41,34 @@
 <td>it waits for them</td>
 </tr>
 <tr>
-<td>Epoch check inside the API</td>
+<td>Epoch check inside the provider&#39;s API</td>
 <td>yes</td>
 <td>yes, rejected on arrival</td>
 </tr>
 </tbody></table></div>
-<p>Cutting off the sender does not cancel requests it already sent.</p>
+<p>Cutting off a service instance does not cancel the requests that it already sent.</p>
 <h2>Freeze, drain, activate</h2>
-<p>The proxy of exercise 12.2 checked the epoch and then called the API, and a new leader could start between the two steps. A gateway closes this gap in another way. It does not need the API to compare epochs. It changes leaders only when no request of the old leader is pending. Waiting until the pending requests have finished is called <dfn id="term-draining">draining</dfn>. The gateway holds the only credentials and changes leaders in this order:</p>
+<p>The proxy of exercise 12.2 checked the epoch and then called the provider, and a new leader could start between the two steps. A gateway closes this gap in another way. It does not need the provider to compare epochs. It changes leaders only when no request of the old leader is pending. Waiting until the pending requests have finished is called <dfn id="term-draining">draining</dfn>. The gateway holds the only credentials for the provider&#39;s API and changes leaders in this order:</p>
 <ol>
 <li><strong>Freeze</strong>: admit nothing new.</li>
 <li><strong>Drain</strong>: wait until every admitted request has a final outcome.</li>
 <li><strong>Activate</strong> the next epoch and open again.</li>
 </ol>
-<p><strong>Rule.</strong> Epoch <em>e + 1</em> starts only when no request of epoch <em>e</em> is pending. This works only if no one can bypass the gateway: pods hold no credentials, the network blocks direct access, and the gateway refuses when it cannot verify leadership.</p>
+<p><strong>Rule.</strong> Epoch <em>e + 1</em> starts only when no request of epoch <em>e</em> is pending. This works only if no one can bypass the gateway: service instances hold no credentials, the network blocks direct access, and the gateway refuses when it cannot verify leadership.</p>
+<figure class="fsm map"><svg viewBox="0 0 760 330" role="img" aria-label="The parts of the system in lesson 18: service instances, the gateway, the provider and the network"><defs><marker id="map8-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map8-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map8-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="e new" d="M189.6,80.0 L280.4,80.0" marker-end="url(#map8-n)"/><path class="e new" d="M459.6,80.0 L585.0,80.0" marker-end="url(#map8-n)"/><path class="e " d="M612.9,129.0 L539.9,225.5" marker-end="url(#map8-a)"/><path class="e new" d="M480.1,225.5 L414.3,138.5" marker-end="url(#map8-n)"/><g class="n part "><rect x="10.399999999999991" y="55" width="179.20000000000002" height="50" rx="8"/><text class="name" x="100" y="76" text-anchor="middle">Service instances</text><text class="sub" x="100" y="93" text-anchor="middle">copies of the service</text></g><g class="n part new"><rect x="280.4" y="21.5" width="179.20000000000002" height="117" rx="8"/><text class="name" x="370" y="42.5" text-anchor="middle">Gateway</text><text class="sub" x="370" y="59.5" text-anchor="middle">holds the credentials</text><path class="sep" d="M288.4,67.5 L451.6,67.5"/><text class="item new" x="294.4" y="82.5">mode</text><text class="item new" x="294.4" y="101.5">active</text><text class="item new" x="294.4" y="120.5">pending</text></g><g class="n part "><rect x="585" y="31" width="130" height="98" rx="8"/><text class="name" x="650" y="52" text-anchor="middle">Provider</text><text class="sub" x="650" y="69" text-anchor="middle">the cloud API</text><path class="sep" d="M593,77 L707,77"/><text class="item " x="599" y="92">atApi</text><text class="item new" x="599" y="111">log</text></g><g class="n part "><rect x="438.4" y="225.5" width="143.2" height="79" rx="8"/><text class="name" x="510" y="246.5" text-anchor="middle">Network</text><text class="sub" x="510" y="263.5" text-anchor="middle">can lose replies</text><path class="sep" d="M446.4,271.5 L573.5999999999999,271.5"/><text class="item " x="452.4" y="286.5">replies</text></g><text class="lbl new" x="235.0" y="73.0" text-anchor="middle"><tspan x="235.0" dy="0">request</tspan></text><text class="lbl new" x="522.3" y="73.0" text-anchor="middle"><tspan x="522.3" dy="0">admit</tspan></text><text class="lbl " x="583.4" y="181.3" text-anchor="start"><tspan x="583.4" dy="0">reply</tspan></text><text class="lbl new" x="454.2" y="186.0" text-anchor="start"><tspan x="454.2" dy="0">confirm</tspan></text></svg><figcaption><strong>The parts of the system, lesson 18.</strong> New in colour: the gateway between the service instances and the provider. It keeps its own books: its <code>mode</code>, the epoch <code>active</code> that may send, and the requests whose outcome it has not confirmed (<code>pending</code>). The provider keeps the requests that can still take effect (<code>atApi</code>) and the order of the effects (<code>log</code>); the network carries the replies. The model of this lesson has no database: it names each request by the epoch of its leader. In this model <code>active</code> is a field of the gateway and holds an epoch; it is not the field <code>active</code> of the resource record in lesson 7.</figcaption></figure>
+
+
+
+<p><strong>Model assumptions.</strong> The model of this lesson assumes:</p>
+<ul>
+<li>no database and no resource record: the model keeps only the gateway, the requests at the provider, the replies and the log of effects;</li>
+<li>the service instances are not modelled one by one. A request is named by the epoch of the leader that sent it, and each epoch has at most one request whose outcome the gateway has not confirmed;</li>
+<li>the gateway admits a request and passes it to the provider in one step;</li>
+<li>the gateway never crashes and never loses its books;</li>
+<li>the provider never refuses a request, and no request is lost on its way: a request in <code>atApi</code> stays there until it takes effect. Only replies can be lost (<code>loseReply</code>);</li>
+<li>the gateway may freeze at any time while it is open; the model does not say what starts a change of leader;</li>
+<li>the epochs are 1 to 3, and <code>admit</code> needs fewer than 4 entries in the log, so that the model has finitely many states.</li>
+</ul>
 <section class="exercise"><h3>Exercise 18.1: Build the gateway</h3><ol>
 <li><p>Open <code>exercises/18/drain.qnt</code> and complete <code>admit</code>, <code>activate</code> and <code>stuck</code>.</p>
 </li>
@@ -125,10 +139,10 @@ observation stuck = and {
 
 
 <h2>Timeouts: detection versus release</h2>
-<p><strong>Problem.</strong> If one reply is lost, the gateway waits forever. A common fix is to release after a fixed time, for example two minutes. That turns <code>Busy</code> back into a lease. The old request may then take effect <em>during</em> the new one, or long <em>after</em> it, when a paused process resumes. A longer timeout makes this less frequent but not impossible. An HTTP timeout only limits how long the caller waits. The provider can keep processing the request after that.</p>
+<p><strong>Problem.</strong> If one reply is lost, the gateway waits forever. A common fix is to release after a fixed time, for example two minutes. That turns <code>Busy</code> back into a lease. The old request may then take effect <em>during</em> the new one, or long <em>after</em> it, when a paused service instance resumes. A longer timeout makes this less frequent but not impossible. An HTTP timeout only limits how long the service instance waits. The provider can keep processing the request after that.</p>
 <p>Keep two uses of a timeout separate:</p>
 <ul>
-<li><strong>Timeout to detect</strong>: mark <code>Unknown</code>, alert, block conflicting work, start recovery. It never causes a duplicate.</li>
+<li><strong>Timeout to detect</strong>: mark the resource record <code>Unknown</code>, alert, block conflicting work, start recovery. It never causes a duplicate.</li>
 <li><strong>Timeout to release</strong>: treat the request as finished. Use it only when you accept the risk that the old request still takes effect.</li>
 </ul>
 <h2>Trade-off: at most two of three properties</h2>
@@ -140,8 +154,8 @@ observation stuck = and {
 </ol>
 <p>This course keeps 1 and 3. Lesson 23 shows how a better API restores most of 2.</p>
 <h2>Outbox and executor</h2>
-<p>The gateway can also be a separate process. The leader does not call the provider. It commits each command to an <dfn id="term-outbox">outbox</dfn> table, a table of commands waiting to be sent, and that commit is fenced by its epoch, as in lesson 17. One <dfn id="term-executor">executor</dfn>, the only process with the provider&#39;s credentials, takes commands from the outbox, sends them, and records <code>Busy</code> or <code>Unknown</code> durably. The decision (by the leader) and the sending (by the executor) are then in different processes, and a change of leader does not affect requests the executor has already sent. The executor still meets lost replies and timeouts, so this design does not make external calls happen exactly once.</p>
-<div class="quiz"><p><strong>The gateway&#39;s caller gets a read timeout. The provider has:</strong></p><button type="button">Dropped that request</button><button type="button">Finished that request</button><button type="button" data-ok>Perhaps either one</button><p class="why" role="status">The request may also be queued or running. No outcome can be excluded.</p></div>
+<p>The gateway can also be split into an outbox and an executor. The leader does not call the provider. It commits each command to an <dfn id="term-outbox">outbox</dfn> table, a table of commands waiting to be sent, and that commit is fenced by its epoch, as in lesson 17. One <dfn id="term-executor">executor</dfn>, a single program and the only one with the provider&#39;s credentials, takes commands from the outbox, sends them, and records <code>Busy</code> or <code>Unknown</code> durably. The decision (by the leader) and the sending (by the executor) are then in different programs, and a change of leader does not affect requests the executor has already sent. The executor still meets lost replies and timeouts, so this design does not make external calls happen exactly once.</p>
+<div class="quiz"><p><strong>A service instance gets a read timeout from the gateway. The provider has:</strong></p><button type="button">Dropped that request</button><button type="button">Finished that request</button><button type="button" data-ok>Perhaps either one</button><p class="why" role="status">The request may also be queued or running. No outcome can be excluded.</p></div>
 
 
 
@@ -153,7 +167,7 @@ observation stuck = and {
 
 
 
-<div class="quiz"><p><strong>Recall: which answer tells a pod to stop leading?</strong></p><button type="button"><code>RowBusy</code>, try later</button><button type="button" data-ok><code>StaleLeader</code>, epoch outdated</button><button type="button"><code>NotActivated</code>, register first</button><p class="why" role="status">The pod must also not assign itself a newer epoch.</p></div>
+<div class="quiz"><p><strong>Recall: which answer tells a service instance to stop leading?</strong></p><button type="button"><code>RecordBusy</code>, try later</button><button type="button" data-ok><code>StaleLeader</code>, epoch outdated</button><button type="button"><code>NotActivated</code>, register first</button><p class="why" role="status">The service instance must also not assign itself a newer epoch.</p></div>
 
 
 

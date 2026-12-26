@@ -4,8 +4,8 @@ module gateway {
 
   var phase: Phase
   var inFlight: bool   // a request was sent and may still take effect
-  var replied: bool    // the provider's success reply is waiting for us
-  var created: int     // the outside world: never used in a guard
+  var replied: bool    // the provider's success reply is on its way to a service instance
+  var created: int     // the provider: never used in a guard
 
   action init = all { phase' = Idle, inFlight' = false, replied' = false, created' = 0 }
 

@@ -1,17 +1,17 @@
 // Exercise 25.1: when the database forgets.
 // A primary replicates to a standby. On failover the standby takes over.
 // 1. Run `quint run exercises/25/failover.qnt` and find the lost commit.
-// 2. Add ONE guard to `acknowledge`, so that a client never hears "committed"
+// 2. Add ONE guard to `acknowledge`, so that a service instance never hears "committed"
 //    about something the standby does not have. Run: ./check 25.1
 module failover {
   type Phase = Idle | Busy
-  type Row = { phase: Phase, counter: int }
+  type ResourceRecord = { phase: Phase, counter: int }
 
   type State = {
-    primary: Row, standby: Row,
-    waiting: bool,      // a client waits for the answer to its COMMIT
-    acked: int,         // highest counter value any client was told
-    grants: int,        // permissions in the hands of clients
+    primary: ResourceRecord, standby: ResourceRecord,
+    waiting: bool,      // a service instance waits for the answer to its COMMIT
+    acked: int,         // highest counter value any service instance was told
+    grants: int,        // permissions that service instances hold
     created: int,
     failovers: int,
   }
@@ -38,7 +38,7 @@ module failover {
     s' = { ...s, waiting: false, grants: s.grants + 1, acked: s.primary.counter },
   }
 
-  // The primary dies. Whoever was waiting gets an error instead of an answer.
+  // The primary dies. The service instance that was waiting gets an error instead of an answer.
   action failover = all {
     s.failovers < 2,
     s' = { ...s, primary: s.standby, waiting: false, failovers: s.failovers + 1 },

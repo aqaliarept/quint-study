@@ -8,7 +8,7 @@ module provisioning {
   import types.* from "./types"
   export types.*
 
-  const Pods: Set[int]
+  const ServiceInstances: Set[int]
   const Resources: Set[str]
   const MaxEpoch: int
   const MaxAttempt: int
@@ -17,12 +17,12 @@ module provisioning {
     .map(((r, a)) => { resource: r, attempt: a })
 
   type State = {
-    // Kubernetes
+    // the coordination service (Kubernetes)
     leaseOwner: int, leaseEpoch: int,
-    // pods
+    // service instances
     localEpoch: int -> int,
-    // PostgreSQL
-    dbEpoch: int, rows: str -> Row,
+    // the database (PostgreSQL)
+    dbEpoch: int, records: str -> ResourceRecord,
     // network
     ready: Set[Token], inFlight: Set[Token], ok: Set[Token], failed: Set[Token],
     // the provider
@@ -37,9 +37,9 @@ module provisioning {
   action step = s' = s
 }
 
-// The configuration of the requirements: two pods, two resources, two epochs, two attempts.
+// The configuration of the requirements: two service instances, two resources, two epochs, two attempts.
 module p2r2 {
-  import provisioning(Pods = Set(1, 2), Resources = Set("vm", "disk"), MaxEpoch = 2, MaxAttempt = 2).*
+  import provisioning(ServiceInstances = Set(1, 2), Resources = Set("vm", "disk"), MaxEpoch = 2, MaxAttempt = 2).*
 }
 
 // R10: the same protocol with one resource, "vm".
