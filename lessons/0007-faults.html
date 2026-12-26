@@ -288,7 +288,7 @@ action timeoutFires = all {
 <li><p>Check the invariant in every reachable state:</p>
 <pre><code class="language-bash">quint verify exercises/07/faults.qnt --backend=tlc --invariant=noDuplicateResource
 </code></pre>
-<p><strong>Expected:</strong> <code>106 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code>.</p>
 </li>
 <li><p>See what the token check protects. In <code>serviceReadsRefusal</code>, delete the condition <code>t == database.counter</code>, and run the same command again:</p>
 <pre><code class="language-bash">quint verify exercises/07/faults.qnt --backend=tlc --invariant=noDuplicateResource
@@ -331,7 +331,7 @@ action serviceReadsRefusal(t) = all {
   provider&#39; = provider,
 }
 </code></pre>
-<p><strong>Idea.</strong> <code>providerRefuses</code> takes the request out of <code>inFlight</code>, so the provider can no longer execute it, and leaves <code>created</code> unchanged. <code>serviceReadsRefusal</code> returns the resource record to <code>Idle</code> only when the reply for the token in <code>counter</code> is a refusal. A new <code>serviceReserves</code> with a new token is then safe, because the refused request has no future effect. The refusal is accepted in <code>Unknown</code> as well, since a reply can arrive after the timeout. The refusal stays in <code>failed</code>, because the network can deliver it again. TLC reports <code>[ok]</code> with 106 distinct states, and the checker reaches <code>Created</code> on the second attempt (<code>counter == 2</code>).</p>
+<p><strong>Idea.</strong> <code>providerRefuses</code> takes the request out of <code>inFlight</code>, so the provider can no longer execute it, and leaves <code>created</code> unchanged. <code>serviceReadsRefusal</code> returns the resource record to <code>Idle</code> only when the reply for the token in <code>counter</code> is a refusal. A new <code>serviceReserves</code> with a new token is then safe, because the refused request has no future effect. The refusal is accepted in <code>Unknown</code> as well, since a reply can arrive after the timeout. The refusal stays in <code>failed</code>, because the network can deliver it again. TLC reports <code>[ok]</code>, and the checker reaches <code>Created</code> on the second attempt (<code>counter == 2</code>).</p>
 <p><strong>Why <code>network.failed.contains(t)</code> is required.</strong> Replace the guard with the following, so that a timeout alone unlocks the resource record:</p>
 <pre><code class="language-quint">t == database.counter, database.phase == Unknown,
 </code></pre>

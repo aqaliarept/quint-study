@@ -89,7 +89,7 @@ Set(1, 2, 3).filter(x =&gt; x &gt; 1)    // Set(2, 3)
 <li><p>Check the invariant with TLC:</p>
 <pre><code class="language-bash">quint verify exercises/26/inventory.qnt --backend=tlc --invariant=stockNeverNegative
 </code></pre>
-<p><strong>Expected:</strong> <code>144 distinct states found</code>, then <code>[ok] No violation found</code>. If TLC finds only 1 distinct state, <code>Orders</code> is still empty and the <code>nondet</code> line in <code>step</code> disables every action.</p>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code>. If TLC finds only 1 distinct state, <code>Orders</code> is still empty and the <code>nondet</code> line in <code>step</code> disables every action.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 26.1
@@ -113,7 +113,7 @@ action ship(o) = all {
 <li>The call <code>setBy</code> subtracts the quantity from the old stock of that item and keeps the other item unchanged.</li>
 <li>The guard keeps the stock from going below 0.</li>
 </ul>
-<p>In the starter <code>Orders</code> is empty, so the <code>nondet</code> line at the top of <code>step</code> disables every action (lesson 5). TLC finds 144 distinct states and reports <code>[ok]</code>.</p>
+<p>In the starter <code>Orders</code> is empty, so the <code>nondet</code> line at the top of <code>step</code> disables every action (lesson 5). TLC reports <code>[ok]</code>.</p>
 <p><strong>What the check tests.</strong></p>
 <ul>
 <li>The set <code>Orders</code> has exactly the four records.</li>

@@ -107,7 +107,7 @@
 <li><p>Run the same command again:</p>
 <pre><code class="language-bash">quint verify exercises/12/fencing.qnt --backend=tlc --invariant=noStaleWrite
 </code></pre>
-<p><strong>Expected:</strong> <code>561 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code>.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 12.1
@@ -127,7 +127,7 @@
 }
 </code></pre>
 <p><strong>Before the fix.</strong> TLC reports a trace like this one: <code>coordinationElects(2)</code> gives service instance 2 epoch 1, <code>leaseExpires</code>, <code>coordinationElects(1)</code> gives service instance 1 epoch 2, service instance 1 writes with epoch 2, then service instance 2 writes with epoch 1. The log is <code>[2, 1]</code>, and <code>noStaleWrite</code> fails.</p>
-<p><strong>Idea.</strong> The storage remembers the highest epoch it has accepted and rejects any request with a lower one. The comparison and the update of <code>storage.highest</code> happen in the same action, so no other write can come between them. After the fix TLC reports <code>[ok]</code> with 561 distinct states.</p>
+<p><strong>Idea.</strong> The storage remembers the highest epoch it has accepted and rejects any request with a lower one. The comparison and the update of <code>storage.highest</code> happen in the same action, so no other write can come between them. After the fix TLC reports <code>[ok]</code>.</p>
 <p><strong>Why <code>&gt;=</code>.</strong> With <code>e &gt; storage.highest</code>, the current leader could write only once per epoch. The checker tests that a leader can write twice.</p>
 <p><strong>Why not <code>e == coordination.epoch</code>.</strong> The variable <code>coordination</code> belongs to the module <code>lease</code>, and the module <code>storage</code> cannot read it: the check does not even typecheck. A real storage would need a call to the coordination service for that check, and that call has the same gap between check and write that exercise 12.2 shows.</p>
 <p><strong>Limit.</strong> The storage knows only epochs that have reached it. If service instance 2 is elected but has not written yet, a write from service instance 1 with epoch 1 is still accepted. The quiz below covers this case.</p>
@@ -180,7 +180,7 @@
 <li><p>Check the invariant <code>noStaleEffect</code> on the model as it is, with the check and the call in one step:</p>
 <pre><code class="language-bash">quint verify exercises/12/toctou.qnt --backend=tlc --invariant=noStaleEffect
 </code></pre>
-<p><strong>Expected:</strong> <code>55 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code>.</p>
 </li>
 <li><p>Open <code>exercises/12/toctou.qnt</code> and split <code>proxyChecksAndForwards</code> into two actions, <code>proxyChecks(e)</code> and <code>proxyForwards(e)</code>. Use both in <code>step</code> in place of <code>proxyChecksAndForwards</code>.</p>
 </li>
@@ -225,7 +225,7 @@ action step = {
 }
 </code></pre>
 <p><strong>Idea.</strong> The action <code>proxyChecks</code> is the <code>lease.isValid(epoch)</code> call and <code>proxyForwards</code> is <code>api.execute(request)</code>. Between the two steps, any other action can run. The action <code>proxyForwards</code> does not check <code>e == coordination.active</code> again, because the provider has no epoch to compare.</p>
-<p><strong>What TLC finds.</strong> Before the split, TLC reports <code>[ok]</code> with 55 distinct states. After the split it reports <code>[violation]</code>. One failing sequence that TLC prints is <code>proxyChecks(1)</code>, <code>leaderChanges</code>, <code>proxyChecks(2)</code>, <code>proxyForwards(2)</code>, <code>proxyForwards(1)</code>. The request from epoch 1 passed its check while epoch 1 was active and reaches the provider after a request from epoch 2. The log is <code>[2, 1]</code>. Other runs print a similar sequence with a second <code>leaderChanges</code>, for example with the log <code>[3, 1]</code>.</p>
+<p><strong>What TLC finds.</strong> Before the split, TLC reports <code>[ok]</code>. After the split it reports <code>[violation]</code>. One failing sequence that TLC prints is <code>proxyChecks(1)</code>, <code>leaderChanges</code>, <code>proxyChecks(2)</code>, <code>proxyForwards(2)</code>, <code>proxyForwards(1)</code>. The request from epoch 1 passed its check while epoch 1 was active and reaches the provider after a request from epoch 2. The log is <code>[2, 1]</code>. Other runs print a similar sequence with a second <code>leaderChanges</code>, for example with the log <code>[3, 1]</code>.</p>
 <p><strong>Why another check does not help.</strong> A second <code>proxyChecks</code> just before <code>proxyForwards</code> is a separate step as well, so <code>leaderChanges</code> can still run between it and <code>proxyForwards</code>. The race is removed only if the receiver checks the epoch in the same step as the effect, as in 12.1, or if no new epoch can start while a checked request is still pending.</p>
 </details></section>
 

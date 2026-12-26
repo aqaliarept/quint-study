@@ -222,7 +222,7 @@ var msgs: Set[Msg]
 <li><p>Check the invariant in every reachable state:</p>
 <pre><code class="language-bash">quint verify exercises/06/soup.qnt --backend=tlc --invariant=singleUse
 </code></pre>
-<p><strong>Expected:</strong> <code>40 distinct states found</code>, then <code>[ok] No violation found</code>. If it prints <code>[violation] Found an issue</code>, an action adds token <code>t</code> to the next set without removing it from the previous one.</p>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code>. If it prints <code>[violation] Found an issue</code>, an action adds token <code>t</code> to the next set without removing it from the previous one.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 6.1
@@ -300,7 +300,7 @@ invariant singleUse = and {
 <li><p>Check every reachable state of the atomic model:</p>
 <pre><code class="language-bash">quint verify exercises/06/atomic.qnt --backend=tlc --invariant=noDuplicateResource
 </code></pre>
-<p><strong>Expected before the split:</strong> <code>7 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
+<p><strong>Expected before the split:</strong> <code>[ok] No violation found</code>.</p>
 </li>
 <li><p>Split <code>serviceCallsProvider</code> into three actions, as described in the file.</p>
 </li>
@@ -363,7 +363,7 @@ action step = {
   any { serviceReserves, timeoutFiresAndResets, serviceSends(t), providerCreates(t), serviceReadsSuccess(t) }
 }
 </code></pre>
-<p><strong>Why the atomic model passes.</strong> The action <code>serviceCallsProvider</code> increments <code>provider.created</code> and sets <code>database.phase</code> to <code>Created</code> in the same step. No action leaves <code>Created</code>, so <code>provider.created</code> never exceeds 1. TLC finds 7 distinct states and reports <code>[ok]</code>.</p>
+<p><strong>Why the atomic model passes.</strong> The action <code>serviceCallsProvider</code> increments <code>provider.created</code> and sets <code>database.phase</code> to <code>Created</code> in the same step. No action leaves <code>Created</code>, so <code>provider.created</code> never exceeds 1. TLC reports <code>[ok]</code>.</p>
 <p><strong>Why the split model fails.</strong> The action <code>timeoutFiresAndResets</code> clears only <code>service.ready</code>. A token that was already sent is in <code>network.inFlight</code> or <code>network.ok</code>, and <code>providerCreates</code> for it stays enabled after the reset. TLC prints a counterexample of about 7 steps, for example:</p>
 <ol>
 <li><code>serviceReserves</code></li>

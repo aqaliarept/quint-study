@@ -184,7 +184,7 @@ action step = any {
 <li><p>Run TLC again:</p>
 <pre><code class="language-bash">quint verify exercises/23/msgs.qnt --backend=tlc --invariant=noDuplicateResource
 </code></pre>
-<p><strong>Expected:</strong> <code>8 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code>.</p>
 </li>
 <li><p>Check that the provider receives a request twice:</p>
 <pre><code class="language-bash">quint verify exercises/23/msgs.qnt --backend=tlc --observation=deliveredTwice
@@ -211,7 +211,7 @@ action step = any {
 }
 </code></pre>
 <p><strong>Before the fix.</strong> TLC reports [violation] after 3 steps: <code>serviceSends</code>, then two steps in which the provider receives the same <code>CreateRequest</code>. In the last state, the variable <code>provider</code> has <code>created |-&gt; 2</code> and <code>deliveries |-&gt; 2</code>.</p>
-<p><strong>Idea.</strong> <code>keys</code> is the provider&#39;s record of the keys it has handled, like <code>resources</code> in <code>idempotent.qnt</code>. A request with a known key creates nothing, but it still gets a reply, because the service instance may not have received the first reply. TLC finds 8 distinct states and reports [ok]. <code>deliveredTwice</code> is a state in which the provider received the request twice and one resource exists. [observed] shows that the duplicate delivery happens in this model and that the key absorbs it.</p>
+<p><strong>Idea.</strong> <code>keys</code> is the provider&#39;s record of the keys it has handled, like <code>resources</code> in <code>idempotent.qnt</code>. A request with a known key creates nothing, but it still gets a reply, because the service instance may not have received the first reply. TLC reports [ok]. <code>deliveredTwice</code> is a state in which the provider received the request twice and one resource exists. [observed] shows that the duplicate delivery happens in this model and that the key absorbs it.</p>
 <p><strong>What the check tests.</strong> Two deliveries of the same key create one resource. Two different keys still create two resources. A received request stays in <code>msgs</code>. TLC checks <code>noDuplicateResource</code> and the observation <code>deliveredTwice</code>.</p>
 </details></section>
 

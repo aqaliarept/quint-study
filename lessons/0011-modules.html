@@ -220,7 +220,7 @@ action deliver(p: int): bool = all {
 <li><p>Check both invariants in every reachable state:</p>
 <pre><code class="language-bash">quint verify exercises/11/system.qnt --backend=tlc --invariant=&#39;everyParcelKept and vanFits&#39;
 </code></pre>
-<p><strong>Expected:</strong> <code>26 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code>.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 11.2
@@ -255,7 +255,7 @@ val done = C::delivered
 
 invariant everyParcelKept = atDepot.union(onVan).union(done) == Parcels
 </code></pre>
-<p><strong>Idea.</strong> Every step assigns all three variables. In <code>load</code> the depot assigns <code>stock</code> and the courier assigns <code>van</code> and <code>delivered</code>. In <code>drop</code> the depot&#39;s <code>stutter</code> keeps <code>stock</code>. The values <code>onVan</code> and <code>done</code> give tests and invariants short names for the courier&#39;s variables. TLC finds 26 distinct states and reports <code>[ok]</code>.</p>
+<p><strong>Idea.</strong> Every step assigns all three variables. In <code>load</code> the depot assigns <code>stock</code> and the courier assigns <code>van</code> and <code>delivered</code>. In <code>drop</code> the depot&#39;s <code>stutter</code> keeps <code>stock</code>. The values <code>onVan</code> and <code>done</code> give tests and invariants short names for the courier&#39;s variables. TLC reports <code>[ok]</code>.</p>
 <p><strong>What the check tests.</strong></p>
 <ul>
 <li>A module that imports <code>system</code> can use <code>Parcels</code> and <code>VanSize</code>, which needs the <code>export</code>.</li>

@@ -41,3 +41,18 @@ for (const c of document.querySelectorAll('code.language-quint')) {
   c.innerHTML = c.innerHTML.replace(/(\/\/[^\n]*)|\b(module|var|action|pure|val|def|type|run|invariant|observation|temporal|import|from|nondet|all|any|and|or|not|implies|iff|if|else|match|const)\b/g,
     (m, com, kw) => com ? `<span class="c">${com}</span>` : `<span class="k">${kw}</span>`)
 }
+// A Copy button on every code block.
+const copyText = async s => {
+  try { await navigator.clipboard.writeText(s) } catch {
+    const a = document.createElement('textarea'); a.value = s; a.style.position = 'fixed'; a.style.opacity = '0'
+    document.body.append(a); a.select(); document.execCommand('copy'); a.remove()
+  }
+}
+const addCopy = pre => {
+  const box = document.createElement('div'); box.className = 'codebox'; pre.replaceWith(box); box.append(pre)
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'copy'; b.textContent = 'Copy'; b.setAttribute('aria-label', 'Copy code')
+  b.onclick = async () => { await copyText(pre.textContent.replace(/\n$/, '')); b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy' }, 1500) }
+  box.append(b)
+}
+for (const pre of document.querySelectorAll('pre')) addCopy(pre)
+new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) for (const pre of n.querySelectorAll('pre')) if (!pre.parentElement.classList.contains('codebox')) addCopy(pre) }).observe(document.body, { childList: true })

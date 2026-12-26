@@ -187,7 +187,7 @@ action step = {
 <li><p>Check both invariants in every reachable state:</p>
 <pre><code class="language-bash">quint verify exercises/05/spots.qnt --backend=tlc --invariant=&#39;noSpotTwice and spot3Free&#39;
 </code></pre>
-<p><strong>Expected:</strong> <code>4 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code>.</p>
 </li>
 <li><p>Search for the observation:</p>
 <pre><code class="language-bash">quint verify exercises/05/spots.qnt --backend=tlc --observation=twoTaken
@@ -217,7 +217,7 @@ invariant noSpotTwice = free.intersect(taken) == Set()
 invariant spot3Free = 3.in(free)
 observation twoTaken = taken.size() == 2
 </code></pre>
-<p><strong>Idea.</strong> Each action moves one spot from one set to the other, so a spot is never in both. No action takes spot 3, so it stays free. TLC finds 4 distinct states and reports <code>[ok]</code> for both invariants. For <code>twoTaken</code> it prints a trace of two steps, <code>parkIn1</code> and <code>parkIn2</code>, in either order.</p>
+<p><strong>Idea.</strong> Each action moves one spot from one set to the other, so a spot is never in both. No action takes spot 3, so it stays free. TLC reports <code>[ok]</code> for both invariants. For <code>twoTaken</code> it prints a trace of two steps, <code>parkIn1</code> and <code>parkIn2</code>, in either order.</p>
 <p><strong>What the check tests.</strong></p>
 <ul>
 <li>The action <code>init</code> frees spots 1 to 3, and <code>parkIn2</code> moves spot 2 only once.</li>
@@ -242,7 +242,7 @@ observation twoTaken = taken.size() == 2
 <li><p>Check in every reachable state that a car parks at most once:</p>
 <pre><code class="language-bash">quint verify exercises/05/garage.qnt --backend=tlc --invariant=&#39;s.parked &lt;= 1&#39;
 </code></pre>
-<p><strong>Expected:</strong> <code>4 distinct states found</code>, then <code>[ok] No violation found</code>. If it prints <code>[violation] Found an issue</code>, the guard of <code>parkIn1</code> does not require spot 1 in <code>free</code>.</p>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code>. If it prints <code>[violation] Found an issue</code>, the guard of <code>parkIn1</code> does not require spot 1 in <code>free</code>.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 5.2
@@ -264,7 +264,7 @@ action parkIn1 = all {
          parked: s.parked + 1 },
 }
 </code></pre>
-<p><strong>Idea.</strong> The record value in <code>init</code> names all four fields. In <code>parkIn1</code> the spread copies <code>open</code>, the only field that parking does not change. Spot 1 can be taken only once, so <code>parked</code> never exceeds 1. TLC finds 4 distinct states and reports <code>[ok]</code>.</p>
+<p><strong>Idea.</strong> The record value in <code>init</code> names all four fields. In <code>parkIn1</code> the spread copies <code>open</code>, the only field that parking does not change. Spot 1 can be taken only once, so <code>parked</code> never exceeds 1. TLC reports <code>[ok]</code>.</p>
 <p><strong>What the check tests.</strong></p>
 <ul>
 <li><p>The action <code>init</code> gives exactly this record:</p>
@@ -319,7 +319,7 @@ action parkIn1 = all {
 <li><p>Check the invariant in every reachable state:</p>
 <pre><code class="language-bash">quint verify exercises/05/queue.qnt --backend=tlc --invariant=everyTicketKept
 </code></pre>
-<p><strong>Expected:</strong> <code>8 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code>.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 5.3
@@ -343,7 +343,7 @@ action step = {
 
 invariant everyTicketKept = s.waiting.union(s.served) == Tickets
 </code></pre>
-<p><strong>Idea.</strong> The guard requires <code>t</code> in <code>waiting</code>, so a ticket that was served cannot be served again. The update names all three fields, so the spread copies nothing here. The invariant <code>everyTicketKept</code> compares the union of both sets with <code>Tickets</code>: a ticket that is lost from both sets makes the union smaller. TLC finds 8 distinct states and reports <code>[ok]</code>.</p>
+<p><strong>Idea.</strong> The guard requires <code>t</code> in <code>waiting</code>, so a ticket that was served cannot be served again. The update names all three fields, so the spread copies nothing here. The invariant <code>everyTicketKept</code> compares the union of both sets with <code>Tickets</code>: a ticket that is lost from both sets makes the union smaller. TLC reports <code>[ok]</code>.</p>
 <p><strong>What the check tests.</strong></p>
 <ul>
 <li>The named value <code>Tickets</code> is <code>Set(1, 2, 3)</code>.</li>
@@ -365,7 +365,7 @@ invariant everyTicketKept = s.waiting.union(s.served) == Tickets
 <li><p>Check both invariants in every reachable state:</p>
 <pre><code class="language-bash">quint verify exercises/05/queue.qnt --backend=tlc --invariant=&#39;everyTicketKept and noTicketTwice&#39;
 </code></pre>
-<p><strong>Expected:</strong> <code>36 distinct states found</code>, then <code>[ok] No violation found</code>. If TLC still finds 8 states, <code>requeue</code> is not in <code>step</code>.</p>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code>.</p>
 </li>
 <li><p>Search for the observation <code>servedAgain</code>. It is a state with more serves than tickets, so at least one ticket was served twice:</p>
 <pre><code class="language-bash">quint verify exercises/05/queue.qnt --backend=tlc --observation=servedAgain
@@ -390,7 +390,7 @@ action step = any {
   all { s.served != Set(), { nondet t = s.served.oneOf() requeue(t) } },
 }
 </code></pre>
-<p><strong>Idea.</strong> Each branch chooses only among the tickets its action can use, and its guard disables the branch when that set is empty. At the start <code>s.served</code> is empty, so only the first branch can run. The update of <code>requeue</code> does not mention <code>total</code>, so the spread keeps it. TLC finds 36 distinct states and reports <code>[ok]</code> for both invariants. For <code>servedAgain</code> it prints a trace of at least 5 steps, for example three <code>serve</code> steps, one <code>requeue</code>, and one more <code>serve</code>.</p>
+<p><strong>Idea.</strong> Each branch chooses only among the tickets its action can use, and its guard disables the branch when that set is empty. At the start <code>s.served</code> is empty, so only the first branch can run. The update of <code>requeue</code> does not mention <code>total</code>, so the spread keeps it. TLC reports <code>[ok]</code> for both invariants. For <code>servedAgain</code> it prints a trace of at least 5 steps, for example three <code>serve</code> steps, one <code>requeue</code>, and one more <code>serve</code>.</p>
 <p><strong>Another correct answer.</strong> This <code>step</code> also works:</p>
 <pre><code class="language-quint">action step = {
   nondet t = Tickets.oneOf()

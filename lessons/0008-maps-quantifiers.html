@@ -19,6 +19,46 @@ _ =&gt; 0              // returns 0 for any argument
 <p>The name <code>_</code> stands for a parameter that the lambda does not use. A lambda is not called on its own here. It is passed to an operation, which applies it to elements of a set or keys of a map.</p>
 <h2>Maps</h2>
 <p>A <dfn id="term-map">map</dfn> assigns a value to each key. The type <code>int -&gt; int</code> is a map from integers to integers.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Expression</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>Map()</code></td>
+<td>the empty map</td>
+</tr>
+<tr>
+<td><code>Map(1 -&gt; 0, 2 -&gt; 0)</code></td>
+<td>the map in which keys 1 and 2 have the value 0</td>
+</tr>
+<tr>
+<td><code>S.mapBy(x =&gt; e)</code></td>
+<td>a map whose keys are the elements of <code>S</code>; the value of key <code>x</code> is <code>e</code></td>
+</tr>
+<tr>
+<td><code>m.keys()</code></td>
+<td>the set of keys of <code>m</code></td>
+</tr>
+<tr>
+<td><code>m.get(k)</code></td>
+<td>the value of key <code>k</code>; an error if <code>k</code> is not a key</td>
+</tr>
+<tr>
+<td><code>m.set(k, v)</code></td>
+<td><code>m</code> with the value <code>v</code> for key <code>k</code>; an error if <code>k</code> is not a key</td>
+</tr>
+<tr>
+<td><code>m.setBy(k, x =&gt; e)</code></td>
+<td><code>m</code> with the value of key <code>k</code> changed by the lambda; an error if <code>k</code> is not a key</td>
+</tr>
+<tr>
+<td><code>m.put(k, v)</code></td>
+<td><code>m</code> with the value <code>v</code> for key <code>k</code>; adds <code>k</code> if it is not a key</td>
+</tr>
+</tbody></table></div>
 <aside class="example"><p class="example-title">Example: Voter 2 chooses option 1</p><p>The examples and exercises model a vote among three voters. The map <code>ballot</code> records the option each voter chose, with 0 for a voter who has not voted yet:</p>
 <pre><code class="language-quint">pure val Voters = Set(1, 2, 3)
 var ballot: int -&gt; int
@@ -75,7 +115,7 @@ action reopen = s&#39; = opened
 <li><p>Check the invariant <code>validBallots</code> in every reachable state:</p>
 <pre><code class="language-bash">quint verify exercises/08/votes.qnt --backend=tlc --invariant=validBallots
 </code></pre>
-<p><strong>Expected:</strong> <code>54 distinct states found</code>, then <code>[ok] No violation found</code>. The count includes states where the vote closed early, because <code>close</code> has no guard yet. Exercise 8.2 adds it.</p>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code>. The vote can still close before every voter has voted, because <code>close</code> has no guard yet. Exercise 8.2 adds it.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 8.1
@@ -97,7 +137,7 @@ action castVote(v, o) = all {
   s&#39; = { ...s, ballot: s.ballot.set(v, o) },
 }
 </code></pre>
-<p><strong>Idea.</strong> The lambda <code>_ =&gt; 0</code> gives every key of <code>Voters</code> the value 0. The call <code>get</code> reads the voter&#39;s current value, and 0 means &quot;not voted&quot;. The call <code>set</code> returns the map with one changed entry, and the spread <code>...s</code> keeps <code>open</code>. The guard <code>not(hasVoted(v))</code> makes each voter vote at most once. TLC finds 54 distinct states and reports <code>[ok]</code> for <code>validBallots</code>. That number includes states where the vote closed early, because <code>close</code> does not check anything yet. 8.2 fixes that.</p>
+<p><strong>Idea.</strong> The lambda <code>_ =&gt; 0</code> gives every key of <code>Voters</code> the value 0. The call <code>get</code> reads the voter&#39;s current value, and 0 means &quot;not voted&quot;. The call <code>set</code> returns the map with one changed entry, and the spread <code>...s</code> keeps <code>open</code>. The guard <code>not(hasVoted(v))</code> makes each voter vote at most once. TLC reports <code>[ok]</code> for <code>validBallots</code>. The vote can still close early, because <code>close</code> does not check anything yet. 8.2 fixes that.</p>
 <p><strong>What the check tests.</strong> The action <code>init</code> gives the map <code>Map(1 -&gt; 0, 2 -&gt; 0, 3 -&gt; 0)</code> and an open vote. A scenario test: after <code>castVote(1, 2)</code>, voter 1 has option 2 and voter 2 has not voted, and a second vote by voter 1 fails. The command <code>quint run</code> must reach a state where every voter has voted. TLC checks <code>validBallots</code>.</p>
 </details></section>
 
@@ -117,7 +157,7 @@ action castVote(v, o) = all {
 <li><p>Run the same command again:</p>
 <pre><code class="language-bash">quint verify exercises/08/votes.qnt --backend=tlc --invariant=closedMeansAllVoted
 </code></pre>
-<p><strong>Expected:</strong> <code>35 distinct states found</code>, then <code>[ok] No violation found</code>. If TLC still reports a closed vote in which a ballot is 0, the guard does not cover every voter.</p>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code>. If TLC still reports a closed vote in which a ballot is 0, the guard does not cover every voter.</p>
 </li>
 <li><p>Write the observation <code>unanimous</code>: one option got every vote.</p>
 </li>
@@ -145,7 +185,7 @@ observation unanimous = Options.exists(o =&gt; Voters.forall(v =&gt; s.ballot.ge
 <p><strong>Idea.</strong> The quantifier <code>forall</code> over <code>Voters</code> with <code>hasVoted</code> states &quot;every voter has voted&quot;. The observation <code>unanimous</code> needs two quantifiers in this order: there is one option <code>o</code>, and every voter chose that <code>o</code>. With the order swapped, the expression only says that every voter chose some option, which is also true for a split vote:</p>
 <pre><code class="language-quint">Voters.forall(v =&gt; Options.exists(o =&gt; s.ballot.get(v) == o))
 </code></pre>
-<p>After the fix TLC finds 35 distinct states and reports <code>[ok]</code>. For <code>unanimous</code> it prints a trace in which all three voters choose the same option.</p>
+<p>After the fix TLC reports <code>[ok]</code>. For <code>unanimous</code> it prints a trace in which all three voters choose the same option.</p>
 <p><strong>What the check tests.</strong> The action <code>close</code> fails while a voter has not voted, and works after all three have voted. A random probe step puts any possible map into <code>ballot</code>, to check that <code>unanimous</code> is true exactly when all voters chose option 1 or all chose option 2. The command <code>quint run</code> must reach <code>unanimous</code>. TLC checks <code>closedMeansAllVoted</code>.</p>
 </details></section>
 
@@ -162,7 +202,7 @@ observation unanimous = Options.exists(o =&gt; Voters.forall(v =&gt; s.ballot.ge
 <li><p>Check both invariants with <code>reopen</code> in <code>step</code>:</p>
 <pre><code class="language-bash">quint verify exercises/08/votes.qnt --backend=tlc --invariant=&#39;closedMeansAllVoted and validBallots&#39;
 </code></pre>
-<p><strong>Expected:</strong> <code>35 distinct states found</code>, then <code>[ok] No violation found</code>. A reopened vote is the same state as the initial one, so the count does not change.</p>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code>. A reopened vote is the same state as the initial one, so <code>reopen</code> adds no new state.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 8.3
@@ -179,7 +219,7 @@ action reopen = all {
   s&#39; = fresh,
 }
 </code></pre>
-<p><strong>Idea.</strong> The definition <code>fresh</code> returns a whole state, so <code>reopen</code> assigns it as <code>s&#39; = fresh</code>. It writes every field, so it needs no spread. A reopened vote is the same state as the initial one, so TLC still finds 35 distinct states and reports <code>[ok]</code>.</p>
+<p><strong>Idea.</strong> The definition <code>fresh</code> returns a whole state, so <code>reopen</code> assigns it as <code>s&#39; = fresh</code>. It writes every field, so it needs no spread. A reopened vote is the same state as the initial one, so <code>reopen</code> adds no new state, and TLC reports <code>[ok]</code>.</p>
 <p><strong>What the check tests.</strong></p>
 <ul>
 <li><p>After one vote, <code>fresh</code> is the following record:</p>

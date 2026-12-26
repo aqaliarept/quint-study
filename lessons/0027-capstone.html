@@ -448,7 +448,7 @@ invariant effectBudget = Resources.forall(r =&gt;
 <li><p>Check both invariants with TLC:</p>
 <pre><code class="language-bash">quint verify exercises/27/monitor.qnt --backend=tlc --invariant=&#39;createdIsFinal and leavesUnknownOnlyOnFailure&#39;
 </code></pre>
-<p><strong>Expected:</strong> <code>71833 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code>.</p>
 </li>
 <li><p>Check R12 with the unsafe reset:</p>
 <pre><code class="language-bash">quint verify exercises/27/monitor.qnt --backend=tlc --invariant=leavesUnknownOnlyOnFailure --step=unsafeStep

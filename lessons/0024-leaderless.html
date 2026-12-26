@@ -55,7 +55,7 @@
 <li><p>Check the invariant with TLC:</p>
 <pre><code class="language-bash">quint verify exercises/24/desired.qnt --backend=tlc --invariant=neverGoesBack
 </code></pre>
-<p><strong>Expected:</strong> <code>174 distinct states found</code>, then <code>[ok] No violation found</code>. If TLC reports a violation, the trace ends with a worker that applies an older version than <code>newest</code>.</p>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code>. If TLC reports a violation, the trace ends with a worker that applies an older version than <code>newest</code>.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 24.1
@@ -79,7 +79,7 @@
   }
 }
 </code></pre>
-<p><strong>Idea.</strong> The provider accepts a version only if it is not older than the version it already has. This is the atomic comparison that ETag with <code>If-Match</code> provides. With the guard, TLC reports [ok] (174 distinct states).</p>
+<p><strong>Idea.</strong> The provider accepts a version only if it is not older than the version it already has. This is the atomic comparison that ETag with <code>If-Match</code> provides. With the guard, TLC reports [ok].</p>
 <p><strong>Without the guard.</strong> TLC finds the scenario from the lesson: worker 1 reads version 1, the user edits, worker 2 reads version 2 and applies it, then worker 1 applies version 1. <code>applied</code> drops to 1 while <code>newest</code> is 2.</p>
 <p><strong>Why <code>&gt;=</code>.</strong> With <code>v &gt; provider.applied</code>, applying the same version a second time is rejected, and the check &quot;repeating the same version is still allowed&quot; fails. A worker repeats the current version after a restart or a lost reply, and that request has to succeed.</p>
 </details></section>
@@ -146,7 +146,7 @@
 <li><p>Check the invariant with TLC:</p>
 <pre><code class="language-bash">quint verify exercises/24/leaderless.qnt --backend=tlc --invariant=effectBudget
 </code></pre>
-<p><strong>Expected:</strong> <code>85 distinct states found</code>, then <code>[ok] No violation found</code>. Compare this with your prediction. If TLC reports a violation, the trace shows two reservations without a return to <code>Idle</code> between them: check the guard on <code>phase</code>.</p>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code>. Compare this with your prediction. If TLC reports a violation, the trace shows two reservations without a return to <code>Idle</code> between them: check the guard on <code>phase</code>.</p>
 </li>
 <li><p>Check that the second worker can finish the work:</p>
 <pre><code class="language-bash">quint verify exercises/24/leaderless.qnt --backend=tlc --observation=bothWorked
@@ -174,7 +174,7 @@
 }
 </code></pre>
 <p><strong>Idea.</strong> The check <code>database.phase == Idle</code> and the change to <code>Busy</code> form one transaction. The worker that commits first moves the resource record to <code>Busy</code>, and <code>workerReserves</code> is then disabled for both workers. The guard does not mention <code>w</code>, so the two workers are treated identically.</p>
-<p><strong>TLC result.</strong> <code>effectBudget</code> holds: [ok], 85 distinct states. A permission is issued only while the resource record is <code>Idle</code>. The resource record returns to <code>Idle</code> only through <code>serviceReadsRefusal</code>, which requires the provider&#39;s rejection of the token in <code>counter</code>, so nothing of that token is ready or in flight any more. A lost permission or a timeout leaves the resource record in <code>Busy</code> or <code>Unknown</code>, and no further reservation is possible.</p>
+<p><strong>TLC result.</strong> <code>effectBudget</code> holds: [ok]. A permission is issued only while the resource record is <code>Idle</code>. The resource record returns to <code>Idle</code> only through <code>serviceReadsRefusal</code>, which requires the provider&#39;s rejection of the token in <code>counter</code>, so nothing of that token is ready or in flight any more. A lost permission or a timeout leaves the resource record in <code>Busy</code> or <code>Unknown</code>, and no further reservation is possible.</p>
 <p><strong>Without the phase check.</strong> If <code>workerReserves</code> checks only <code>counter &lt; 3</code>, TLC finds <code>workerReserves(1)</code> followed by <code>workerReserves(1)</code>, with <code>service = [ready |-&gt; {1, 2}]</code>. A single worker is enough to violate <code>effectBudget</code>, so the protection comes from the resource record and does not depend on how many workers exist.</p>
 </details></section>
 

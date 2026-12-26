@@ -126,7 +126,7 @@
 <li><p>When the model is complete, check every state:</p>
 <pre><code class="language-bash">quint verify exercises/19/protocol.qnt --backend=tlc --invariant=noDuplicateResource
 </code></pre>
-<p><strong>Expected:</strong> <code>1033 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code>.</p>
 </li>
 <li><p>Check that the resource record can reach <code>Created</code>:</p>
 <pre><code class="language-bash">quint verify exercises/19/protocol.qnt --backend=tlc --observation=provisioned
@@ -348,7 +348,7 @@ action operatorResets = all {
 <li><p>Check both transition rules with the normal step:</p>
 <pre><code class="language-bash">quint verify exercises/19/monitor.qnt --backend=tlc --invariant=&#39;epochNeverDecreases and leavesUnknownOnlyOnFailure&#39;
 </code></pre>
-<p><strong>Expected:</strong> <code>2977 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code>.</p>
 </li>
 <li><p>Run the monitor with the unsafe reset:</p>
 <pre><code class="language-bash">quint verify exercises/19/monitor.qnt --backend=tlc --invariant=leavesUnknownOnlyOnFailure --step=unsafeStep

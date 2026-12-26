@@ -157,7 +157,7 @@ pure def book(sold: int, holders: Set[str], name: str): Reply =
 <li><p>Check the invariant <code>seatsCounted</code> in every reachable state:</p>
 <pre><code class="language-bash">quint verify exercises/16/tickets.qnt --backend=tlc --invariant=seatsCounted
 </code></pre>
-<p><strong>Expected:</strong> <code>48 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code>.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 16.2
@@ -175,7 +175,7 @@ pure def book(sold: int, holders: Set[str], name: str): Reply =
   }
 }
 </code></pre>
-<p><strong>Idea.</strong> Each case of the <code>match</code> is an action, so the case that fits decides the next state. The case <code>Ticket(n)</code> binds the seat number, and the update uses it as the new <code>sold</code>. The other three cases have the same effect, so one <code>_</code> covers them. The invariant <code>seatsCounted</code> says that the number of holders equals the number of seats sold. It holds because <code>book</code> never gives a second ticket to the same name. TLC finds 48 distinct states and reports <code>[ok]</code>.</p>
+<p><strong>Idea.</strong> Each case of the <code>match</code> is an action, so the case that fits decides the next state. The case <code>Ticket(n)</code> binds the seat number, and the update uses it as the new <code>sold</code>. The other three cases have the same effect, so one <code>_</code> covers them. The invariant <code>seatsCounted</code> says that the number of holders equals the number of seats sold. It holds because <code>book</code> never gives a second ticket to the same name. TLC reports <code>[ok]</code>.</p>
 <p><strong>What the check tests.</strong> A ticket for <code>&quot;ana&quot;</code> records seat 1. An empty name, a second request by <code>&quot;ana&quot;</code>, and a fourth buyer after three sales each change only <code>last</code>. TLC checks <code>seatsCounted</code>.</p>
 </details></section>
 

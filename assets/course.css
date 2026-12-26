@@ -56,3 +56,7 @@ dfn { font-style:normal; font-weight:700; color:var(--accent); background:var(--
 .map svg { max-width:100% } .map .part .name { font:600 14px var(--sans); fill:var(--ink) } .map .part .item { font:13px var(--mono); fill:var(--ink) }
 .map .part .item.new { fill:var(--accent); font-weight:600 } .map .part .item.gone { fill:var(--soft); text-decoration:line-through } .map .part .sep { stroke:var(--line); stroke-width:1 }
 .fsm .n.part.skip .item { fill:var(--soft) }
+.codebox { position:relative; margin:1em 0 } .codebox pre { margin:0 } .codepanel .codebox { margin:0 }
+.codebox .copy { position:absolute; top:.4rem; right:.4rem; font:12px/1 var(--sans); padding:.3rem .55rem; border:1px solid var(--line); border-radius:4px; background:var(--paper); color:inherit; cursor:pointer; opacity:.55 }
+.codebox:hover .copy, .codebox .copy:focus { opacity:1 }
+@media print { .codebox .copy { display:none } }

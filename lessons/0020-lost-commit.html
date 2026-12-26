@@ -172,7 +172,7 @@
 <li><p>Check the invariant <code>oneEffect</code> with the normal step:</p>
 <pre><code class="language-bash">quint verify exercises/20/commit.qnt --backend=tlc --invariant=oneEffect
 </code></pre>
-<p><strong>Expected:</strong> <code>72 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code>.</p>
 </li>
 <li><p>Run the first unsafe shortcut, which sends while unsure:</p>
 <pre><code class="language-bash">quint verify exercises/20/commit.qnt --backend=tlc --invariant=oneEffect --step=hastyStep

@@ -105,7 +105,7 @@
 <li><p>Check the invariant <code>noStaleEffect</code> in every reachable state:</p>
 <pre><code class="language-bash">quint verify exercises/18/drain.qnt --backend=tlc --invariant=noStaleEffect
 </code></pre>
-<p><strong>Expected:</strong> <code>219 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code>.</p>
 </li>
 <li><p>Run the variant that activates after a timeout:</p>
 <pre><code class="language-bash">quint verify exercises/18/drain.qnt --backend=tlc --invariant=noStaleEffect --step=impatientStep

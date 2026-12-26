@@ -92,7 +92,7 @@
 <li><p>Check the careful procedure with TLC:</p>
 <pre><code class="language-bash">quint verify exercises/21/evidence.qnt --backend=tlc --invariant=noDuplicateResource
 </code></pre>
-<p><strong>Expected:</strong> <code>52 distinct states found</code>, then <code>[ok] No violation found</code>. If TLC still reports a violation, the trace shows which piece of evidence the reset did not wait for.</p>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code>. If TLC still reports a violation, the trace shows which piece of evidence the reset did not wait for.</p>
 </li>
 <li><p>Check that a second attempt can still succeed:</p>
 <pre><code class="language-bash">quint verify exercises/21/evidence.qnt --backend=tlc --observation=recovered

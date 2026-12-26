@@ -59,7 +59,7 @@
 <li><p>Check the invariant <code>epochsUnique</code> in every reachable state:</p>
 <pre><code class="language-bash">quint verify exercises/09/lease.qnt --backend=tlc --invariant=epochsUnique
 </code></pre>
-<p><strong>Expected:</strong> <code>25 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code>.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 9.1
@@ -161,7 +161,7 @@ invariant epochsUnique = ServiceInstances.forall(p =&gt; ServiceInstances.forall
 <li><p>Check the power-off with the option <code>--step=powerOffStep</code>:</p>
 <pre><code class="language-bash">quint verify exercises/09/podcheck.qnt --backend=tlc --invariant=oneActingLeader --step=powerOffStep
 </code></pre>
-<p><strong>Expected:</strong> <code>80 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code>.</p>
 </li>
 <li><p>Compare both results with your prediction.</p>
 </li>

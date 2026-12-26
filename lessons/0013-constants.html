@@ -162,7 +162,7 @@ import courier(VanSize = VanSize) as C from &quot;./courier&quot;
 <li><p>Check the invariant <code>neverAllOnVan</code> in the configuration <code>p4v2</code>:</p>
 <pre><code class="language-bash">quint verify exercises/13/configs.qnt --main=p4v2 --backend=tlc --invariant=neverAllOnVan
 </code></pre>
-<p><strong>Expected:</strong> <code>72 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code>.</p>
 </li>
 <li><p>Check the same invariant in the configuration <code>p2v2</code>:</p>
 <pre><code class="language-bash">quint verify exercises/13/configs.qnt --main=p2v2 --backend=tlc --invariant=neverAllOnVan
@@ -185,7 +185,7 @@ module p2v2 {
   import system(Parcels = Set(1, 2), VanSize = 2).* from &quot;./system&quot;
 }
 </code></pre>
-<p><strong>Idea.</strong> With four parcels, a van for two can never hold all of them, so the invariant holds. With two parcels the van can take both, and TLC prints a trace with two <code>load</code> steps. The model is the same in both runs: only the configuration differs. TLC finds 72 distinct states for <code>p4v2</code> and 9 for <code>p2v2</code>.</p>
+<p><strong>Idea.</strong> With four parcels, a van for two can never hold all of them, so the invariant holds. With two parcels the van can take both, and TLC prints a trace with two <code>load</code> steps. The model is the same in both runs: only the configuration differs.</p>
 <p><strong>What the check tests.</strong></p>
 <ul>
 <li>In each module, TLC checks that <code>Parcels</code> and <code>VanSize</code> have the values asked for.</li>
@@ -211,7 +211,7 @@ module p2v2 {
 <li><p>Check both invariants in every reachable state:</p>
 <pre><code class="language-bash">quint verify exercises/13/fleet.qnt --backend=tlc --invariant=&#39;everyParcelKept and bikeFits&#39;
 </code></pre>
-<p><strong>Expected:</strong> <code>112 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code>.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 13.3
@@ -246,7 +246,7 @@ val onBike = bike::van
 val onTruck = truck::van
 val done = bike::delivered.union(truck::delivered)
 </code></pre>
-<p><strong>Idea.</strong> The two instances come from the same module, but each has its own <code>van</code> and <code>delivered</code>. Every step assigns all five variables: the depot&#39;s <code>stock</code> and two variables for each vehicle. The guard of <code>deliver</code> reads only the van of its own vehicle, so the truck cannot deliver a parcel that is on the bike. TLC finds 112 distinct states and reports <code>[ok]</code>.</p>
+<p><strong>Idea.</strong> The two instances come from the same module, but each has its own <code>van</code> and <code>delivered</code>. Every step assigns all five variables: the depot&#39;s <code>stock</code> and two variables for each vehicle. The guard of <code>deliver</code> reads only the van of its own vehicle, so the truck cannot deliver a parcel that is on the bike. TLC reports <code>[ok]</code>.</p>
 <p><strong>What the check tests.</strong></p>
 <ul>
 <li>The bike refuses a second parcel, and the truck takes all three.</li>

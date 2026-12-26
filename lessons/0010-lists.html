@@ -111,7 +111,7 @@
 <li><p>Check the invariant in every reachable state:</p>
 <pre><code class="language-bash">quint verify exercises/10/chat.qnt --backend=tlc --invariant=turnsAlternate
 </code></pre>
-<p><strong>Expected:</strong> <code>9 distinct states found</code>, then <code>[ok] No violation found</code>. If TLC stops with an error instead, a guard reads <code>s.log[n - 1]</code> on the empty log: put <code>n &gt; 0</code> first in the same <code>all</code>, and do not use <code>or</code> (see the section on reading a position safely).</p>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code>. If TLC stops with an error instead, a guard reads <code>s.log[n - 1]</code> on the empty log: put <code>n &gt; 0</code> first in the same <code>all</code>, and do not use <code>or</code> (see the section on reading a position safely).</p>
 </li>
 <li><p>Check that a chat of four messages is reachable:</p>
 <pre><code class="language-bash">quint verify exercises/10/chat.qnt --backend=tlc --observation=longChat
