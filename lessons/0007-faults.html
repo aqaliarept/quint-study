@@ -137,7 +137,15 @@
 </tbody></table></div>
 <p>So <code>serviceReadsRefusal</code> is the only way back to <code>Idle</code>. A timeout is not, because it tells the service instance nothing about the request. A reply that arrives after the timeout still counts: both confirm actions accept the phases <code>Busy</code> and <code>Unknown</code>. Without any reply, a resource record in <code>Unknown</code> stays there. Lessons 21 and 23 show two ways to resolve it.</p>
 <p><strong>Which replies are final.</strong> A <code>202 Accepted</code> is a reply, but the provider is still working on the request. It is neither a success nor a refusal, so it confirms nothing. A reply is <dfn id="term-final-reply">final</dfn> only when the request can have no further effect.</p>
-<p><strong>Which request a reply answers.</strong> A refusal that is delivered a second time arrives after the resource record has moved on. By then the resource record may wait for a new request, so the old refusal says nothing about it. The resource record waits for one request at a time: <code>serviceReserves</code> needs the phase <code>Idle</code>, and the resource record returns to <code>Idle</code> only after the request has failed. So while the phase is <code>Busy</code> or <code>Unknown</code>, the resource record waits for the request of the last token issued, and that token is the value of <code>counter</code>. The resource record accepts a reply only for this token, so a reply to an older request cannot change the resource record. Exercise 7.2 shows the duplicate that the model allows without this check.</p>
+<p><strong>Which request a reply answers.</strong> A reply carries the token of the request that it answers. The resource record waits for one request at a time: <code>serviceReserves</code> needs the phase <code>Idle</code>, and the phase returns to <code>Idle</code> only after a request has failed. While the phase is <code>Busy</code> or <code>Unknown</code>, the resource record waits for the request of the last token issued, and <code>counter</code> holds that token.</p>
+<p>A reply with an older token answers a request that has already finished. For example:</p>
+<ol>
+<li>The service reserves token 1 and sends request 1. The provider refuses it.</li>
+<li>The service reads the refusal. The phase becomes <code>Idle</code>.</li>
+<li>The service reserves token 2. The phase is <code>Busy</code> and <code>counter</code> is 2.</li>
+<li>The network delivers the refusal for token 1 a second time.</li>
+</ol>
+<p>The refusal in step 4 says nothing about request 2, which can still create a resource. So the resource record accepts a reply only when its token equals <code>counter</code>. Exercise 7.2 shows what the model allows without this check.</p>
 <p><strong>Model assumptions.</strong> The model of this lesson assumes:</p>
 <ul>
 <li>one resource, so one resource record;</li>
