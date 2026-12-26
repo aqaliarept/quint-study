@@ -43,13 +43,23 @@ module provisioning {
     provider' = { created: Resources.mapBy(_ => 0) },
   }
 
-  action coordinationElects(p) = all {
-    coordination.leaseOwner == 0, coordination.leaseEpoch < MaxEpoch,
-    coordination' = {
-      leaseOwner: p,
-      leaseEpoch: coordination.leaseEpoch + 1,
+  // Service instance p requests the lease. A free lease goes to p with the next epoch;
+  // the owner renews and nothing changes; any other request is refused.
+  action instanceRequestsLease(p) = all {
+    if (coordination.leaseOwner == 0) all {
+      coordination.leaseEpoch < MaxEpoch,
+      coordination' = {
+        leaseOwner: p,
+        leaseEpoch: coordination.leaseEpoch + 1,
+      },
+      instances' = instances.set(p, { localEpoch: coordination.leaseEpoch + 1 }),
+    } else if (coordination.leaseOwner == p) all {
+      coordination' = coordination,
+      instances' = instances,
+    } else all {
+      coordination' = coordination,
+      instances' = instances.set(p, { localEpoch: 0 }),
     },
-    instances' = instances.set(p, { localEpoch: coordination.leaseEpoch + 1 }),
     database' = database,
     service' = service,
     network' = network,
@@ -221,7 +231,7 @@ module provisioning {
     nondet r = Resources.oneOf()
     nondet t = Tokens.oneOf()
     any {
-      coordinationElects(p), leaseExpires, serviceActivates(p), serviceReserves(p, r),
+      instanceRequestsLease(p), leaseExpires, serviceActivates(p), serviceReserves(p, r),
       serviceSends(t), providerCreates(t), providerRefuses(t),
       serviceReadsSuccess(t), serviceReadsRefusal(t),
       serviceCrashesBeforeSend(t), replyLost(t), timeoutFires(r),
@@ -268,7 +278,7 @@ module provisioning {
 //T
   // TODO: init, the actions, step, operatorResets(r),
   //       unsafeStep, two invariants and two observations.
-  // Start with init and coordinationElects, typecheck, then grow one action at a time.
+  // Start with init and instanceRequestsLease, typecheck, then grow one action at a time.
   action init = all {
     coordination' = coordination,
     instances' = instances,

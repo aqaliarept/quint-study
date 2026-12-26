@@ -9,7 +9,7 @@ module fencing {
 
   action init = all { L::init, S::init }
 
-  action coordinationElects(p: int): bool = all { L::coordinationElects(p), S::stutter }
+  action instanceRequestsLease(p: int): bool = all { L::instanceRequestsLease(p), S::stutter }
   action leaseExpires = all { L::leaseExpires, S::stutter }
 
   // Service instance p writes. It sends the epoch it believes it holds.
@@ -20,7 +20,7 @@ module fencing {
 
   action step = {
     nondet p = ServiceInstances.oneOf()
-    any { coordinationElects(p), leaseExpires, serviceWrites(p) }
+    any { instanceRequestsLease(p), leaseExpires, serviceWrites(p) }
   }
 
   val log = S::storage.log

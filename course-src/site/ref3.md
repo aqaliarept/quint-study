@@ -12,7 +12,7 @@ Use this checklist for any service that creates external resources. Answer each 
 | What happens if the coordinator is unreachable? | Continuing instead of failing closed | 9 |
 | Where does the epoch come from, and can it ever go back? | Counters that reset when an object is recreated | 12 |
 | Who may issue a new epoch? | A service instance that promotes itself after `StaleLeader` | 17 |
-| What can the old leader do before activation? | Assuming election takes effect instantly | 17 |
+| What can the old leader do before activation? | Assuming that acquiring the lease takes effect in the database instantly | 17 |
 
 ## Permission to act
 

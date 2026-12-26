@@ -9,7 +9,7 @@ module protocol {
 
   var coordination: { leaseOwner: int }                                // the lease (0 means nobody)
   var database: { phase: Phase, counter: int, epoch: int } // the resource record
-  var instances: int -> { localEpoch: int }                            // the epoch each service instance was elected with
+  var instances: int -> { localEpoch: int }                            // the epoch each service instance acquired the lease with
   // The tokens that the database issued and no service instance has sent yet.
   // The model does not say which service instance holds a token: any of them can send it.
   var service: { ready: Set[int] }
@@ -33,16 +33,27 @@ module protocol {
     provider' = { created: 0 },
   }
 
-  // The coordination service elects service instance p and writes the new epoch
-  // in the resource record, in one step.
-  action coordinationElects(p) = all {
-    coordination.leaseOwner == 0, database.epoch < MaxEpoch,
-    coordination' = { leaseOwner: p },
-    database' = {
-      ...database,
-      epoch: database.epoch + 1,
+  // Service instance p requests the lease. A free lease goes to p, which writes the new
+  // epoch in the resource record in the same step; the owner renews and nothing changes;
+  // any other request is refused.
+  action instanceRequestsLease(p) = all {
+    if (coordination.leaseOwner == 0) all {
+      database.epoch < MaxEpoch,
+      coordination' = { leaseOwner: p },
+      database' = {
+        ...database,
+        epoch: database.epoch + 1,
+      },
+      instances' = instances.set(p, { localEpoch: database.epoch + 1 }),
+    } else if (coordination.leaseOwner == p) all {
+      coordination' = coordination,
+      database' = database,
+      instances' = instances,
+    } else all {
+      coordination' = coordination,
+      database' = database,
+      instances' = instances.set(p, { localEpoch: 0 }),
     },
-    instances' = instances.set(p, { localEpoch: database.epoch + 1 }),
     service' = service,
     network' = network,
     provider' = provider,
@@ -242,7 +253,7 @@ module protocol {
     nondet p = ServiceInstances.oneOf()
     nondet t = Tokens.oneOf()
     any {
-      coordinationElects(p), leaseExpires, serviceReserves(p), serviceSends(t),
+      instanceRequestsLease(p), leaseExpires, serviceReserves(p), serviceSends(t),
       providerCreates(t), providerRefuses(t), serviceReadsSuccess(t), serviceReadsRefusal(t),
       serviceCrashesBeforeSend(t), replyLost(t), timeoutFires,
       all {

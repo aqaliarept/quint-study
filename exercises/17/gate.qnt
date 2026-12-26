@@ -9,7 +9,7 @@ module gate {
   export logic.*
 
   // Each service instance has its own entry in instances.
-  var coordination: { leaseOwner: int, leaseEpoch: int }  // the election
+  var coordination: { leaseOwner: int, leaseEpoch: int }  // the lease
   var instances: int -> { localEpoch: int }               // the epoch each service instance was given
   var database: {
     record: ResourceRecord,  // the resource record
@@ -32,13 +32,23 @@ module gate {
     },
   }
 
-  action coordinationElects(p) = all {
-    coordination.leaseOwner == 0, coordination.leaseEpoch < 3,
-    coordination' = {
-      leaseOwner: p,
-      leaseEpoch: coordination.leaseEpoch + 1,
+  // Service instance p requests the lease. A free lease goes to p with the next epoch (at
+  // most 3 epochs); the owner renews and nothing changes; any other request is refused.
+  action instanceRequestsLease(p) = all {
+    if (coordination.leaseOwner == 0) all {
+      coordination.leaseEpoch < 3,
+      coordination' = {
+        leaseOwner: p,
+        leaseEpoch: coordination.leaseEpoch + 1,
+      },
+      instances' = instances.set(p, { localEpoch: coordination.leaseEpoch + 1 }),
+    } else if (coordination.leaseOwner == p) all {
+      coordination' = coordination,
+      instances' = instances,
+    } else all {
+      coordination' = coordination,
+      instances' = instances.set(p, { localEpoch: 0 }),
     },
-    instances' = instances.set(p, { localEpoch: coordination.leaseEpoch + 1 }),
     database' = database,
   }
   action leaseExpires = all {
@@ -101,7 +111,7 @@ module gate {
   action step = {
     nondet p = ServiceInstances.oneOf()
     any {
-      coordinationElects(p),
+      instanceRequestsLease(p),
       leaseExpires,
       serviceActivates(p),
       serviceRequestsToken(p),
@@ -118,7 +128,7 @@ module gate {
   // and its request is still running.
   observation grantInGap = false // TODO
 
-  // 17.2 (c): the database never holds an epoch that the election did not issue.
+  // 17.2 (c): the database never holds an epoch that the coordination service did not issue.
   invariant onlyIssuedEpochs = true // TODO
 
   // The forbidden shortcut: after StaleLeader, a service instance invents its own new epoch.

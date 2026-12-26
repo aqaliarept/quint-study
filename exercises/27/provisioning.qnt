@@ -25,7 +25,7 @@ module provisioning {
 
   // TODO: init, the actions, step, operatorResets(r),
   //       unsafeStep, two invariants and two observations.
-  // Start with init and coordinationElects, typecheck, then grow one action at a time.
+  // Start with init and instanceRequestsLease, typecheck, then grow one action at a time.
   action init = all {
     coordination' = coordination,
     instances' = instances,

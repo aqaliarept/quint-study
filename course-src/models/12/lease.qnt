@@ -3,7 +3,7 @@ module lease {
   import types.* from "./types"
 
   // One variable for each part of the system, as the state fields of lesson 9.
-  var coordination: { leaseOwner: int, epoch: int }  // the lease (0 = nobody) and the epoch of the latest election
+  var coordination: { leaseOwner: int, epoch: int }  // the lease (0 = nobody) and the epoch of the latest acquisition
   var instances: int -> { localEpoch: int }          // the epoch each service instance believes it holds
 
   action init = all {
@@ -14,14 +14,23 @@ module lease {
     instances' = ServiceInstances.mapBy(_ => { localEpoch: 0 }),
   }
 
-  action coordinationElects(p: int): bool = all {
-    coordination.leaseOwner == 0, coordination.epoch < 3,
-    coordination' = {
-      leaseOwner: p,
-      epoch: coordination.epoch + 1,
-    },
-    instances' = instances.set(p, { localEpoch: coordination.epoch + 1 }),
-  }
+  // Service instance p requests the lease. A free lease goes to p with the next epoch (at
+  // most 3 epochs); the owner renews and nothing changes; any other request is refused.
+  action instanceRequestsLease(p: int): bool =
+    if (coordination.leaseOwner == 0) all {
+      coordination.epoch < 3,
+      coordination' = {
+        leaseOwner: p,
+        epoch: coordination.epoch + 1,
+      },
+      instances' = instances.set(p, { localEpoch: coordination.epoch + 1 }),
+    } else if (coordination.leaseOwner == p) all {
+      coordination' = coordination,
+      instances' = instances,
+    } else all {
+      coordination' = coordination,
+      instances' = instances.set(p, { localEpoch: 0 }),
+    }
 
   action leaseExpires = all {
     coordination.leaseOwner != 0,

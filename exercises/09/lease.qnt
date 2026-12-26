@@ -1,26 +1,25 @@
-// Exercise 9.1: election, expiry, and a leader that does not know it lost.
+// Exercise 9.1: requesting a lease, its expiry, and a leader that does not know it lost.
 // Run: ./check 9.1
 module lease {
   pure val ServiceInstances = Set(1, 2)
-  pure val MaxEpoch = 3
 
   // Each service instance has its own entry in instances.
-  var coordination: { leaseOwner: int, epoch: int }  // the lease (0 means nobody) and the newest generation
-  var instances: int -> { localEpoch: int }          // the generation each service instance BELIEVES it holds
+  var coordination: { leaseOwner: int }              // the service instance that holds the lease, 0 means nobody
+  var instances: int -> { believesLeader: bool }     // what each service instance BELIEVES about itself
 
   action init = all {
-    coordination' = {
-      leaseOwner: 0,
-      epoch: 0,
-    },
-    instances' = ServiceInstances.mapBy(_ => { localEpoch: 0 }),
+    coordination' = { leaseOwner: 0 },
+    instances' = ServiceInstances.mapBy(_ => { believesLeader: false }),
   }
 
-  // The coordination service elects service instance p. An election takes place only while
-  // nobody holds the lease, and the model stops after MaxEpoch elections.
-  action coordinationElects(p) = all {
-    false, // TODO guards
-    // TODO update. Syntax for a map update: m.set(key, value)
+  // Service instance p asks the coordination service for the lease, and the coordination
+  // service answers. Three cases:
+  // - nobody holds the lease: p gets it and believes that it is the leader;
+  // - p holds the lease: the request renews it, and nothing changes;
+  // - another service instance holds the lease: the request is refused, and p learns
+  //   that it is not the leader.
+  action instanceRequestsLease(p) = all {
+    false, // TODO: the three cases. Syntax for a map update: m.set(key, value)
     coordination' = coordination,
     instances' = instances,
   }
@@ -34,13 +33,12 @@ module lease {
 
   action step = {
     nondet p = ServiceInstances.oneOf()
-    any { coordinationElects(p), leaseExpires }
+    any { instanceRequestsLease(p), leaseExpires }
   }
 
-  // Some service instance that was a leader once still believes in an older generation
-  // than the newest leader.
-  observation staleLeaderExists = false // TODO: ServiceInstances.exists(p => ...)
+  // A zombie: a service instance that believes it is the leader, but does not hold the lease.
+  observation zombieExists = false // TODO: ServiceInstances.exists(p => ...)
 
-  // No two service instances ever hold the same non-zero generation.
-  invariant epochsUnique = true // TODO: two nested foralls
+  // The service instance that holds the lease knows it.
+  invariant ownerKnows = true // TODO
 }

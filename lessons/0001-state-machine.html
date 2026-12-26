@@ -148,7 +148,7 @@
 
 
 
-<p>Later lessons add parts to this map: the network as a part of its own (lesson 6), the coordination service that elects the leader (lesson 9), the gateway (lesson 18), the operator (lesson 21) and workers (lesson 24).</p>
+<p>Later lessons add parts to this map: the network as a part of its own (lesson 6), the coordination service that keeps the lease of the leader (lesson 9), the gateway (lesson 18), the operator (lesson 21) and workers (lesson 24).</p>
 <p><strong>Requirement.</strong> A robust provisioning protocol must stay correct when any of these failures happens, in any order, together with the others. Some real systems accept a duplicate resource and remove it later, for example when drift detection finds a resource that no record describes. The protocol in this course does not allow that: it must never create a resource twice, and never lose track of one it created. The number of combinations is too large to check by hand or by testing. The model represents each failure as an action, and model checking checks the invariants against all orders in which the actions can happen.</p>
 <p><strong>Model assumptions.</strong> The conclusions of a model hold for the real system only under its assumptions. The model of exercise 1.1 assumes:</p>
 <ul>

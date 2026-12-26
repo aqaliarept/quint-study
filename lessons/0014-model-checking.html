@@ -96,12 +96,12 @@
 
 
 <section class="exercise"><h3>Exercise 14.2: Bound the state space</h3><p>The model in <code>exercises/14/bounded.qnt</code> has infinitely many states. One guard that uses the constant <code>MaxEpoch</code> fixes this. The module <code>bounded3</code> at the end of the file sets <code>MaxEpoch</code> to 3.</p>
-<p><strong>Model assumptions.</strong> The model is the election of lesson 9 without its bound, with the same variables <code>coordination</code> and <code>instances</code> and the same actions <code>coordinationElects(p)</code> and <code>leaseExpires</code>. It assumes:</p>
+<p><strong>Model assumptions.</strong> The model is the lease with the epoch of lesson 12, without its bound, with the variables <code>coordination</code> and <code>instances</code> and the actions <code>instanceRequestsLease(p)</code> and <code>leaseExpires</code>. It assumes:</p>
 <ul>
-<li>two service instances, and the coordination service, which elects a service instance only while the lease is free;</li>
+<li>two service instances, and the coordination service: a request for the free lease gets it with the next epoch, the owner renews, and any other request is refused and sets <code>localEpoch</code> to 0;</li>
 <li>an expiry changes only the coordination service, and the old leader keeps its <code>localEpoch</code>;</li>
 <li>the model keeps only the coordination service and the epoch of each service instance;</li>
-<li>the starter allows any number of elections; after the fix at most <code>MaxEpoch</code> elections: 3 in <code>bounded3</code>, and 4 in <code>bounded4</code> of exercise 14.3.</li>
+<li>the starter allows any number of acquisitions; after the fix at most <code>MaxEpoch</code> acquisitions: 3 in <code>bounded3</code>, and 4 in <code>bounded4</code> of exercise 14.3.</li>
 </ul>
 <ol>
 <li><p>Run TLC on the starter, before the fix:</p>
@@ -124,23 +124,29 @@
 </ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
-<pre><code class="language-quint">action coordinationElects(p) = all {
-  coordination.owner == 0,
-  coordination.epoch &lt; MaxEpoch,
-  coordination&#39; = {
-    owner: p,
-    epoch: coordination.epoch + 1,
-  },
-  instances&#39; = instances.set(p, { localEpoch: coordination.epoch + 1 }),
-}
+<pre><code class="language-quint">action instanceRequestsLease(p) =
+  if (coordination.owner == 0) all {
+    coordination.epoch &lt; MaxEpoch,
+    coordination&#39; = {
+      owner: p,
+      epoch: coordination.epoch + 1,
+    },
+    instances&#39; = instances.set(p, { localEpoch: coordination.epoch + 1 }),
+  } else if (coordination.owner == p) all {
+    coordination&#39; = coordination,
+    instances&#39; = instances,
+  } else all {
+    coordination&#39; = coordination,
+    instances&#39; = instances.set(p, { localEpoch: 0 }),
+  }
 </code></pre>
-<p><strong>Idea.</strong> The action <code>coordinationElects</code> is the only action that increases <code>coordination.epoch</code>. The actions <code>leaseExpires</code> and <code>stay</code> copy it unchanged.</p>
+<p><strong>Idea.</strong> The action <code>instanceRequestsLease</code> is the only action that increases <code>coordination.epoch</code>, and only in its first branch, so the guard goes there. A guard in front of the whole <code>if</code> would also stop the refusals once the bound is reached. The actions <code>leaseExpires</code> and <code>stay</code> copy it unchanged.</p>
 <ul>
-<li>Without the guard, <code>coordinationElects</code> and <code>leaseExpires</code> can alternate forever. Every round produces states with a new <code>epoch</code> value, so TLC never runs out of new states.</li>
+<li>Without the guard, <code>instanceRequestsLease</code> and <code>leaseExpires</code> can alternate forever. Every round produces states with a new <code>epoch</code> value, so TLC never runs out of new states.</li>
 <li>With the guard, <code>epoch</code> stays in 0..3, <code>owner</code> in 0..2 and each <code>localEpoch</code> value in 0..3, so the number of states is finite.</li>
 </ul>
-<p><strong>State count.</strong> TLC reports <code>[ok]</code> for <code>neverAhead</code> with 25 distinct states and a search depth of 7. The checker also confirms that <code>coordination.epoch == 3</code> is still reachable, so the guard limits the model without removing the third election.</p>
-<p><strong>The bound is part of the result.</strong> The statement that TLC proves is &quot;<code>neverAhead</code> holds for two service instances and up to three elections&quot;. Exercise 14.3 checks a larger bound.</p>
+<p><strong>State count.</strong> TLC reports <code>[ok]</code> for <code>neverAhead</code> with 25 distinct states and a search depth of 7. The checker also confirms that <code>coordination.epoch == 3</code> is still reachable, so the guard limits the model without removing the third acquisition.</p>
+<p><strong>The bound is part of the result.</strong> The statement that TLC proves is &quot;<code>neverAhead</code> holds for two service instances and up to three acquisitions of the lease&quot;. Exercise 14.3 checks a larger bound.</p>
 </details></section>
 
 

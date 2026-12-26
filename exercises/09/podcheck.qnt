@@ -33,8 +33,8 @@ module podcheck {
     instances' = instances.set(p, { acting: true }),
   }
 
-  // The coordination service elects the first leader.
-  action coordinationElectsFirst(p) = all {
+  // A service instance acquires the lease for the first time.
+  action instanceAcquiresLeaseFirst(p) = all {
     coordination.last == 0, not(hypervisor.confirmedOff.contains(p)), becomeLeader(p),
   }
 
@@ -85,7 +85,7 @@ module podcheck {
   action step = {
     nondet p = ServiceInstances.oneOf()
     any {
-      coordinationElectsFirst(p), leaseExpires, operatorForceDeletes(p), hypervisorPowersOff(p),
+      instanceAcquiresLeaseFirst(p), leaseExpires, operatorForceDeletes(p), hypervisorPowersOff(p),
       serviceTakesOverAfterCheck(p),
       all {
         coordination' = coordination,
@@ -99,7 +99,7 @@ module podcheck {
   action powerOffStep = {
     nondet p = ServiceInstances.oneOf()
     any {
-      coordinationElectsFirst(p), leaseExpires, operatorForceDeletes(p), hypervisorPowersOff(p),
+      instanceAcquiresLeaseFirst(p), leaseExpires, operatorForceDeletes(p), hypervisorPowersOff(p),
       serviceTakesOverAfterPowerOff(p),
       all {
         coordination' = coordination,
