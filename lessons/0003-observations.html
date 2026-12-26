@@ -11,7 +11,7 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 3 of 27</p>
 <h1>Observations: checking that the model makes progress</h1>
 <p><em>After this lesson you can detect a model that is safe only because it does nothing.</em></p>
-<p><strong>Problem.</strong> A <dfn id="term-safety-property">safety property</dfn> states that something bad never happens, and an invariant is one. A protocol that never creates anything satisfies every safety invariant, but it is useless. A model can have the same defect.</p>
+<p><strong>Problem.</strong> A <dfn id="term-safety-property">safety property</dfn> states that something bad never happens, and an invariant is one. An invariant also holds in a model in which the work never succeeds. If no action can create the resource, <code>noDuplicateResource</code> holds in every state, and TLC reports <code>[ok]</code> for a model that never provisions anything.</p>
 <p><strong>Fix.</strong> Pair each invariant with an <dfn id="term-observation">observation</dfn>: a state that must be reached in at least one trace.</p>
 <pre><code class="language-quint">invariant   neverTwice = created &lt;= 1        // must hold everywhere
 observation recovered  = retries &gt; 0 and ok  // must be reached somewhere

@@ -142,6 +142,37 @@ var msgs: Set[Msg]
 
 
 
+<p><strong>Which parts change in one step.</strong> An action is atomic, so all the variables that it changes change together. In the real system, only some parts can change together:</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Parts that change together</th>
+<th>Action</th>
+<th>What happens in the real system</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>database</code> and <code>service</code></td>
+<td><code>databaseIssuesToken</code> (6.1), <code>serviceReserves</code> (6.2)</td>
+<td>a service instance runs the transaction and receives its result, the token</td>
+</tr>
+<tr>
+<td><code>service</code> and <code>network</code></td>
+<td><code>serviceSends(t)</code></td>
+<td>a service instance hands the request to the network</td>
+</tr>
+<tr>
+<td><code>network</code> and <code>provider</code></td>
+<td><code>providerCreates(t)</code></td>
+<td>the provider takes the request, creates the resource and sends the reply</td>
+</tr>
+<tr>
+<td><code>network</code> and <code>database</code></td>
+<td><code>serviceReadsSuccess(t)</code> (6.2)</td>
+<td>a service instance reads the reply and commits the result to the resource record</td>
+</tr>
+</tbody></table></div>
+<p>The provider and the database are separate systems, and no transaction spans both. So a step that changes <code>provider</code> together with <code>database</code> or <code>service</code> assumes something that the real system cannot do. The models of lessons 1 and 2 have such a step: their <code>providerCreates</code> sets the phase <code>Created</code> in the resource record and increases <code>created</code> at the provider at once. The model that exercise 6.2 starts from has one too, <code>serviceCallsProvider</code>. The split models of this lesson have none.</p>
 <p><strong>What the service can read.</strong> The value <code>provider.created</code> counts the resources that exist at the provider. A real service instance cannot read it; it learns about the provider only from replies. So no guard of an action of the service reads <code>provider.created</code>, and only invariants use it (the comment <code>never used in a guard</code> in lesson 4 states the same rule). Lesson 21 adds one exception: an action that stands for an explicit query to the provider may read what that query returns.</p>
 <p><strong>Model assumptions.</strong> The models of this lesson assume:</p>
 <ul>
@@ -149,6 +180,7 @@ var msgs: Set[Msg]
 <li>the service instances are not modelled one by one: the variable <code>service</code> stands for all of them, <code>service.ready</code> holds the tokens of all service instances together, and the model does not say which service instance sends a token;</li>
 <li>the provider creates the resource for every request that reaches it and never refuses one (lesson 7 adds refusals);</li>
 <li>nothing is lost: every request reaches the provider and every reply arrives (lesson 7 adds the faults);</li>
+<li>a step changes the database and the memory of the service together: the service instance that runs a transaction learns its result in the same step. Lesson 20 drops this assumption: the reply to COMMIT can be lost, and the service instance then does not know whether the transaction took effect;</li>
 <li>the database issues at most 3 tokens in exercise 6.1 and at most 2 in exercise 6.2, so that the model has finitely many states.</li>
 </ul>
 <h2>Exercises</h2>

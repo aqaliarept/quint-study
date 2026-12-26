@@ -12,10 +12,10 @@
 <h1>Lost COMMIT replies</h1>
 <p><em>After this lesson you can handle a lost database reply without sending twice.</em></p>
 <p><strong>Problem.</strong> So far, a reservation either succeeded or failed. There is a third case:</p>
-<aside class="example"><p class="example-title">Example: The reply to COMMIT is lost</p><pre><code>pod                         database
+<aside class="example"><p class="example-title">Example: The reply to COMMIT is lost</p><pre><code>service instance            database
  │ ── COMMIT ──────────────►  │  committed: Busy, number 101
  │        ✕ ◄── ok ────────── │
- │  ...connection lost
+ │  connection lost
 </code></pre>
 <p>The service instance cannot distinguish this from a connection that broke <em>before</em> the commit. The clause <code>RETURNING counter</code> may already have returned 101, but that number is not valid until the commit is confirmed.</p>
 </aside>
