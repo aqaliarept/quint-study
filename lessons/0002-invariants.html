@@ -33,6 +33,18 @@
 
 
 
+<p><strong>How an invariant is written.</strong> An invariant is a definition with the keyword <code>invariant</code>, a name and a boolean expression over the state variables. It has no parameters: the tools evaluate the expression in each state that they visit, with the values of the variables in that state. A starter file may give an invariant as <code>true</code>, which holds in every state, so that the file compiles before you write the real condition.</p>
+<p>Several conditions are combined with the boolean operators <code>and</code>, <code>or</code>, <code>not</code> and <code>implies</code>. The first two invariants below state the same condition. The block <code>and { }</code> lists one condition per line and is true when every line is true, as <code>all { }</code> is for an action. The expression <code>p implies q</code> is true when <code>p</code> is false or <code>q</code> is true.</p>
+<pre><code class="language-quint">invariant inRange = balance &gt;= 0 and balance &lt;= 30
+
+invariant inRangeBlock = and {
+  balance &gt;= 0,
+  balance &lt;= 30,
+}
+
+invariant emptyBelowTen = (balance &lt; 10) implies (balance == 0)
+</code></pre>
+<p><strong>Which invariants are checked.</strong> Without an option, <code>quint run</code> and <code>quint verify</code> check every <code>invariant</code> in the file. The option <code>--invariant</code> selects them by name: <code>--invariant=noNegativeBalance</code> checks one, and <code>--invariant=&#39;noNegativeBalance and inRange&#39;</code> checks two. The quotes keep the shell from splitting the expression at its spaces.</p>
 <p><strong>In provisioning.</strong> The requirement that matters most is about the external resource: <strong>it is never created twice.</strong> A duplicate costs money and can hold data or addresses that nobody tracks. A resource that exists at the provider but is not recorded by the service is an <dfn id="term-orphaned-resource">orphaned resource</dfn>. In exercise 2.1 you write this requirement as an invariant over the provider&#39;s <code>created</code> counter.</p>
 <p><strong>Checking.</strong> <code>quint run</code> simulates thousands of random schedules and checks every <code>invariant</code> in the file. If one fails, it prints a <dfn id="term-counterexample">counterexample</dfn>: the exact sequence of states that leads to the violation.</p>
 <p><strong>Exhaustive checking.</strong> <code>quint verify --backend=tlc</code> checks the invariant in every reachable state instead of in random samples. <code>[ok]</code> then means that no reachable state violates it. TLC finishes only when the model has finitely many states. If it runs for more than a few seconds, stop it with Ctrl+C. Lesson 14 explains why this happens and how to bound a model.</p>
