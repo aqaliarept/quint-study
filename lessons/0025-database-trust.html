@@ -11,8 +11,11 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 25 of 27</p>
 <h1>Async replication and lost commits</h1>
 <p><em>After this lesson you can state what the protocol requires from the database, and find the commit that asynchronous replication loses.</em></p>
-<p><strong>Assumption.</strong> Every lesson since 6 assumed that a committed transaction stays committed: lesson 7 relies on the resource record in the database surviving every fault. The protocol&#39;s safety depends on the database. This lesson checks whether that assumption holds.</p>
-<p><strong>Problem.</strong> PostgreSQL can keep a copy of the database on a second server. The <dfn id="term-primary">primary</dfn> is the server that accepts the writes, and the <dfn id="term-standby">standby</dfn> receives a copy of every change from it. When the primary fails, a <dfn id="term-failover">failover</dfn> makes the standby the new primary. PostgreSQL copies the changes with <dfn id="term-asynchronous-replication">asynchronous replication</dfn> by default: the standby receives each commit only after the primary has confirmed it to the service instance. Its manual warns that if the primary crashes, <a href="https://www.postgresql.org/docs/current/warm-standby.html#SYNCHRONOUS-REPLICATION">some committed transactions may not have reached the standby</a>. After failover, the new primary does not have those transactions. For this protocol:</p>
+<h2>Does a commit stay committed?</h2>
+<p>Every lesson since 6 has quietly assumed that a committed transaction stays committed: lesson 7 relies on the resource record in the database surviving every fault. So the protocol&#39;s safety depends on the database. In this lesson we check whether it still holds once the database is replicated.</p>
+<h2>Primary and standby</h2>
+<p>PostgreSQL can keep a copy of the database on a second server. The <dfn id="term-primary">primary</dfn> is the server that accepts the writes, and the <dfn id="term-standby">standby</dfn> receives a copy of every change from it. When the primary fails, a <dfn id="term-failover">failover</dfn> makes the standby the new primary. This is a good design: a crash of one server no longer takes the database down.</p>
+<p>The trouble is the timing of the copy. PostgreSQL copies the changes with <dfn id="term-asynchronous-replication">asynchronous replication</dfn> by default: the standby receives each commit only after the primary has confirmed it to the service instance. Its manual warns that if the primary crashes, <a href="https://www.postgresql.org/docs/current/warm-standby.html#SYNCHRONOUS-REPLICATION">some committed transactions may not have reached the standby</a>. After failover, the new primary does not have those transactions. For our protocol, this has two consequences:</p>
 <ul>
 <li><code>Busy</code> reverts to <code>Idle</code> while the request is still in flight, which allows a duplicate.</li>
 <li>The counter or epoch decreases, and old numbers are issued <strong>again</strong>, which breaks fencing.</li>
@@ -21,7 +24,8 @@
 
 
 
-<p><strong>The state.</strong></p>
+<h2>The model</h2>
+<p>Let&#39;s see whether TLC can find such a lost commit. The model has these variables:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -46,7 +50,7 @@
 <td><code>created</code>: the resources that it made</td>
 </tr>
 </tbody></table></div>
-<p><strong>Model assumptions.</strong> The model of this lesson assumes:</p>
+<p>We make these assumptions:</p>
 <ul>
 <li>one resource, so one resource record. The primary database and the standby database each hold a copy of it;</li>
 <li>the service instances are modelled together. The flag <code>waiting</code> says whether a service instance waits for the answer to its COMMIT, <code>grants</code> counts the permissions that service instances hold, and <code>acked</code> is the highest counter value that any service instance was told;</li>
@@ -56,6 +60,7 @@
 <li>a service instance with a permission sends the request and the provider creates the resource in one step. This step stands for the network and the provider, and it always succeeds: the request reaches the provider at once, and the provider creates the resource;</li>
 <li>a failover is the only step that brings the resource record back to <code>Idle</code>.</li>
 </ul>
+<p>This time the starter already contains the flaw. Run it first, and read the counterexample before you try to fix anything.</p>
 <section class="exercise"><h3>Exercise 25.1: Find the lost commit</h3><ol>
 <li><p>Run TLC on the starter:</p>
 <pre><code class="language-bash">quint verify exercises/25/failover.qnt --backend=tlc --invariant=noDuplicateResource
@@ -91,7 +96,14 @@
   provider&#39; = provider,
 }
 </code></pre>
-<p><strong>The lost commit.</strong> Without the guard, TLC finds this sequence (the printed trace may begin with an extra <code>databaseFailsOver</code>):</p>
+<p><strong>The lost commit.</strong> Without the guard, TLC finds this sequence of events (the printed trace may begin with an extra <code>databaseFailsOver</code>):</p>
+<ol>
+<li>A service instance reserves the resource record on the primary. The standby has not received the change yet.</li>
+<li>The primary acknowledges the COMMIT, and the service instance gets a grant.</li>
+<li>The primary fails, and the standby, which still says <code>Idle</code>, becomes the new primary.</li>
+<li>A service instance reserves the resource record again and gets a second grant.</li>
+</ol>
+<p>There are now two permissions for the same resource. In the model&#39;s terms:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -116,13 +128,14 @@
 <td>a second grant; <code>grants</code> is 2 and <code>noDuplicateResource</code> fails</td>
 </tr>
 </tbody></table></div>
-<p><strong>Idea.</strong> The guard models synchronous replication to the standby that takes over. The service instance hears &quot;committed&quot; only after the standby holds the same resource record as the primary. After that, the primary&#39;s resource record stays <code>Busy</code>, because <code>serviceReserves</code> requires <code>Idle</code>. A later failover therefore copies <code>Busy</code> to the new primary, and no second <code>serviceReserves</code> is possible. If the failover happens while the service instance is still waiting, <code>waiting</code> becomes false and the service instance holds no grant.</p>
-<p><strong>Numbers.</strong> Without the guard, <code>numbersNeverGoBack</code> also fails: after <code>serviceReserves</code>, <code>databaseAcknowledges</code> and <code>databaseFailsOver</code>, the counter is 0 while a service instance was told 1. With the guard, TLC reports [ok] for both invariants.</p>
+<p><strong>How the guard works.</strong> The guard models synchronous replication to the standby that takes over. The service instance hears &quot;committed&quot; only after the standby holds the same resource record as the primary. After that, the primary&#39;s resource record stays <code>Busy</code>, because <code>serviceReserves</code> requires <code>Idle</code>. A later failover therefore copies <code>Busy</code> to the new primary, and no second <code>serviceReserves</code> is possible. If the failover happens while the service instance is still waiting, <code>waiting</code> becomes false and the service instance holds no grant.</p>
+<p><strong>Numbers.</strong> Unfortunately the duplicate is not the only damage. Without the guard, <code>numbersNeverGoBack</code> also fails: after <code>serviceReserves</code>, <code>databaseAcknowledges</code> and <code>databaseFailsOver</code>, the counter is 0 while a service instance was told 1. With the guard, TLC reports [ok] for both invariants.</p>
 </details></section>
 
 
 
-<h2>Database requirements</h2>
+<h2>So what should you require from the database?</h2>
+<p>The lost commit is one way the database can let the protocol down. Here is the full list of what the protocol needs from it, and what goes wrong without each item:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -151,8 +164,8 @@
 <td>none of this applies</td>
 </tr>
 </tbody></table></div>
-<p><strong>After restoring a backup.</strong> Raise the epoch above every value ever issued. Treat every resource record that might have been in progress as <code>Unknown</code>.</p>
-<p><strong>Scope.</strong> These requirements are outside what the protocol can enforce.</p>
+<p><strong>After restoring a backup.</strong> A backup takes you back in time, so you raise the epoch above every value ever issued, and you treat every resource record that might have been in progress as <code>Unknown</code>.</p>
+<p><strong>Scope.</strong> These requirements are outside what the protocol can enforce. You have to check them in the configuration of the database and in the failover policy.</p>
 <div class="quiz"><p><strong>Does synchronous replication to <em>some</em> standby suffice?</strong></p><button type="button">Yes, in each possible case</button><button type="button" data-ok>Only if it takes over</button><button type="button">No, it never really helps</button><p class="why" role="status">If a different standby is promoted, the commit is still lost. The failover policy is part of the protocol.</p></div>
 
 
