@@ -13,7 +13,7 @@
 <p><em>After this lesson you can state a requirement as an invariant, read the counterexample that TLC finds, fix the protocol, and check that the invariant rejects broken variants.</em></p>
 <h2>What does &quot;correct&quot; mean?</h2>
 <p>In lesson 1 we wrote actions and let TLC count the states. That tells us what the system can do, but not whether any of it is wrong. For that we need an invariant: a condition that must be true in <em>every</em> reachable state. An invariant states what &quot;correct&quot; means for the system, independently of how the actions are written.</p>
-<aside class="example"><p class="example-title">Example: A bank account</p><p>Let&#39;s say we want to model a bank account with one variable, <code>balance</code>. It starts at 30, and each withdrawal takes 10. A withdrawal must never take the balance below zero. Save the model as <code>bank.qnt</code>:</p>
+<aside class="example"><p class="example-title">Example: A bank account</p><p>Take a bank account with one variable, <code>balance</code>. It starts at 30, and each withdrawal takes 10. A withdrawal must never take the balance below zero. Save the model as <code>bank.qnt</code>:</p>
 <pre><code class="language-quint">module bank {
   var balance: int
 
@@ -59,12 +59,12 @@ invariant emptyBelowTen = (balance &lt; 10) implies (balance == 0)
 <blockquote>
 <p>If the create request times out, retry it.</p>
 </blockquote>
-<p>It is a reasonable rule. Networks do lose requests, and a retry turns a transient failure into a success without bothering anyone. The trouble is that a timeout tells the service instance only that no reply arrived. Let&#39;s see what the rule does when the request got through and only the <em>reply</em> was lost:</p>
+<p>It is a reasonable rule. Networks do lose requests, and a retry turns a transient failure into a success without bothering anyone. But a timeout tells the service instance only that no reply arrived. Let&#39;s see what the rule does when the request got through and only the <em>reply</em> was lost:</p>
 <ol>
 <li>A service instance reserves the resource record and sends a create request.</li>
 <li>The provider creates the resource. Its reply is lost on the way back.</li>
 <li>The timer of the service instance fires. To the service instance, this looks exactly like a failed request.</li>
-<li>Following the rule, a service instance reserves the resource record again and sends a second request.</li>
+<li>Following the rule, the service instance reserves the resource record again and sends a second request.</li>
 <li>The provider creates a second resource, and this time the reply arrives.</li>
 </ol>
 <p>The database records one resource. The provider holds two. Here is the same sequence as a trace of the model:</p>
@@ -82,8 +82,8 @@ invariant emptyBelowTen = (balance &lt; 10) implies (balance == 0)
 <p><strong>Reading a counterexample.</strong> A counterexample is a sequence of states that ends in a state where the invariant is false. The quickest way to find the cause is to work backwards from the end. For the trace above:</p>
 <aside class="example"><p class="example-title">Example: Reading the retry trace</p><ol>
 <li><strong>Find the variable that is wrong in the last state.</strong> Here it is <code>created = 2</code>: the provider holds two resources.</li>
-<li><strong>Find the steps that changed it.</strong> <code>created</code> went from 0 to 1 in state 2 and from 1 to 2 in state 5. Both are normal provider behavior: the provider created what it was asked to create.</li>
-<li><strong>Find the step that made the second change possible.</strong> State 5 needed a second request. <code>serviceReserves</code> sent it in state 4, and <code>serviceReserves</code> was enabled only because <code>timeoutFires</code> set <code>phase</code> back to <code>Idle</code> in state 3. At that point the first request had already succeeded, but the model treated &quot;no reply&quot; as &quot;not created&quot;. That is the step to fix in exercise 2.2.</li>
+<li><strong>Find the steps that changed it.</strong> The variable <code>created</code> went from 0 to 1 in state 2 and from 1 to 2 in state 5. Both are normal provider behavior: the provider created what it was asked to create.</li>
+<li><strong>Find the step that made the second change possible.</strong> State 5 needed a second request. The action <code>serviceReserves</code> sent it in state 4, and <code>serviceReserves</code> was enabled only because <code>timeoutFires</code> set <code>phase</code> back to <code>Idle</code> in state 3. At that point the first request had already succeeded, but the model treated &quot;no reply&quot; as &quot;not created&quot;. That is the step to fix in exercise 2.2.</li>
 </ol>
 </aside>
 
@@ -180,14 +180,14 @@ invariant emptyBelowTen = (balance &lt; 10) implies (balance == 0)
 
 
 
-<p><strong>A simplification in this model.</strong> <code>timeoutFires</code> sets <code>waiting&#39; = false</code>, so the first request can no longer take effect after the timeout. A real request can arrive at the provider later. Lesson 6 models that case. Lesson 3 shows how to detect a model stuck in <code>Unknown</code>, and lessons 21 and 23 show safe ways out of it.</p>
+<p><strong>A simplification in this model.</strong> The action <code>timeoutFires</code> sets <code>waiting&#39; = false</code>, so the first request can no longer take effect after the timeout. A real request can arrive at the provider later. Lesson 6 models that case. Lesson 3 shows how to detect a model stuck in <code>Unknown</code>, and lessons 21 and 23 show safe ways out of it.</p>
 </details></section>
 
 
 
 
 
-<section class="exercise"><h3>Exercise 2.3: Reject broken variants</h3><p>You might think that once TLC reports <code>[ok]</code>, the job is done. Unfortunately, an invariant that is too weak passes every model, including broken ones. So we also want to see the invariant fail when the protocol is wrong. In <code>exercises/02/mutants.qnt</code>, you write the invariant <code>honest</code> so that it holds for the correct protocol and fails for three broken ones.</p>
+<section class="exercise"><h3>Exercise 2.3: Reject broken variants</h3><p>You might think that once TLC reports <code>[ok]</code>, the job is done. Unfortunately an invariant that is too weak can also pass a broken model. So we also want to see the invariant fail when the protocol is wrong. In <code>exercises/02/mutants.qnt</code>, you write the invariant <code>honest</code> so that it holds for the correct protocol and fails for three broken ones.</p>
 <p><strong>How the mutants work.</strong> A <dfn id="term-mutant">mutant</dfn> is a copy of the protocol with one bug added. The file defines four step actions. The action <code>step</code> is the correct protocol, and <code>mutantA</code>, <code>mutantB</code> and <code>mutantC</code> each add one bug to it. You do not comment anything out or edit the actions. The commands <code>quint verify</code> and <code>quint run</code> use the action named <code>step</code> by default, and <code>--step</code> selects a different one. For each mutant, a violation is what you want to see: it shows that <code>honest</code> detects that bug.</p>
 <p><strong>Language reference</strong> (<a href="https://quint.sh/docs/builtin">built-in operators</a>):</p>
 <div class="scroll"><table>
@@ -320,14 +320,14 @@ invariant overdraftRules = and {
 }
 </code></pre>
 <p>The second line is weaker than <code>phase != Created implies created == 0</code>: on its own it allows a state like <code>phase = Failed, created = 2</code>. It still catches every mutant, because Quint checks the invariant in every state of a run and <code>created</code> grows by one at a time. A run that ends with two or more resources passes through a state with <code>created == 1</code>, where one of the two lines fails. The reference answer states the rule for every phase directly and does not depend on that, which makes it the safer form for your own models.</p>
-<p><strong>Why this is useful.</strong> The correct protocol passes every invariant you could write here, including weak ones. Mutants show whether an invariant is strong enough to detect real bugs. Use this technique on your own models: break one action on purpose and check that an invariant fails.</p>
+<p><strong>Why this is useful.</strong> The correct protocol passes weak invariants as well as strong ones, so it cannot tell them apart. Mutants show whether an invariant is strong enough to detect real bugs. Use this technique on your own models: break one action on purpose and check that an invariant fails.</p>
 </details></section>
 
 
 
 
 
-<div class="quiz"><p><strong><code>quint run</code> reports no violation. What do you know?</strong></p><button type="button">The invariant holds for certain</button><button type="button" data-ok>None of the samples failed</button><button type="button">The model contains no bugs</button><p class="why" role="status">Simulation checks samples. It can find a violation of an invariant but cannot prove it holds. <code>quint verify</code> can, for a model with finitely many states.</p></div>
+<div class="quiz"><p><strong><code>quint run</code> reports no violation. What do you know?</strong></p><button type="button">The invariant holds for certain</button><button type="button" data-ok>None of the samples failed</button><button type="button">The model contains no bugs</button><p class="why" role="status">Simulation checks samples. It can find a violation of an invariant but cannot prove it holds. The command <code>quint verify</code> can, for a model with finitely many states.</p></div>
 
 
 
