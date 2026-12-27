@@ -46,6 +46,35 @@
 
 
 
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Part of the real system</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>phase</code></td>
+<td>the resource record in the database</td>
+<td><code>Idle</code>, <code>Busy</code>, <code>Unknown</code> or <code>Created</code></td>
+</tr>
+<tr>
+<td><code>inFlight</code></td>
+<td>the network</td>
+<td>whether a request is on its way to the provider and can still take effect</td>
+</tr>
+<tr>
+<td><code>replied</code></td>
+<td>the network</td>
+<td>whether a success reply is on its way to a service instance</td>
+</tr>
+<tr>
+<td><code>created</code></td>
+<td>the provider</td>
+<td>how many resources really exist</td>
+</tr>
+</tbody></table></div>
 <p><strong>Model assumptions.</strong> The model of this lesson assumes:</p>
 <ul>
 <li>one resource, so one resource record;</li>
@@ -84,7 +113,7 @@ run lateEffectTest =
 
 run noRetryTest = init.then(serviceReserves).then(timeoutFires).then(serviceReserves.fail())
 </code></pre>
-<p><strong>Idea.</strong> Each test performs the steps named in its comment and then checks the state with <code>.expect</code>, or checks with <code>.fail()</code> that the next step is disabled. The test <code>lateEffectTest</code> works because <code>timeoutFires</code> keeps <code>inFlight</code> true, so <code>providerCreates</code> is still enabled after the timeout. The test <code>noRetryTest</code> works because <code>serviceReserves</code> requires <code>Idle</code>, and <code>timeoutFires</code> moves the phase to <code>Unknown</code>.</p>
+<p><strong>Idea.</strong> Each test performs the steps named in the comment above it in the starter and then checks the state with <code>.expect</code>, or checks with <code>.fail()</code> that the next step is disabled. The test <code>lateEffectTest</code> works because <code>timeoutFires</code> keeps <code>inFlight</code> true, so <code>providerCreates</code> is still enabled after the timeout. The test <code>noRetryTest</code> works because <code>serviceReserves</code> requires <code>Idle</code>, and <code>timeoutFires</code> moves the phase to <code>Unknown</code>.</p>
 <p><strong>Which test detects which broken version.</strong></p>
 <div class="scroll"><table>
 <thead>
