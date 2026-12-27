@@ -1,7 +1,7 @@
-// Exercise 12.2: time of check, time of use.
+// Exercise 12.2: a proxy that checks the epoch before it calls the provider.
 // A proxy in front of the provider's API, which knows nothing about epochs.
-// `proxyChecksAndForwards` checks the epoch and calls the provider in ONE step, and the
-// invariant passes. Split it into proxyChecks(e) and proxyForwards(e):
+// `proxyChecksAndForwards` checks the epoch and calls the provider in ONE step.
+// Split it into proxyChecks(e) and proxyForwards(e):
 //   proxyChecks(e):   e is the active epoch; e enters `proxy.checked`
 //   proxyForwards(e): e leaves `proxy.checked`; e is appended to `provider.log`
 // Use both in `step` instead of proxyChecksAndForwards. Run: ./check 12.2

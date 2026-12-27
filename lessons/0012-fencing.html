@@ -10,11 +10,10 @@
 <main>
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 12 of 27</p>
 <h1>Fencing: the receiver rejects stale requests</h1>
-<p><em>After this lesson you can reject stale writes at the receiver, and find a check that runs in a different step from the call it guards.</em></p>
+<p><em>After this lesson you can reject stale writes at the receiver, and test whether a proxy can do the same for a provider that cannot.</em></p>
 <h2>Rejecting the old leader&#39;s requests</h2>
-<p>In lesson 9 we found that a zombie cannot be stopped reliably. A paused leader does not know that it is paused, and a confirmed power-off can still leave a request in flight. So let&#39;s try the other end: if we cannot stop the zombie, perhaps we can make sure that nobody listens to it.</p>
+<p>In lesson 9 even the best evidence left a gap. A paused leader does not know that it is paused, and a confirmed power-off can still leave a request in flight that the old leader sent just before it was switched off. So let&#39;s try the other end: if we cannot stop the zombie, perhaps we can make sure that nobody listens to it.</p>
 <p>The idea is to give each leadership a strictly increasing number, the <dfn id="term-epoch">epoch</dfn>. The coordination service hands it out with the lease: each time a request gets the free lease, the epoch grows by one, and the new leader stores it. The leader attaches its epoch to every request, and the <strong>receiver</strong> rejects requests with an older epoch. The receiver is the part of the system that the request changes: the database, the provider, or, in the model of this lesson, a storage. A request with an older epoch is a <dfn id="term-stale-request">stale request</dfn>. This technique is called <dfn id="term-fencing">fencing</dfn>, and Kleppmann calls the number a <dfn id="term-fencing-token">fencing token</dfn>.</p>
-<p>There is one condition, and most of this lesson is about it. An operation is accepted only if its epoch is the active one, and the comparison and the effect happen <strong>in one atomic step</strong>.</p>
 <h2>What can serve as a fencing token?</h2>
 <p>You might think that any value that changes with the leader would do. Unfortunately most of the values that a Kubernetes service already has fail in one way or another. A fencing token must have an order, and that order must never go backwards:</p>
 <div class="scroll"><table>
@@ -67,15 +66,39 @@
 </tr>
 <tr>
 <td><code>lease.qnt</code></td>
-<td>the coordination service and the service instances of lesson 9, with the epoch: the variables <code>coordination</code> (<code>leaseOwner</code>, and <code>epoch</code>, the newest epoch) and <code>instances</code> (<code>localEpoch</code>, the epoch that the service instance believes it holds), and the actions <code>instanceRequestsLease</code> and <code>leaseExpires</code></td>
+<td>the coordination service and the service instances of lesson 9, with the epoch, and the actions <code>instanceRequestsLease</code> and <code>leaseExpires</code></td>
 </tr>
 <tr>
 <td><code>storage.qnt</code></td>
-<td>the storage: the variable <code>storage</code> with <code>highest</code>, the highest epoch it has accepted, and <code>log</code>, the epochs of the accepted writes</td>
+<td>the storage and its action <code>storageAccepts</code></td>
 </tr>
 <tr>
 <td><code>fencing.qnt</code></td>
 <td>the model that combines both components, with the invariant</td>
+</tr>
+</tbody></table></div>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Part of the real system</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>coordination</code></td>
+<td>the coordination service</td>
+<td><code>leaseOwner</code>: the service instance that holds the lease, 0 means nobody; <code>epoch</code>: the newest epoch</td>
+</tr>
+<tr>
+<td><code>instances</code></td>
+<td>the memory of each service instance</td>
+<td><code>localEpoch</code>: the epoch that the service instance believes it holds</td>
+</tr>
+<tr>
+<td><code>storage</code></td>
+<td>the storage, the receiver of the writes</td>
+<td><code>highest</code>: the highest epoch it has accepted; <code>log</code>: the epochs of the accepted writes, in order</td>
 </tr>
 </tbody></table></div>
 <p>The module <code>storage</code> imports no other module. Its action <code>storageAccepts(e)</code> therefore cannot read <code>coordination.epoch</code> or <code>coordination.leaseOwner</code>: it knows only its own variable and the epoch <code>e</code> that arrives with a write. A real storage cannot look inside the coordination service either, and the module boundary makes the model respect that.</p>
@@ -100,10 +123,10 @@
 <li>at most 4 accepted writes, so that the model has finitely many states.</li>
 </ul>
 <section class="exercise"><h3>Exercise 12.1: Fence the storage</h3><ol>
-<li><p>Check the invariant <code>noStaleWrite</code> before you change anything, and observe a stale write being accepted:</p>
+<li><p>Check the invariant <code>noStaleWrite</code> before you change anything:</p>
 <pre><code class="language-bash">quint verify exercises/12/fencing.qnt --backend=tlc --invariant=noStaleWrite
 </code></pre>
-<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. The trace ends with a log in which a lower epoch follows a higher one, such as <code>[2, 1]</code>.</p>
+<p><strong>Expected:</strong> either <code>[ok] No violation found</code>, or <code>[violation] Found an issue</code> with a counterexample. If TLC prints a counterexample, look at <code>storage.log</code> in the last state: which write breaks the order, and what did <code>storageAccepts</code> compare before it accepted that write?</p>
 </li>
 <li><p>Open <code>exercises/12/storage.qnt</code> and fix the action <code>storageAccepts(e)</code>.</p>
 </li>
@@ -115,7 +138,7 @@
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 12.1
 </code></pre>
-<p><strong>Expected:</strong> <code>All checks pass.</code> With the comparison <code>e &gt; storage.highest</code>, the check that a leader can write twice in one epoch fails.</p>
+<p><strong>Expected:</strong> <code>All checks pass.</code> If the check that a leader can write twice in one epoch fails, look again at the comparison in <code>storageAccepts</code>.</p>
 </li>
 </ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
@@ -129,7 +152,7 @@
   },
 }
 </code></pre>
-<p><strong>Before the fix.</strong> TLC reports a trace like this one:</p>
+<p><strong>Before the fix.</strong> TLC reports <code>[violation]</code>. One trace that TLC prints (other runs can differ):</p>
 <ol>
 <li>Service instance 2 requests the lease (<code>instanceRequestsLease(2)</code>) and gets epoch 1.</li>
 <li>Its lease expires (<code>leaseExpires</code>). Service instance 2 still holds epoch 1.</li>
@@ -140,7 +163,7 @@
 <p>The log is <code>[2, 1]</code>, and <code>noStaleWrite</code> fails. The storage accepted a write from a leader that had been replaced: it had no rule that rejects a lower epoch.</p>
 <p><strong>The fix.</strong> The storage remembers the highest epoch it has accepted and rejects any request with a lower one. The comparison and the update of <code>storage.highest</code> happen in the same action, so no other write can come between them. After the fix TLC reports <code>[ok]</code>.</p>
 <p><strong>Why <code>&gt;=</code>.</strong> With <code>e &gt; storage.highest</code>, the current leader could write only once per epoch. The checker tests that a leader can write twice.</p>
-<p><strong>Why not <code>e == coordination.epoch</code>?</strong> It is tempting to compare with the newest epoch directly, but the variable <code>coordination</code> belongs to the module <code>lease</code>, and the module <code>storage</code> cannot read it: the check does not even typecheck. A real storage would need a call to the coordination service for that check, and that call has the same gap between check and write that exercise 12.2 shows.</p>
+<p><strong>Why not <code>e == coordination.epoch</code>?</strong> It is tempting to compare with the newest epoch directly, but the variable <code>coordination</code> belongs to the module <code>lease</code>, and the module <code>storage</code> cannot read it: the check does not even typecheck. A real storage would need a separate call to the coordination service for that check. Exercise 12.2 tests a design in which the check is such a separate call.</p>
 <p><strong>Where it stops working.</strong> The storage knows only epochs that have reached it. If service instance 2 has acquired the lease but has not written yet, a write from service instance 1 with epoch 1 is still accepted. The quiz below covers this case.</p>
 </details></section>
 
@@ -157,31 +180,44 @@
 <div class="scroll"><table>
 <thead>
 <tr>
+<th>Variable</th>
+<th>Part of the real system</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>coordination</code></td>
+<td>the coordination service</td>
+<td><code>active</code>: the current epoch</td>
+</tr>
+<tr>
+<td><code>proxy</code></td>
+<td>the proxy</td>
+<td><code>checked</code>: in the split version, the requests that passed the check and have not been sent yet, by epoch</td>
+</tr>
+<tr>
+<td><code>provider</code></td>
+<td>the provider&#39;s API</td>
+<td><code>log</code>: the epochs of the requests that reached the provider, in order</td>
+</tr>
+</tbody></table></div>
+<div class="scroll"><table>
+<thead>
+<tr>
 <th>Name</th>
 <th>What it is</th>
 </tr>
 </thead>
 <tbody><tr>
-<td><code>coordination.active</code></td>
-<td>the current epoch</td>
-</tr>
-<tr>
 <td><code>leaderChanges</code></td>
 <td>a new leader starts: increases <code>coordination.active</code>, up to 3</td>
-</tr>
-<tr>
-<td><code>provider.log</code></td>
-<td>the epochs of the requests that reached the provider, in order</td>
 </tr>
 <tr>
 <td><code>proxyChecksAndForwards(e)</code></td>
 <td>the proxy checks the epoch and calls the provider in one step</td>
 </tr>
-<tr>
-<td><code>proxy.checked</code></td>
-<td>in the split version: the requests that passed the check and have not been sent yet</td>
-</tr>
 </tbody></table></div>
+<p>The property we care about is <code>noStaleEffect</code>: the epochs in <code>provider.log</code> never decrease. In plain English, no request of an old leader takes effect at the provider after a request of a newer leader.</p>
 <p>The model of exercise 12.2 makes these assumptions:</p>
 <ul>
 <li>the epochs 1 to 3, and <code>leaderChanges</code> starts the next one; the model represents each leader by the epoch of its requests;</li>
@@ -193,16 +229,16 @@
 <li><p>Check the invariant <code>noStaleEffect</code> on the model as it is, with the check and the call in one step:</p>
 <pre><code class="language-bash">quint verify exercises/12/toctou.qnt --backend=tlc --invariant=noStaleEffect
 </code></pre>
-<p><strong>Expected:</strong> <code>[ok] No violation found</code>.</p>
+<p><strong>Expected:</strong> either <code>[ok] No violation found</code>, or <code>[violation] Found an issue</code> with a counterexample.</p>
 </li>
 <li><p>In a real proxy, <code>lease.isValid(epoch)</code> and <code>api.execute(request)</code> are two calls, and other things can happen between them. Open <code>exercises/12/toctou.qnt</code> and split <code>proxyChecksAndForwards</code> into two actions, <code>proxyChecks(e)</code> and <code>proxyForwards(e)</code>. Use both in <code>step</code> in place of <code>proxyChecksAndForwards</code>.</p>
 </li>
 <li><p>Run the same command again:</p>
 <pre><code class="language-bash">quint verify exercises/12/toctou.qnt --backend=tlc --invariant=noStaleEffect
 </code></pre>
-<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. If TLC still reports <code>[ok]</code>, the action <code>proxyForwards</code> checks the epoch again, or <code>step</code> still uses <code>proxyChecksAndForwards</code>.</p>
+<p><strong>Expected:</strong> either <code>[ok] No violation found</code>, or <code>[violation] Found an issue</code> with a counterexample.</p>
 </li>
-<li><p>Read the trace. What happens between the check of the request that arrives late and its call?</p>
+<li><p>If TLC prints a counterexample, read it from the last state backwards: which actions lead to the violation, and what happens between the check of a request and its call?</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 12.2
@@ -240,7 +276,7 @@ action step = {
 }
 </code></pre>
 <p><strong>The split.</strong> The action <code>proxyChecks</code> is the <code>lease.isValid(epoch)</code> call and <code>proxyForwards</code> is <code>api.execute(request)</code>. Between the two steps, any other action can run. The action <code>proxyForwards</code> does not check <code>e == coordination.active</code> again, because the provider has no epoch to compare.</p>
-<p><strong>What TLC finds.</strong> Before the split, TLC reports <code>[ok]</code>. After the split it reports <code>[violation]</code>. One failing sequence that TLC prints is this:</p>
+<p><strong>What TLC finds.</strong> Before the split, TLC reports <code>[ok]</code>. After the split it reports <code>[violation]</code>. If TLC still reports <code>[ok]</code> after your split, the action <code>proxyForwards</code> checks the epoch again, or <code>step</code> still uses <code>proxyChecksAndForwards</code>. One failing sequence that TLC prints is this:</p>
 <ol>
 <li>The proxy checks a request from epoch 1 (<code>proxyChecks(1)</code>). Epoch 1 is active, so the check passes.</li>
 <li>A new leader starts (<code>leaderChanges</code>). Epoch 2 is now active.</li>
@@ -250,6 +286,7 @@ action step = {
 </ol>
 <p>The request from epoch 1 passed its check while epoch 1 was active and reaches the provider after a request from epoch 2. The log is <code>[2, 1]</code>. Other runs print a similar sequence with a second <code>leaderChanges</code>, for example with the log <code>[3, 1]</code>.</p>
 <p><strong>What happens between the check and the call.</strong> Leadership changes. The check was true when it ran and is false when the call runs. This is a <dfn id="term-time-of-check-to-time-of-use">time of check to time of use</dfn> (TOCTOU) race. In the atomic model of step 1 nothing can happen between them, so the race is hidden, as the atomic network call was in lesson 6.</p>
+<p><strong>The condition of fencing.</strong> An operation is accepted only if its epoch is the active one, and the comparison and the effect happen <strong>in one atomic step</strong>. The storage of exercise 12.1 meets this condition. The split proxy does not.</p>
 <p><strong>A second check.</strong> Checking again just before the call does not help: the second <code>proxyChecks</code> is also a separate step, so <code>leaderChanges</code> can still run between it and <code>proxyForwards</code>. The race is removed only if the receiver checks the epoch in the same step as the effect, as in 12.1, or if no new epoch can start while a checked request is still pending.</p>
 </details></section>
 
