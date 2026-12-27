@@ -1,0 +1,182 @@
+---
+name: quint-course-authoring
+description: >
+  Rules for writing, editing or reviewing the "Learn Quint by example" course in this repository:
+  lesson Markdown in course-src/site, models in course-src/models, starters in exercises/, the
+  grader assets/check.mjs. Use it before changing any lesson, exercise, model, quiz or grader
+  check, before rewriting prose, and before a style or spoiler review. It holds the workflow, the
+  safety rules, the lesson format, the no-spoiler rule and the Kleppmann-like writing style
+  (references/style-guide.md). For Quint syntax use quint-lang; for building a model use
+  quint-modeling.
+---
+
+# Authoring the Quint course
+
+The course teaches Quint through real distributed-systems failures. A cloud provisioning
+service is the running example, and it grows into the capstone protocol of lesson 27. Lessons
+are in English. Read `references/style-guide.md` before you write or rewrite prose.
+
+## Where things live
+
+| Path | What | Edit? |
+|---|---|---|
+| `course-src/site/NN.md` | lesson sources (front matter + Markdown + custom blocks) | yes |
+| `course-src/site/gen.mjs` | site generator: writes `lessons/`, `reference/`, `index.html` | run only |
+| `course-src/site/check-quizzes.cjs` | quiz checker | run only |
+| `course-src/models/NN/*.qnt` | solution + starter source, with `//S` `//T` `//E` markers | yes |
+| `course-src/models/build.mjs` | writes `solutions/` from the sources | run only |
+| `exercises/NN/*.qnt` | the learner's starters, possibly with the learner's own work | see rules |
+| `assets/check.mjs` | grader, run as `./check N.M [--solutions]` | yes |
+| `lessons/`, `reference/`, `index.html`, `solutions/` | generated | never by hand |
+| `README.md` | the only top-level doc (Getting started, Mission, Resources) | yes |
+
+Marker format in a model source: lines between `//S` and `//T` are the solution, lines between
+`//T` and `//E` are the starter placeholder (`false, // TODO`), everything else is shared.
+
+## Safety rules (never break)
+
+- Never commit `git.env` (it holds a GitHub token). Never put the user's name or email in
+  requests to outside services.
+- Never run `build.mjs --exercises`: it overwrites the learner's work in `exercises/`.
+- Regenerate a starter only with
+  `node .claude/skills/quint-course-authoring/scripts/starter.mjs NN/file.qnt --force-mine`,
+  and only after `git diff --quiet HEAD -- exercises/NN/file.qnt` succeeds (unmodified starter).
+- Run TLC one run at a time (`pgrep -f tlc2.TLC` first); parallel runs fail. Stop only processes
+  you started. When several agents work at once, every TLC run (also `./check`, which calls
+  TLC) goes through one lock: `flock /tmp/quint-tlc.lock quint verify ...`,
+  `flock /tmp/quint-tlc.lock ./check N.M`.
+- Some files in `exercises/` are the learner's own work (e.g. `exercises/08/votes.qnt`).
+  Before committing: `git add -A; git reset -q exercises/08/votes.qnt` and check `git status`.
+- Commit and push only when the user asks. Commit messages end with the attribution line from
+  the system reminder. Push: `set -a; . ./git.env; set +a; GIT_TERMINAL_PROMPT=0 git push origin main`.
+  `gh` is not installed.
+
+## Workflow for any change
+
+1. Change the source (`course-src/...`, `assets/check.mjs`).
+2. If a model changed: `node course-src/models/build.mjs`, then `quint typecheck` the solution,
+   regenerate unmodified starters (rule above).
+3. Verify every claim the text makes by running the tool: `quint verify FILE --backend=tlc
+   --invariant=X` (or `--observation=X`, `--step=S`) on the solution AND on the starter;
+   `./check N.M --solutions` must pass, `./check N.M` on the starter must fail exactly where the
+   learner still has work (or pass when the exercise is "run and read").
+4. `node course-src/site/gen.mjs` (fails on a glossary term defined twice) and
+   `node course-src/site/check-quizzes.cjs` (prints the quiz count; options must have equal
+   word counts).
+5. For prose-only edits: `node .claude/skills/quint-course-authoring/scripts/verify-protected.cjs NN ...`
+   compares with git HEAD and lists changed code fences, quiz Q/options, glossary links, web
+   links, tables, Expected lines, exercise headers and front matter. Every listed change must be
+   intended.
+6. Report what changed and what was verified; ask before commit/push.
+
+## Lesson format
+
+Front matter: `title`, `slug`, `source` (a Markdown link to a real reference), `win` (one line:
+what the reader will do, never the result), then `---`.
+
+Blocks:
+- `:::exercise N.M Title` … `:::` with numbered steps, commands in ```` ```bash ```` blocks,
+  `**Expected:**` lines, and a step `./check N.M` → `**Expected:** \`All checks pass.\``. The
+  `./check` step is normally last; it may come before steps that only run TLC and read the result.
+  A REPL-only exercise (4.2) has no `./check`.
+  Every exercise ends with
+  `<details><summary>Answer and explanation (open after your own attempt)</summary>` … `</details>`:
+  answer code plus why it works and why a plausible wrong answer fails.
+- `:::example Title` … `:::` and `:::note` … `:::`.
+- ```` ```quiz ````: `Q:` question, optional `C:` id, options `- wrong` / `* right` (equal word
+  counts), `W:` explanation. Never edit Q or options casually: the checker counts words.
+- ```` ```trace ```` (JSON list of states with `a`, `s`, `n`, `bad`), ```` ```map ```` (system
+  parts diagram, JSON), ```` ```fsm ````, ```` ```seq ````.
+- Glossary: `[[term]]` or `[[shown|term]]` defines a term; each term is defined once in the
+  whole course (gen.mjs fails otherwise). Later mentions are plain text.
+- Each new model with new variables lists its state in a table `Variable | Part of the real
+  system | What it holds`. A follow-up file of the same lesson, or a table of actions, may use
+  `Name | What it is`.
+- Assumptions are a bulleted list written positively (what the model contains, not what it
+  leaves out), under "We make these assumptions:" (protocol lessons) or "**Model assumptions.**
+  The model of exercise N.M assumes:" (lessons 1–5).
+- Protocol lessons (6, 7, 9, 12, 15, 17–25) end with a "## So what …?" section that splits the
+  advice by purpose ("So what should you do?", or a variant such as "So what should you require
+  from the database?"), and then quizzes. Lessons 1–4 end with "## Recall". Lesson 27 ends with
+  "## Next steps".
+- A lesson never introduces new language constructs together with a new modelling topic.
+  Language lessons (4, 5, 8, 10, 11, 13, 14, 16, 26) teach constructs; the others use them.
+  The one exception is lesson 22, where the temporal operators are the topic (liveness).
+
+## Commands shown to the learner
+
+- Every exercise on a state machine includes an exhaustive check, not only `quint run`:
+  `quint verify exercises/NN/f.qnt --backend=tlc --invariant=NAME`. Exempt: exercises with no
+  state machine (a `pure def`, `quint test`, the REPL, a typecheck) and a deliberately infinite
+  model (1.3), which says why it uses `quint run`.
+- In prose, results are always in backticks: `[ok]`, `[violation]`, `[observed]`.
+- Reachability: `--observation=NAME` → `[observed]` + trace or `[not observed]`. Never
+  `--invariant='not(obs)'`.
+- TLC traces vary between runs and are not always the shortest: present a trace as "one trace
+  that TLC prints (other runs can differ)", never "the shortest trace" or a fixed length unless
+  repeated runs agree. TLC here reports no deadlocks.
+- An `[ok]` needs a finite model (bounds like `counter < 3`); a violation is found even in an
+  infinite one.
+
+## No spoilers (investigation rule)
+
+The reader discovers with Quint/TLC what is wrong with a design before the text says it.
+Before the reader runs the check:
+
+1. No prose, example, trace, map caption, heading, exercise title, win line, lesson title,
+   starter comment, overview list (e.g. a list of what later lessons cover) or earlier answer
+   states the flaw an exercise asks about, shows the failing sequence, or gives the fix. An
+   overview names the question ("Is a service instance whose pod was deleted still running?
+   (lesson 9)"), not the finding.
+2. `**Expected:**` lines give the kind of result only: "either `[ok] No violation found`, or
+   `[violation] Found an issue` with a counterexample". No actions of the counterexample, no bad
+   value (`created = 2`), no state count that reveals the scenario.
+   Exceptions, where the Expected line may state the result:
+   - the violation checks the reader's own work (mutants, "your invariant must catch this
+     broken step");
+   - a fix exercise after the discovery, where the reader implements the mechanism and `[ok]` is
+     the check of their work (20.2, 21.2, 24.1 step 2);
+   - tooling demos whose point is how the tool behaves (lesson 14), and language lessons that
+     teach with a given violation (8.2, 13.2).
+   Not an exception: a design under test ("Solution N", including a correct final one) and a
+   baseline run of an unfinished starter: these stay neutral.
+3. Step questions don't presuppose the answer: "If TLC prints a counterexample, read it from the
+   last state backwards: which actions lead to the violation, and which guard let them happen?"
+   Ask the reader to predict first ("Predict whether X holds"), then compare.
+4. Move removed material into the collapsed answer; never delete an explanation, trace or table.
+   The answer opens with what TLC reports ("**What TLC finds.** TLC reports `[violation]`…").
+5. Allowed before the exercise: a fair presentation of the design, neutral facts about the
+   platform or API, the correct mechanism being taught, language constructs. After a discovery
+   exercise, later text may refer to what was found.
+6. Before every check, the design or variant gets a fair sentence or more (why someone would
+   choose it). A variant tested inside an exercise with `--step` (`impatientStep`,
+   `selfPromoteStep`) may stay unlabelled, but its step name must not judge it (`resetStep`, not
+   `unsafeStep`).
+7. A flawed design gets a model and an exercise of its own ("Solution 1", "Solution 2"), with a
+   step in the model (e.g. `counterOnlyStep`), and a grader entry that expects the violation
+   (`tlc(name, ['--invariant=X', '--step=S'], { expect: 'violation' })`). Never refute a design in
+   prose only. Lesson 17 (Solutions 1 and 2) and lesson 2 (Solutions 1–3) are references.
+
+## Quint model style
+
+Applies to protocol models. Language lessons (5, 8, 10, 16, 26) may use a toy `var s: State`
+record to teach records, and a one-variable model (22) needs no record.
+
+
+- One top-level `var` per part of the system, of record type (`var database: {...}`,
+  `var network: {...}`, from lesson 9 `var instances: int -> {...}`). No single `var s: State`.
+- Every action assigns every var; unchanged parts as `network' = network`.
+- One assignment and one record field per line; guards may share a line.
+- Actions are events, subject + verb: `serviceReserves`, `providerCreates(t)`, `leaseExpires`.
+- Reference model: `course-src/models/07/faults.qnt`.
+- Bold paragraph labels may start with inline code ("**`serviceActivates`.**"); sentences may not.
+- Grader helpers in `assets/check.mjs`: `tests(name, runCode)`, `inv(...)`, `broken(name, inv,
+  { step })` (random simulation must find a violation), `reach(name, obs)`,
+  `tlc(name, flagsArray, { expect: 'violation' })` (flags are an array).
+
+## Course framing
+
+- Present it as "learn Quint by example", never "Quint for provisioning". Provisioning is the
+  running example and the capstone.
+- Self-contained: no references to the learner's private files (PDF, `leader_create.qnt`, `.exclude/`).
+- No separate MISSION/RESOURCES/NOTES files: use README.md sections. No teacher notes in the repo.
