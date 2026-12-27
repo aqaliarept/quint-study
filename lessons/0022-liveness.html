@@ -91,6 +91,11 @@ quint verify exercises/22/liveness.qnt --backend=tlc --temporal=createdIsFinal -
 </code></pre>
 <p><strong>Expected:</strong> <code>All checks pass.</code></p>
 </li>
+<li><p>Could an automatic way out of <code>Unknown</code> give us <code>hopeful</code>? The file also has the action <code>timerResets</code>: a timer of the service resets the resource record from <code>Unknown</code> to <code>Idle</code>, the operator&#39;s reset of exercise 19.2 run without the operator. The step <code>timerStep</code> is <code>step</code> plus this timer, and the given property <code>hopefulWithTimer</code> is the goal of <code>hopeful</code> with weak fairness of <code>withTimer</code>, which is <code>progress</code> plus the timer: the timer is a step of the service, so it deserves fairness as much as the timeout. Predict whether it holds, then check it:</p>
+<pre><code class="language-bash">quint verify exercises/22/liveness.qnt --backend=tlc --temporal=hopefulWithTimer --step=timerStep --no-invariant
+</code></pre>
+<p><strong>Expected:</strong> either <code>[ok] No violation found</code>, or <code>Error: Temporal property q_temporalProps was violated.</code>, a trace, then <code>[violation] Found an issue</code>. If TLC prints a trace, look at its last line: which state does the execution return to?</p>
+</li>
 </ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
@@ -110,13 +115,14 @@ temporal createdIsFinal = always(phase == Created implies always(phase == Create
 </ol>
 <p>In <code>Unknown</code>, neither <code>serviceReserves</code> nor <code>timeoutFires</code> is enabled, so the fairness assumption requires nothing there. The action <code>serviceReadsSuccess</code> is enabled, but it has no fairness assumption, so it may never happen. If you change <code>progress</code> to <code>any { serviceReserves, serviceReadsSuccess }</code>, TLC reports <code>[ok]</code> for <code>hopeful</code>. That version, however, assumes a reply that the provider does not guarantee, so the <code>[ok]</code> tells us about a different provider.</p>
 <p><strong>The property <code>createdIsFinal</code>.</strong> In plain English: once the phase is <code>Created</code>, it stays <code>Created</code> in all later states. Only <code>stutter</code> is enabled in <code>Created</code>, so TLC reports <code>[ok]</code>. This is a safety property written as a temporal formula: a single step out of <code>Created</code> is a counterexample.</p>
+<p><strong>The timer of step 5.</strong> TLC reports a violation of <code>hopefulWithTimer</code>. The trace goes through <code>serviceReserves</code> and <code>timeoutFires</code>, and its last line is <code>Back to state 1: &lt;timerResets ...&gt;</code>: the execution returns to the initial state and repeats the loop <code>Idle</code>, <code>Busy</code>, <code>Unknown</code>, <code>Idle</code> forever. Every step of the service happens, as fairness demands, but the reply never arrives, so the phase never becomes <code>Created</code>.</p>
 </details></section>
 
 
 
 <h2>So what does the protocol promise?</h2>
 <p>If the provider offers no recovery support, the protocol always <strong>settles</strong>, provided that the service instances&#39; own steps eventually happen, but it may settle in <code>Unknown</code>. It does not promise that a request eventually succeeds.</p>
-<p>Could an automatic way out of <code>Unknown</code> give us <code>hopeful</code>? Suppose a timer resets the resource record from <code>Unknown</code> to <code>Idle</code>, the operator&#39;s reset of exercise 19.2 run without the operator, and we assume weak fairness for it as a step of the service. TLC still reports a violation of <code>hopeful</code>: the reply never arrives, and the resource record goes round <code>Idle</code>, <code>Busy</code>, <code>Unknown</code>, <code>Idle</code> forever. And exercise 19.2 showed that this reset breaks safety. So the step that would make <code>hopeful</code> hold is a guaranteed reply of the provider, which the provider does not give. This agrees with the claim of lesson 18 that, with a black-box API, we know of no design that has no conflicting effects, takes over within a bounded time and tolerates arbitrary delays.</p>
+<p>An automatic way out of <code>Unknown</code> does not give us <code>hopeful</code> either: with the timer of step 5, the resource record can go round <code>Idle</code>, <code>Busy</code>, <code>Unknown</code>, <code>Idle</code> forever while the reply never arrives. And exercise 19.2 showed that this reset breaks safety. So the step that would make <code>hopeful</code> hold is a guaranteed reply of the provider, which the provider does not give. This agrees with the claim of lesson 18 that, with a black-box API, we know of no design that has no conflicting effects, takes over within a bounded time and tolerates arbitrary delays.</p>
 <div class="quiz"><p><strong>Which is a liveness property?</strong></p><button type="button">Never two resources</button><button type="button" data-ok>Each request settles</button><button type="button">Epochs never decrease</button><p class="why" role="status">No finite trace can refute &quot;eventually&quot;. The other two are violated at a specific state.</p></div>
 
 

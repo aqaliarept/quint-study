@@ -1,5 +1,5 @@
 // Exercise 2.3: the service sends a client token derived from the task, and the provider deduplicates.
-// Do not change the actions. Write the invariant noDuplicateResource. Run: ./check 2.3
+// Do not change the actions or the invariant. Run: ./check 2.3
 module token {
   type Memory = Idle | Created
 
@@ -14,8 +14,8 @@ module token {
   }
 
   // The service has the task and remembers no create, so it sends a create request
-  // with the client token of the task. A provider that remembers the token returns
-  // the resource it created before. Otherwise it creates one and remembers the token.
+  // with the client token of the task. A provider that remembers the client token returns
+  // the resource it created before. Otherwise it creates one and remembers the client token.
   action serviceCallsProvider = all {
     memory == Idle,
     memory' = Created,
@@ -30,7 +30,7 @@ module token {
     tokenKnown' = tokenKnown,
   }
 
-  // The retention window of the client token ends, and the provider forgets the token.
+  // The retention window of the client token ends, and the provider forgets the client token.
   action providerForgetsToken = all {
     tokenKnown,
     memory' = memory,
@@ -44,9 +44,5 @@ module token {
   action tokenKeptStep = any { serviceCallsProvider, serviceRestarts }
 
   // The resource is never created twice.
-//S
   invariant noDuplicateResource = created <= 1
-//T
-  invariant noDuplicateResource = true   // TODO
-//E
 }

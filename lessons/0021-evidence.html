@@ -112,7 +112,7 @@
 <h2>Resetting only after evidence that no request can still arrive</h2>
 <p>This design starts from the question that the reset after an empty console skipped: can any request of the old attempt still arrive? The operator unlocks only after establishing that none can:</p>
 <ol>
-<li><strong>No sender left</strong>: the old service instance is confirmed dead, for example by a power-off that the hypervisor confirmed (lesson 9), or it cannot use its permission.</li>
+<li><strong>No sender left</strong>: the old service instance is confirmed dead, for example by a power-off that the hypervisor confirmed (lesson 9), or it can no longer use its permission: its credentials were revoked, so the provider refuses every request that it sends from now on. A request that it sent before the revocation is the concern of the next step. In the model, <code>operatorKillsInstance</code> stands for both.</li>
 <li><strong>Nothing under way</strong>: the provider reports no operation in progress, or cancelled it with a guarantee.</li>
 <li><strong>Then</strong> look whether the resource exists.</li>
 </ol>
@@ -188,7 +188,7 @@ action operatorResetsCarefully = all {
 
 
 
-<p>One caveat about the model. The actions <code>operatorSeesQuietProvider</code> and <code>operatorAdopts</code> read the state of the provider, which is allowed because each one represents a query to the provider. If you model your own system this way, do so only where the real provider offers such a query.</p>
+<p>One caveat about the model. The actions <code>operatorSeesQuietProvider</code>, <code>operatorResetsCarefully</code>, <code>operatorResetsAfterLooking</code> and <code>operatorAdopts</code> read the state of the provider (<code>provider.inFlight</code> or <code>provider.created</code>), which is allowed because each one represents a query to the provider. If you model your own system this way, do so only where the real provider offers such a query.</p>
 <h2>So what should you do?</h2>
 <p>When a resource record is stuck in <code>Unknown</code>, the operator first looks at the provider. If the resource exists and is yours, adopt it: record its ID and set <code>Created</code>. Adoption needs no other evidence: it sets <code>Created</code>, which stops every new reservation, and it issues no permission, so it adds no request. The action <code>operatorAdopts</code> of the model has no guard on the evidence, and TLC reports <code>[ok]</code> with it.</p>
 <p>If the console shows nothing, the operator works through three steps, in this order:</p>

@@ -2,7 +2,7 @@
 // (a) Write the observation `provisioned`: phase is Created.
 // (b) Run `quint run` and `quint verify --observation=provisioned`, and read the results.
 // (c) If `provisioned` is not reached, find the guard that is never true and fix it. Run: ./check 3.1
-module dead {
+module provision {
   type Phase = Idle | Busy | Created
 
   var phase: Phase
@@ -18,11 +18,7 @@ module dead {
 
   action providerCreates = all {
     phase == Busy,
-//S
-    attempts == 1,
-//T
     attempts == 0,
-//E
     phase' = Created, attempts' = attempts, created' = created + 1,
   }
 
@@ -30,9 +26,5 @@ module dead {
 
   invariant noDuplicateResource = created <= 1
 
-//S
-  observation provisioned = phase == Created
-//T
   observation provisioned = false // TODO
-//E
 }

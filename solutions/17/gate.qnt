@@ -1,6 +1,6 @@
-// Exercises 17.1 to 17.4: the database as gatekeeper.
-// 17.1 and 17.2 check two simpler designs; 17.3 is in logic.qnt, 17.4 in this file.
-// Run: ./check 17.1   to   ./check 17.4
+// Exercises 17.1 to 17.5: the database as gatekeeper.
+// 17.1 and 17.2 check two simpler designs; 17.3 is in logic.qnt, 17.4 and 17.5 in this file.
+// Run: ./check 17.1   to   ./check 17.5
 module gate {
   pure val ServiceInstances = Set(1, 2)
 
@@ -10,13 +10,19 @@ module gate {
 
   // Each service instance has its own entry in instances.
   var coordination: { leaseOwner: int, leaseEpoch: int }  // the lease
-  var instances: int -> { localEpoch: int, lastSeen: int } // the epoch each service instance was given,
-                                                          // and the counter it read last (exercise 17.2 only)
+  var instances: int -> {
+    localEpoch: int,  // the epoch the service instance was given with its lease
+    readEpoch: int,   // the epoch it held at its last read (0: no read yet)
+    lastSeen: int,    // the counter at its last read (exercise 17.2 only)
+    unchanged: bool,  // its last comparison found the counter unchanged (exercise 17.2 only)
+    staleRead: bool,  // another service instance got a token after its last read (only for noGrantOnStaleRead)
+  }
   var database: {
     record: ResourceRecord,  // the resource record
     lastGrantEpoch: int,     // epoch of the service instance that got the latest token
     grantLeaseEpoch: int,    // newest epoch of the coordination service when that token was granted (only for grantInGap)
     highestGrantEpoch: int,  // highest epoch that got a token so far (only for noStaleGrant)
+    staleReadGrant: bool,    // the latest token went to a service instance with a stale read (only for noGrantOnStaleRead)
   }
 
   action init = all {
@@ -24,7 +30,13 @@ module gate {
       leaseOwner: 0,
       leaseEpoch: 0,
     },
-    instances' = ServiceInstances.mapBy(_ => { localEpoch: 0, lastSeen: 0 }),
+    instances' = ServiceInstances.mapBy(_ => {
+      localEpoch: 0,
+      readEpoch: 0,
+      lastSeen: 0,
+      unchanged: false,
+      staleRead: false,
+    }),
     database' = {
       record: {
         epoch: 0,
@@ -34,11 +46,10 @@ module gate {
       lastGrantEpoch: 0,
       grantLeaseEpoch: 0,
       highestGrantEpoch: 0,
+      staleReadGrant: false,
     },
   }
 
-  // Service instance p requests the lease. A free lease goes to p with the next epoch (at
-  // most 3 epochs); the owner renews and nothing changes; any other request is refused.
   // A step in which nothing changes.
   action stutter = all {
     coordination' = coordination,
@@ -46,6 +57,8 @@ module gate {
     database' = database,
   }
 
+  // Service instance p requests the lease. A free lease goes to p with the next epoch (at
+  // most 3 epochs); the owner renews and nothing changes; any other request is refused.
   action instanceRequestsLease(p) = all {
     if (coordination.leaseOwner == 0) all {
       coordination.leaseEpoch < 3,
@@ -71,6 +84,33 @@ module gate {
     },
     instances' = instances,
     database' = database,
+  }
+
+  // Service instance p reads the resource record and the state it decides from, such as the
+  // user's order. Its next request for a token stands for the decision made from this read.
+  action serviceReads(p) = all {
+    instances.get(p).localEpoch > 0,
+    coordination' = coordination,
+    instances' = instances.set(p, {
+      ...instances.get(p),
+      readEpoch: instances.get(p).localEpoch,
+      lastSeen: database.record.counter,
+      unchanged: false,
+      staleRead: false,
+    }),
+    database' = database,
+  }
+
+  // In step, service instance p reads only once the resource record holds its epoch.
+  action serviceReadsAfterActivation(p) = all {
+    instances.get(p).localEpoch == database.record.epoch,
+    serviceReads(p),
+  }
+
+  // A request for a token needs a read made with the epoch that p holds now.
+  def hasDecided(p) = and {
+    instances.get(p).localEpoch > 0,
+    instances.get(p).readEpoch == instances.get(p).localEpoch,
   }
 
   // 17.4 (a): service instance p registers its epoch in the database, so that the database
@@ -101,14 +141,25 @@ module gate {
     grantLeaseEpoch: coordination.leaseEpoch,
     highestGrantEpoch: if (instances.get(p).localEpoch > database.highestGrantEpoch) instances.get(p).localEpoch
                        else database.highestGrantEpoch,
+    staleReadGrant: instances.get(p).staleRead,
   }
 
+  // After a grant to p, the last read of every other service instance is stale.
+  def instancesAfterGrant(p) = ServiceInstances.mapBy(q =>
+    if (q == p) {
+      ...instances.get(q),
+      unchanged: false,
+    } else {
+      ...instances.get(q),
+      staleRead: true,
+    })
+
   action serviceRequestsToken(p) = all {
-    instances.get(p).localEpoch > 0, database.record.counter < 3,
+    hasDecided(p), database.record.counter < 3,
     match answer(database.record, instances.get(p).localEpoch) {
       | Granted(n) => all {
           coordination' = coordination,
-          instances' = instances,
+          instances' = instancesAfterGrant(p),
           database' = grant(p, n),
         }
       | _ => all {     // refused: nothing changes
@@ -119,7 +170,8 @@ module gate {
     },
   }
 
-  // The running request finishes, and its outcome is recorded.
+  // The running request finishes. One resource record serves up to three requests here, so
+  // it returns to Idle; a real one would hold the outcome, Created or Failed.
   action requestCompletes = all {
     database.record.phase == Busy,
     coordination' = coordination,
@@ -139,6 +191,7 @@ module gate {
       instanceRequestsLease(p),
       leaseExpires,
       serviceActivates(p),
+      serviceReadsAfterActivation(p),
       serviceRequestsToken(p),
       requestCompletes,
       stutter,
@@ -171,6 +224,17 @@ module gate {
     any { step, serviceSelfPromotes(p) }
   }
 
+  // A variant (exercise 17.5): a service instance reads whenever it holds an epoch,
+  // also before its activation.
+  action readAnyTimeStep = {
+    nondet p = ServiceInstances.oneOf()
+    any { step, serviceReads(p) }
+  }
+
+  // No permission goes to a service instance if another service instance got one after
+  // this instance's last read.
+  invariant noGrantOnStaleRead = not(database.staleReadGrant)
+
   // No permission goes to an older leader after a newer leader got one.
   invariant noStaleGrant = database.lastGrantEpoch >= database.highestGrantEpoch
 
@@ -183,11 +247,11 @@ module gate {
   // A service instance that believes it leads asks; the database grants
   // whenever no request is running.
   action serviceRequestsTokenCounterOnly(p) = all {
-    instances.get(p).localEpoch > 0,
+    hasDecided(p),
     database.record.counter < 3,
     database.record.phase == Idle,
     coordination' = coordination,
-    instances' = instances,
+    instances' = instancesAfterGrant(p),
     database' = grant(p, database.record.counter + 1),
   }
   action counterOnlyStep = {
@@ -195,26 +259,32 @@ module gate {
     any {
       instanceRequestsLease(p),
       leaseExpires,
+      serviceReads(p),
       serviceRequestsTokenCounterOnly(p),
       requestCompletes,
     }
   }
 
-  // Comparison with the last value seen (exercise 17.2): a service instance reads the counter, and asks
-  // only if the counter is still the value it read.
-  action serviceReadsCounter(p) = all {
-    instances.get(p).localEpoch > 0,
+  // Comparison with the last value seen (exercise 17.2): before it asks, a service instance
+  // compares the counter with the value of its last read, and goes on only if they are
+  // equal. The comparison is a step of its own, before the request.
+  action serviceComparesCounter(p) = all {
+    hasDecided(p),
+    instances.get(p).lastSeen == database.record.counter,
     coordination' = coordination,
-    instances' = instances.set(p, { ...instances.get(p), lastSeen: database.record.counter }),
+    instances' = instances.set(p, {
+      ...instances.get(p),
+      unchanged: true,
+    }),
     database' = database,
   }
   action serviceRequestsTokenIfUnchanged(p) = all {
-    instances.get(p).localEpoch > 0,
-    instances.get(p).lastSeen == database.record.counter,
+    hasDecided(p),
+    instances.get(p).unchanged,
     database.record.counter < 3,
     database.record.phase == Idle,
     coordination' = coordination,
-    instances' = instances,
+    instances' = instancesAfterGrant(p),
     database' = grant(p, database.record.counter + 1),
   }
   action lastSeenStep = {
@@ -222,7 +292,8 @@ module gate {
     any {
       instanceRequestsLease(p),
       leaseExpires,
-      serviceReadsCounter(p),
+      serviceReads(p),
+      serviceComparesCounter(p),
       serviceRequestsTokenIfUnchanged(p),
       requestCompletes,
     }

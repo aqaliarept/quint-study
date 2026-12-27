@@ -84,19 +84,7 @@
 </ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
-<pre><code class="language-quint">action databaseAcknowledges = all {
-  service.waiting,
-  database.standby == database.primary,   // the new guard
-  database&#39; = database,
-  service&#39; = {
-    waiting: false,
-    grants: service.grants + 1,
-    acked: database.primary.counter,
-  },
-  provider&#39; = provider,
-}
-</code></pre>
-<p><strong>The lost commit.</strong> Without the guard, TLC finds this sequence of events (the printed trace may begin with an extra <code>databaseFailsOver</code>):</p>
+<p><strong>What TLC finds.</strong> On the starter, TLC reports <code>[violation]</code>. It finds this sequence of events (the printed trace may begin with an extra <code>databaseFailsOver</code>):</p>
 <ol>
 <li>A service instance reserves the resource record on the primary. The standby has not received the change yet.</li>
 <li>The primary acknowledges the COMMIT, and the service instance gets a grant.</li>
@@ -128,11 +116,24 @@
 <td>a second grant; <code>grants</code> is 2 and <code>effectBudget</code> fails</td>
 </tr>
 </tbody></table></div>
-<p><strong>How the guard works.</strong> The guard models synchronous replication to the standby that takes over. The service instance hears &quot;committed&quot; only after the standby holds the same resource record as the primary. After that, the primary&#39;s resource record stays <code>Busy</code>, because <code>serviceReserves</code> requires <code>Idle</code>. A later failover therefore copies <code>Busy</code> to the new primary, and no second <code>serviceReserves</code> is possible. If the failover happens while the service instance is still waiting, <code>waiting</code> becomes false and the service instance holds no grant.</p>
+<p><strong>The guard.</strong></p>
+<pre><code class="language-quint">action databaseAcknowledges = all {
+  service.waiting,
+  database.standby == database.primary,   // the new guard
+  database&#39; = database,
+  service&#39; = {
+    waiting: false,
+    grants: service.grants + 1,
+    acked: database.primary.counter,
+  },
+  provider&#39; = provider,
+}
+</code></pre>
+<p><strong>How the guard works.</strong> The guard models synchronous replication to the standby that takes over. The service instance hears &quot;committed&quot; only after the standby holds the same resource record as the primary. After that, the primary&#39;s resource record stays <code>Busy</code>, because <code>serviceReserves</code> requires <code>Idle</code>. A later failover therefore copies <code>Busy</code> to the new primary, and no second <code>serviceReserves</code> is possible. If the failover happens while the service instance is still waiting, <code>waiting</code> becomes false and the service instance holds no grant. For the service instance, this error is the lost commit reply of lesson 20: it is <code>Unsure</code>, reads the resource record on the new primary and sends only if it finds its own <code>request_id</code> there. In the model it simply sends nothing.</p>
 <p><strong>Two consequences.</strong> A lost commit hurts the protocol in two ways:</p>
 <ul>
 <li>The phase <code>Busy</code> reverts to <code>Idle</code> while a service instance still holds its permission, which allows a duplicate.</li>
-<li>The counter or epoch decreases, and old numbers are issued <strong>again</strong>, which breaks fencing. Without the guard, <code>numbersNeverGoBack</code> fails: after <code>serviceReserves</code>, <code>databaseAcknowledges</code> and <code>databaseFailsOver</code>, the counter is 0 while a service instance was told 1.</li>
+<li>The counter or epoch decreases, and old numbers are issued <strong>again</strong>, which breaks fencing. In the trace above, the second reservation gets token 1, the same token as the first. A late reply to the first request carries token 1, passes the check <code>t == counter</code> of lesson 19 and is taken for the reply to the second request. Without the guard, <code>numbersNeverGoBack</code> fails: after <code>serviceReserves</code>, <code>databaseAcknowledges</code> and <code>databaseFailsOver</code>, the counter is 0 while a service instance was told 1.</li>
 </ul>
 <p>With the guard, TLC reports <code>[ok]</code> for both invariants.</p>
 </details></section>

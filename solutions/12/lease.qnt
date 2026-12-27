@@ -4,7 +4,7 @@ module lease {
 
   // One variable for each part of the system, as the state fields of lesson 9.
   var coordination: { leaseOwner: int, leaseEpoch: int }  // the lease (0 = nobody) and the epoch of the latest acquisition
-  var instances: int -> { localEpoch: int }          // the epoch each service instance believes it holds
+  var instances: int -> { localEpoch: int }          // the epoch each service instance was given with its lease
 
   action init = all {
     coordination' = {

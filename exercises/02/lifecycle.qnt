@@ -28,5 +28,5 @@ module lifecycle {
   action step = any { serviceReserves, providerCreates }
 
   // The resource is never created twice.
-  invariant noDuplicateResource = true   // TODO
+  invariant noDuplicateResource = created <= 1
 }

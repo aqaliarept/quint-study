@@ -88,7 +88,7 @@ action voteTwoForOne = all {
 Voters.forall(v =&gt; ballot.get(v) != 0)     // every voter has voted
 </code></pre>
 <p>On an empty set, <code>forall</code> is true and <code>exists</code> is false.</p>
-<p>Quantifiers nest. To ask whether some option got every vote, put a <code>forall</code> inside an <code>exists</code>:</p>
+<p>Quantifiers nest. The voters choose between two options, and the exercise file names them <code>pure val Options = Set(1, 2)</code>, next to <code>Voters</code>. To ask whether some option got every vote, put a <code>forall</code> inside an <code>exists</code>:</p>
 <pre><code class="language-quint">Options.exists(o =&gt; Voters.forall(v =&gt; ballot.get(v) == o))
 </code></pre>
 <p>In plain English: there is an option <code>o</code> such that every voter chose <code>o</code>. The inner lambda can use <code>o</code> from the outer one.</p>
@@ -129,7 +129,7 @@ action reopen = s&#39; = opened
 <li>The action <code>castVote(v, o)</code>: while the vote is open, a voter who has not voted yet records option <code>o</code>.</li>
 </ul>
 </li>
-<li><p>Check the invariant <code>validBallots</code> in every reachable state:</p>
+<li><p>Check the invariant <code>validBallots</code> in every reachable state. The file gives it: every voter&#39;s value is 0, 1 or 2, so a voter has either not voted or chosen one of the two options.</p>
 <pre><code class="language-bash">quint verify exercises/08/votes.qnt --backend=tlc --invariant=validBallots
 </code></pre>
 <p><strong>Expected:</strong> <code>[ok] No violation found</code>. The vote can still close before every voter has voted, because the only guard of <code>close</code> is <code>s.open</code>. Exercise 8.2 adds the missing condition.</p>

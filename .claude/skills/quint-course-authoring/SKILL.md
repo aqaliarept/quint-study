@@ -209,7 +209,9 @@ one sentence where it changes.
 | epoch | coordination service, on each new lease | lease; registered in the resource record | database and receivers: reject an older epoch |
 | token (`counter` value) | database, when it grants a request | resource record | database: a reply counts only if its token equals `counter` |
 | `request_id` (lesson 20) | the service instance, before it commits | resource record, next to `counter` | service instance: re-reads its own reservation after a lost commit reply |
-| idempotency key (lesson 23) | derived from the business operation (resource, not attempt or epoch) | sent to the provider | provider: same key, same operation, one effect |
+| name of the service instance (lesson 20) | the service instance (e.g. its pod name) | resource record, with the reservation | operators and other service instances: who holds the reservation; survives a restart |
+| idempotency key (lesson 23) | derived from the business operation (resource, not attempt or epoch), plus a decision number after a definitive refusal | sent to the provider | provider: same key, same operation, one effect, only while the provider still remembers the key |
+| decision number (exercise 23.2) | the database, when the record returns to `Idle` after a definitive refusal | resource record | goes into the idempotency key; unlike `attempt` it does not grow on a retry from `Unknown` |
 
 **What the epoch buys beyond `Busy`.** `Busy` lets at most one request run at a time, but it does
 not say whose request is legitimate. A service instance that lost its lease acts on decisions it
@@ -220,7 +222,10 @@ new leader registers its epoch first and only then reads the resource records an
 (eager activation). A stale read within one leadership is not the epoch's job: that needs a
 version check in the reservation transaction (lesson 24).
 Lessons 17, 24 and 27 state this damage and check `noStaleGrant`; it must fail when the epoch
-check is removed.
+check is removed. `noStaleGrant` means the damage only together with "activate, then read".
+The damage itself is `noGrantOnStaleRead` (no permission to a service instance if another one
+was granted one after its last read), checked in lesson 17 with a separate read action:
+`serviceReadsAfterActivation` in `step` gives `[ok]`, `readAnyTimeStep` (exercise 17.5) a violation.
 
 **Reading a counterexample of `quint verify`** is taught once, in lesson 2 before exercise 2.1,
 with real annotated output. TLC numbers states from 1; "State k" is the state after step k − 1.

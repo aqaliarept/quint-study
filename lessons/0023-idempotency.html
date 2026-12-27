@@ -13,8 +13,9 @@
 <p><em>After this lesson you can retry from Unknown safely with an idempotency key.</em></p>
 <h2>Stuck in Unknown</h2>
 <p>Lesson 22 left us with an awkward result. With a black-box API, <code>Unknown</code> may last forever: we sent a create request, the reply never came, and we cannot tell whether the resource exists. Lesson 18 knew of no lock design that gets us out of this. What helps is a stronger <dfn id="term-provider-contract">contract with the provider</dfn>: a guarantee in the provider&#39;s API about what repeated requests do.</p>
-<h2>Idempotency keys</h2>
-<p>Many cloud APIs offer such a guarantee in the form of an <dfn id="term-idempotency-key">idempotency key</dfn>. This is a value that a service instance sends with each create request. The provider stores each key and creates at most one resource per key, so a retry with the same key returns the original result. EC2 calls this a <a href="https://docs.aws.amazon.com/AWSEC2/latest/APIReference/Run_Instance_Idempotency.html">client token</a>. In Quint, the contract is one set operation:</p>
+<h2>Retrying from Unknown with the same key</h2>
+<p>Many cloud APIs offer such a guarantee in the form of an <dfn id="term-idempotency-key">idempotency key</dfn>. You have met it already: it is the client token of exercise 2.3 in <a href="0002-invariants.html">lesson 2</a>, under the name that Stripe uses. It is a value that a service instance sends with each create request. The provider stores each key and creates at most one resource per key, so a retry with the same key returns the original result. EC2 calls it a <a href="https://docs.aws.amazon.com/AWSEC2/latest/APIReference/Run_Instance_Idempotency.html">client token</a>.</p>
+<p>In exercise 2.3 the client token was not enough on its own: a provider that forgets the token when its retention window ends creates the resource again. What lesson 2 lacked was a durable memory on our side, and the resource record is that memory: once it says <code>Created</code>, no new attempt starts. The key has a narrower job here: it lets a service instance retry a request whose outcome is <code>Unknown</code>. In Quint, the contract is one set operation:</p>
 <pre><code class="language-quint">provider&#39; = { resources: provider.resources.union(Set(key)) }   // adding the same key twice changes nothing
 </code></pre>
 <p>The contract is exactly what we need from <code>Unknown</code>: we simply send the request again. The provider decides by the key alone, so correctness depends on what the key is derived from.</p>
@@ -69,6 +70,7 @@
 <li><strong>several requests at a time.</strong> A retry starts while the earlier request may still be on the network, so <code>inFlight</code> can hold the keys of several attempts;</li>
 <li>a request stays on the network after the provider handles it. The provider can handle the same key any number of times, which also stands for a request that the network duplicates;</li>
 <li>the provider accepts every request and creates a resource for a new key;</li>
+<li>the provider remembers every key for the whole run: <code>resources</code> only grows;</li>
 <li>the step <code>serviceReadsSuccess</code> reads <code>resources</code> directly and stands for the reply. As in lesson 19, it accepts a late success in <code>Unknown</code> as well as in <code>Busy</code>. A lost reply is represented by <code>timeoutFires</code>;</li>
 <li>at most 3 attempts, so that the model has finitely many states.</li>
 </ul>
@@ -153,7 +155,8 @@
 <pre><code class="language-quint">pure def keyFor(operation: str, epoch: int, attempt: int): Key =
   { operation: operation, epoch: 0, attempt: 0 }
 </code></pre>
-<p><strong>Which fields stay.</strong> The provider deduplicates by comparing keys, so a retry is safe only if it uses <strong>the same key</strong>: if two attempts at the same operation compute different keys, the provider sees two operations and creates two resources. Every retry of one business operation must produce the same key. The field <code>epoch</code> changes on failover and the field <code>attempt</code> changes on each retry, so both are set to 0. The field <code>operation</code> identifies the business operation and stays in the key. Two different operations therefore still get two different keys, which the second check tests. A retry here always starts from <code>Unknown</code>, when the outcome of the first request is not known. After a definite refusal the case is different: the resource record returns to <code>Idle</code>, and a new reservation is a new decision. A provider that stores the result of each key would answer the same key with the stored refusal, so a new decision after a refusal needs a new key, for example the operation name with a number that the resource record stores with the decision. With this key, the keys of several attempts in <code>inFlight</code> are equal, so the provider creates at most one resource no matter how many copies arrive, and TLC reports <code>[ok]</code>.</p>
+<p><strong>Which fields stay.</strong> The provider deduplicates by comparing keys, so a retry is safe only if it uses <strong>the same key</strong>: if two attempts at the same operation compute different keys, the provider sees two operations and creates two resources. Every retry of one business operation must produce the same key. The field <code>epoch</code> changes on failover and the field <code>attempt</code> changes on each retry, so both are set to 0. The field <code>operation</code> identifies the business operation and stays in the key. Two different operations therefore still get two different keys, which the test &quot;different operations get different keys&quot; of <code>./check 23.2</code> checks. With this key, the keys of several attempts in <code>inFlight</code> are equal, so the provider creates at most one resource no matter how many copies arrive, and TLC reports <code>[ok]</code>.</p>
+<p><strong>After a definitive refusal.</strong> A retry in this model always starts from <code>Unknown</code>, when the outcome of the first request is not known. A definitive refusal is different: the provider says that it did not create the resource and will not create it for this request. The resource record then returns to <code>Idle</code>, and a new reservation is a new decision. A provider that stores the result of each key would answer the same key with the stored refusal, so the new decision needs a new key. The key may therefore hold a number, but not <code>attempt</code>: <code>attempt</code> also grows on every retry from <code>Unknown</code>, where the key must stay the same. The number that may go into the key is a decision number, which the resource record stores and increments only when it returns to <code>Idle</code> after a definitive refusal. The model of this lesson has no refusal, so its key needs no such number.</p>
 <p><strong>With <code>epoch</code> in the key.</strong> The epoch looks harmless here, since it identifies the leader that sends the request. TLC nevertheless reports <code>[violation]</code>. One trace that TLC prints (other runs can differ):</p>
 <ol>
 <li>The leader sends the create request with a key that holds epoch 1 (<code>serviceSends</code>).</li>
@@ -177,7 +180,7 @@
 <p>The idempotency key gives back most of the second property. A new leader that finds the resource record in <code>Unknown</code> does not wait for evidence. It retries at once with the same key, and the provider turns the old request and the retry into one effect, however late the old request arrives. Exercise 23.2 checked exactly this case: in its model a new leader takes over (<code>leaderChanges</code>) and retries, and TLC reports <code>[ok]</code> for <code>noDuplicateResource</code>. Only most of it, because the guarantee has the limits of the provider&#39;s contract, listed in &quot;What the key does not cover&quot; below.</p>
 <p>The key also changes what a permission means. Since lesson 6, a permission was single-use: one token, one send, and <code>effectBudget</code> counted every request that could still create a resource. A retry is a second send for the same operation while the first request may still arrive, so by the rule of lesson 6 it is forbidden, and the budget of lesson 19 would count two requests. With the key the rule moves to the provider: any number of requests with the same key have one effect. The property that matters is therefore <code>noDuplicateResource</code>, and the model of this lesson checks that one.</p>
 <h2>The identifiers of the protocol</h2>
-<p>The key is the fourth identifier in the protocol, and each of them has its own job. This table collects them:</p>
+<p>The key is the fourth identifier in the protocol, after the epoch, the token and the <code>request_id</code>. Two more values are stored next to them: the name of the service instance (lesson 20) and, if the provider can refuse definitively, the decision number of exercise 23.2. Each has its own job. This table collects them:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -206,14 +209,26 @@
 <td>the service instance: it re-reads its own reservation after a lost commit reply</td>
 </tr>
 <tr>
+<td>name of the service instance (lesson 20)</td>
+<td>the deployment, for example the pod name; it survives a restart</td>
+<td>the resource record, next to the <code>request_id</code></td>
+<td>operators and other service instances: who holds the reservation. It does not tell whether the permission was used (exercise 20.3)</td>
+</tr>
+<tr>
 <td>idempotency key (this lesson)</td>
 <td>derived from the business operation: the resource, not the attempt or the epoch</td>
 <td>sent to the provider</td>
 <td>the provider: same key, same operation, one effect</td>
 </tr>
+<tr>
+<td>decision number (exercise 23.2)</td>
+<td>the database, when the resource record returns to <code>Idle</code> after a definitive refusal</td>
+<td>the resource record; part of the idempotency key</td>
+<td>the provider, as part of the key: a new decision gets a new key</td>
+</tr>
 </tbody></table></div>
 <p>An epoch is also a fencing token in the sense of lesson 12. In this course, &quot;token&quot; on its own always means the counter value.</p>
-<p>Here is one create with all four. Service instance 2 holds the lease with epoch 3, registered in the resource record. It chooses the <code>request_id</code> <code>r-17</code> and reserves the resource record of <code>db-1</code>. The database checks epoch 3 against the resource record, writes <code>Busy</code>, <code>r-17</code> and <code>counter</code> 5, and returns token 5. Service instance 2 sends the create to the provider with the key <code>create-db-1</code>. If the commit reply is lost, <code>r-17</code> tells it whether the reservation is its own; if the provider&#39;s reply is lost, a retry with <code>create-db-1</code> cannot create a second database; and when the reply arrives, the confirmation counts only because its token 5 equals <code>counter</code>.</p>
+<p>Here is one create with the four identifiers and the name of the service instance. Service instance 2 holds the lease with epoch 3, registered in the resource record. It chooses the <code>request_id</code> <code>r-17</code> and reserves the resource record of <code>db-1</code>. The database checks epoch 3 against the resource record, writes <code>Busy</code>, <code>r-17</code>, the name <code>service-2</code> and <code>counter</code> 5, and returns token 5. Service instance 2 sends the create to the provider with the key <code>create-db-1</code>. If the commit reply is lost, <code>r-17</code> tells it whether the reservation is its own; if the provider&#39;s reply is lost, a retry with <code>create-db-1</code> cannot create a second database; and when the reply arrives, the confirmation counts only because its token 5 equals <code>counter</code>.</p>
 <p><strong>A user who clicks again.</strong> Lesson 20 left one retry open: a user who sends the same request again after a timeout. The second click does not carry the <code>request_id</code> of the first, because a service instance chose that for one reservation. It carries the business operation, and the service finds the resource record of that operation, here <code>db-1</code>, and answers from its phase:</p>
 <div class="scroll"><table>
 <thead>
@@ -235,12 +250,12 @@
 <td>return the stored result</td>
 </tr>
 <tr>
-<td><code>Idle</code> after a definite refusal</td>
-<td>a new attempt is a new decision, with a new key (exercise 23.2)</td>
+<td><code>Idle</code> after a definitive refusal</td>
+<td>a new attempt is a new decision, with a new key (answer of exercise 23.2)</td>
 </tr>
 <tr>
 <td><code>Unknown</code></td>
-<td>retry with the same key if the provider offers keys; otherwise wait for evidence (lesson 21)</td>
+<td>retry with the same key while the provider surely still remembers it; otherwise wait for evidence (lesson 21)</td>
 </tr>
 </tbody></table></div>
 <p>The client may also send an identifier of its own with the request; the service then stores it with the operation and compares it on the retry, in the same way.</p>
@@ -317,7 +332,7 @@ action step = any {
 <h2>What the key does not cover</h2>
 <p>An idempotency key is a strong guarantee, but only within the limits the provider sets. Before you rely on it, check these details of the provider&#39;s contract:</p>
 <ul>
-<li>Keys may be stored only for a limited time, or only within one region or zone. For EC2 instances, the <a href="https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/">Amazon Builders&#39; Library</a> describes the time as &quot;the lifetime of the resource, plus an interval&quot;, without giving the length of the interval. A request that arrives after that window creates a new resource. So the service must also stop late requests itself: with the resource record, which shows that the work is done, and, for a request that is already on its way, with the gateway of lesson 18.</li>
+<li>Keys may be stored only for a limited time, or only within one region or zone. For EC2 instances, the <a href="https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/">Amazon Builders&#39; Library</a> describes the time as &quot;the lifetime of the resource, plus an interval&quot;, without giving the length of the interval. A request that arrives after that window creates a new resource. So store the time of the first send with the key, and retry only while the provider surely still remembers the key. After that, treat the provider as one that offers nothing: stay in <code>Unknown</code> and wait for evidence (lesson 21). And the service must also stop late requests itself: with the resource record, which shows that the work is done, and, for a request that is already on its way, with the gateway of lesson 18.</li>
 <li>EC2 rejects a repeated token with <a href="https://docs.aws.amazon.com/AWSEC2/latest/APIReference/Run_Instance_Idempotency.html">different parameters</a>. Store the parameters with the key instead of recomputing them.</li>
 <li>A key deduplicates <strong>one operation</strong>. It does not order two <em>different</em> operations that conflict, such as &quot;resize to 4&quot; and &quot;resize to 8&quot;.</li>
 </ul>
@@ -332,15 +347,15 @@ action step = any {
 </thead>
 <tbody><tr>
 <td>idempotency key</td>
-<td>retry with the same key</td>
+<td>retry with the same key while the provider surely still remembers it (store the time of the first send); after that, as for &quot;nothing&quot;</td>
 </tr>
 <tr>
 <td>a <dfn id="term-unique-resource-key">unique resource key</dfn>, such as a name that the provider allows only once: a second create fails with &quot;already exists&quot;</td>
-<td>look it up, verify it is yours, adopt it</td>
+<td>look it up; if it exists, verify it is yours and adopt it. A lookup can lag behind a create (lesson 2), so if it finds nothing, create again with the same name, and adopt on &quot;already exists&quot;</td>
 </tr>
 <tr>
 <td>ETag, <code>If-Match</code>: the provider applies a change only if the object is still at the version that the request names (lesson 24)</td>
-<td>re-read the object and its ETag, recompute the change, send it with the new ETag</td>
+<td>re-read the object and its ETag, then re-read the desired state, recompute the change, send it with the new ETag</td>
 </tr>
 <tr>
 <td>operation ID with a status</td>

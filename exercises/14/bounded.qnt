@@ -10,7 +10,7 @@ module bounded {
   const MaxEpoch: int
 
   var coordination: { leaseOwner: int, leaseEpoch: int }  // the lease (0 = nobody) and the newest epoch
-  var instances: int -> { localEpoch: int }     // the epoch each service instance believes it holds
+  var instances: int -> { localEpoch: int }     // the epoch each service instance was given with its lease
 
   action init = all {
     coordination' = {

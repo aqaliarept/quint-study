@@ -21,7 +21,7 @@
 <p>TLC counts each state once, however many paths lead to it, and reports the number of these distinct states. Look for the line containing <code>distinct states found, 0 states left on queue</code>, and for <code>[ok]</code>. This means TLC visited every reachable state of the model.</p>
 <p><strong>Why do counterexamples differ between runs?</strong> You may have noticed that two runs on the same model sometimes print different traces. TLC explores states in order of their distance from the initial state, so it finds short counterexamples. It does this with several <dfn id="term-tlc-worker">workers</dfn>, threads that explore states in parallel; the output line <code>with 8 workers on 8 cores</code> shows how many. The workers reach states in a different order on each run. The counterexample is therefore short, but not always the shortest, and two runs can print different traces for the same violation. The result, <code>[ok]</code> or <code>[violation]</code>, is the same on every run. After an <code>[ok]</code>, the number of distinct states is the same as well.</p>
 <h2>The model must be finite</h2>
-<p>The set of all reachable states of a model is its <dfn id="term-state-space">state space</dfn>. TLC only terminates if the state space is finite. This is why the exercises have <dfn id="term-bound">bounds</dfn>, limits such as <code>database.counter &lt; 3</code> and <code>MaxEpoch = 3</code> that stop a value from growing forever.</p>
+<p>The set of all reachable states of a model is its <dfn id="term-state-space">state space</dfn>. TLC only terminates if the state space is finite. This is why the exercises have <dfn id="term-bound">bounds</dfn>, limits such as <code>database.counter &lt; 3</code> and <code>coordination.leaseEpoch &lt; 3</code> of lesson 12 that stop a value from growing forever.</p>
 <p>Once every variable has finitely many values, the number of states has an upper bound: the product of the numbers of values of the variables. In the delivery model of lesson 13 the variables are three sets of parcels, <code>stock</code>, <code>van</code> and <code>delivered</code>. With three parcels each set has 2 × 2 × 2 = 8 possible values, so the product rule gives 8 × 8 × 8 = 512 states. That bound is correct but loose, because most of these combinations put a parcel in two places or in none. A tighter bound counts per parcel: each parcel is in exactly one of three places, at the depot, in the van or delivered, so there are at most 3 × 3 × 3 = 27 states. TLC finds 26 for <code>p3v2</code>: the state with all three parcels in a van for two is not reachable. With four parcels the bound is 3 × 3 × 3 × 3 = 81 and TLC finds 72. Each extra parcel multiplies the bound by 3, which is why one more parcel roughly triples the count.</p>
 <p>A bound becomes part of the result, so state it with the result, for example: safe for up to three attempts. In practice most design bugs already appear in small models. Still, a check of a small model does not prove that a larger configuration is safe.</p>
 <p>The three ways of checking a model cover different ground:</p>
@@ -70,7 +70,7 @@
 <li><p>Run TLC on the configuration with 10 nodes:</p>
 <pre><code class="language-bash">quint verify exercises/14/needle.qnt --main=needle10 --backend=tlc
 </code></pre>
-<p><strong>Expected:</strong> <code>[violation] Found an issue</code> and a counterexample: a numbered list of states with the action of each step. TLC also prints the line <code>5129 distinct states found, 0 states left on queue</code>.</p>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code> and a counterexample: a numbered list of states with the action of each step. TLC also prints a line with the number of distinct states, usually <code>5129 distinct states found, 0 states left on queue</code>.</p>
 </li>
 <li><p>Open <code>exercises/14/needle.qnt</code> and record the order for 10 nodes from the trace in the value <code>culprit</code>.</p>
 </li>
@@ -107,12 +107,12 @@
 <li>the model keeps only the coordination service and the epoch of each service instance;</li>
 <li>the starter allows any number of acquisitions; after the fix at most <code>MaxEpoch</code> acquisitions: 3 in <code>bounded3</code>, and 4 in <code>bounded4</code> of exercise 14.3.</li>
 </ul>
-<p>The invariant is <code>neverAhead</code>: for every service instance <code>p</code>, <code>instances.get(p).localEpoch &lt;= coordination.leaseEpoch</code>. In plain English, no service instance believes that it holds an epoch that the coordination service has not issued yet.</p>
+<p>The invariant is <code>neverAhead</code>: for every service instance <code>p</code>, <code>instances.get(p).localEpoch &lt;= coordination.leaseEpoch</code>. In plain English, no service instance holds an epoch that the coordination service has not issued yet.</p>
 <ol>
 <li><p>Run TLC on the starter, before the fix:</p>
 <pre><code class="language-bash">quint verify exercises/14/bounded.qnt --main=bounded3 --backend=tlc --invariant=neverAhead
 </code></pre>
-<p><strong>Expected:</strong> the run does not finish, because the starter has infinitely many states. Stop it with Ctrl+C.</p>
+<p><strong>Expected:</strong> the run does not finish, because the starter has infinitely many states. After the initial states, TLC prints a <code>Progress(...)</code> line about once a minute, and the numbers of states generated and distinct states found grow with every line, by millions. Once you have seen two such lines, stop the run with Ctrl+C.</p>
 </li>
 <li><p>Open <code>exercises/14/bounded.qnt</code> and add the one guard that uses <code>MaxEpoch</code>.</p>
 </li>

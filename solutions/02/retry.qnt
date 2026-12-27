@@ -35,6 +35,6 @@ module retry {
 
   action step = any { serviceReserves, providerCreates, providerCreatesReplyLost, timeoutFires }
 
-  // 2.5: the provider must never hold two resources.
+  // The provider must never hold two resources (the invariant of exercise 2.1).
   invariant noDuplicateResource = created <= 1
 }

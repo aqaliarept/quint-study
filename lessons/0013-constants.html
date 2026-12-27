@@ -209,7 +209,7 @@ module p2v2 {
 <li>The values <code>onBike</code>, <code>onTruck</code> and <code>done</code>. The value <code>done</code> holds the parcels that either vehicle delivered.</li>
 </ul>
 </li>
-<li><p>The file has three invariants: <code>everyParcelKept</code> (every parcel is at the depot, on a vehicle or delivered), <code>bikeFits</code> (the bike never holds two parcels) and <code>parcelInOnePlace</code>. The last one adds up the sizes of the four places: together they hold no more parcels than there are, so no parcel is in two places at once, for example at the depot and on the bike. Check all three in every reachable state:</p>
+<li><p>The file has three invariants: <code>everyParcelKept</code> (every parcel is at the depot, on a vehicle or delivered), <code>bikeFits</code> (the bike never holds two parcels) and <code>parcelInOnePlace</code>. The last one adds up the sizes of the four places: together they hold no more parcels than there are, so, with <code>everyParcelKept</code>, no parcel is in two places at once, for example at the depot and on the bike. Check all three in every reachable state:</p>
 <pre><code class="language-bash">quint verify exercises/13/fleet.qnt --backend=tlc --invariant=&#39;everyParcelKept and bikeFits and parcelInOnePlace&#39;
 </code></pre>
 <p><strong>Expected:</strong> <code>[ok] No violation found</code>.</p>

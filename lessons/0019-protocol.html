@@ -199,7 +199,7 @@ action timeoutFires = all {
 <h2>Where is the drain of lesson 18?</h2>
 <p>Lesson 18 changed leaders only after a gateway had drained the old leader&#39;s requests. This protocol has no gateway, and the resource record does that job. A new leader can get the lease at any time, but it cannot reserve while the resource record is <code>Busy</code> or <code>Unknown</code>, so it cannot start its own request until the request of the old leader has an outcome. The committed <code>Busy</code> plays the role of the drain, and the database plays the role of the gateway&#39;s books.</p>
 <p>The drain of lesson 18 had a cost: the next leader waits. Here the wait can last as long as the resource record stays in <code>Unknown</code>. The observation <code>blockedAfterFailover</code> describes this situation: the resource record is in <code>Unknown</code> with a request that was granted under an older epoch than the one it now holds (<code>grantEpoch &lt; epoch</code>), so a newer leader has taken over and waits behind the request of an older one.</p>
-<h2>The operator&#39;s reset</h2>
+<h2>Releasing a stuck resource record by hand</h2>
 <p>The protocol can leave a resource record in <code>Unknown</code> for a long time, and while it is there, nobody can reserve. The <dfn id="term-operator">operator</dfn> is the person who runs the service and can change the resource record by hand. An operator who sees a resource record stuck in <code>Unknown</code> will want to release it, so that the work can start again. The action <code>operatorResets</code> does this: it sets the phase from <code>Unknown</code> back to <code>Idle</code> and changes nothing else. The step <code>resetStep</code> is <code>step</code> plus this reset. It is the most direct way out of <code>Unknown</code>.</p>
 <p>The invariant <code>noDuplicateResource</code> only fails once a second resource exists. The invariant <code>effectBudget</code> counts more: the resources that exist, the tokens in <code>ready</code> and the requests in <code>inFlight</code>. In plain English, at most one resource exists or can still come into existence.</p>
 <section class="exercise"><h3>Exercise 19.2: A stronger invariant and the operator's reset</h3><ol>
@@ -390,7 +390,7 @@ invariant leavesUnknownOnlyOnFailure =
 <h2>Read next</h2>
 <p><a href="https://docs.crossplane.io/latest/managed-resources/managed-resources/">Crossplane: creation annotations</a></p>
 <p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
-<nav><a href="0018-draining.html">← Draining in-flight requests before a leader change</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0020-lost-commit.html">Lost COMMIT replies →</a></nav>
+<nav><a href="0018-draining.html">← Draining in-flight requests before a new epoch</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0020-lost-commit.html">Lost COMMIT replies →</a></nav>
 </main>
 <script src="../assets/course.js"></script>
 </body>

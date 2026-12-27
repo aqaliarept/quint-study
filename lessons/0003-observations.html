@@ -106,9 +106,9 @@ error: Observation not reached
 
 
 
-<p>When <code>quint run</code> reports <strong>0.00%</strong>, try <code>--max-steps=100</code>, or run <code>quint verify</code> for a definite answer. Do this before you change the model. If you want to see one random trace that reaches <code>recovered</code>, run <code>quint run --observation=recovered</code>.</p>
+<p>When <code>quint run</code> reports <strong>0.00%</strong>, try <code>--max-steps=100</code>, or run <code>quint verify</code> for a definite answer. Do this before you change the model. If you want to see one random trace that reaches <code>recovered</code>, run <code>quint run attempts.qnt --observation=recovered</code>.</p>
 <h2>What happens to the invariants during the search?</h2>
-<p>The command <code>quint verify --backend=tlc --observation=recovered</code> checks more than the observation. In every state it visits, TLC also checks the invariants of the file. It stops at the first state that either breaks an invariant or satisfies <code>recovered</code>:</p>
+<p>The command <code>quint verify attempts.qnt --backend=tlc --observation=recovered</code> checks more than the observation. In every state it visits, TLC also checks the invariants of the file. It stops at the first state that either breaks an invariant or satisfies <code>recovered</code>:</p>
 <ul>
 <li>A result of <code>[violation]</code> with a trace: an invariant fails in a state that TLC visited before it found <code>recovered</code>.</li>
 <li>A result of <code>[observed]</code> with a trace: <code>recovered</code> is reachable, and no invariant failed in the states that TLC visited until then.</li>
@@ -181,7 +181,7 @@ recovered was observed
 <li>one resource, so one resource record;</li>
 <li>one request at a time: the step <code>serviceReserves</code> runs only from <code>Idle</code>;</li>
 <li>one service, which reserves the resource record, reads the reply and times out;</li>
-<li>in <code>dead.qnt</code>, the step <code>providerCreates</code> covers the request, the creation at the provider and the reply, as in exercise 2.4, and every step succeeds;</li>
+<li>in <code>provision.qnt</code>, the step <code>providerCreates</code> covers the request, the creation at the provider and the reply, as in exercise 2.4, and every step succeeds;</li>
 <li>the model <code>stories.qnt</code> is the repaired model of exercise 2.6, with the same assumptions: the provider creates the resource for every request that reaches it, the network can lose the reply, and the request reaches the provider only before <code>timeoutFires</code>.</li>
 </ul>
 <p>The models keep these variables:</p>
@@ -196,11 +196,11 @@ recovered was observed
 <tbody><tr>
 <td><code>phase</code></td>
 <td>the resource record in the database</td>
-<td><code>Idle</code>, <code>Busy</code> or <code>Created</code> in <code>dead.qnt</code>; <code>Idle</code>, <code>Busy</code>, <code>Unknown</code> or <code>Created</code> in <code>stories.qnt</code></td>
+<td><code>Idle</code>, <code>Busy</code> or <code>Created</code> in <code>provision.qnt</code>; <code>Idle</code>, <code>Busy</code>, <code>Unknown</code> or <code>Created</code> in <code>stories.qnt</code></td>
 </tr>
 <tr>
 <td><code>attempts</code></td>
-<td>the resource record in the database, in <code>dead.qnt</code></td>
+<td>the resource record in the database, in <code>provision.qnt</code></td>
 <td>how many create requests the service has started</td>
 </tr>
 <tr>
@@ -214,29 +214,29 @@ recovered was observed
 <td>how many resources really exist</td>
 </tr>
 </tbody></table></div>
-<section class="exercise"><h3>Exercise 3.1: Does the model provision?</h3><p>The model in <code>exercises/03/dead.qnt</code> passes its invariant. Write an observation for the state that it must reach, and check whether that state is reachable.</p>
+<section class="exercise"><h3>Exercise 3.1: Does the model provision?</h3><p>The model in <code>exercises/03/provision.qnt</code> passes its invariant. Write an observation for the state that it must reach, and check whether that state is reachable.</p>
 <ol>
-<li><p>Open <code>exercises/03/dead.qnt</code> and write the observation <code>provisioned</code>: the phase is <code>Created</code>.</p>
+<li><p>Open <code>exercises/03/provision.qnt</code> and write the observation <code>provisioned</code>: the phase is <code>Created</code>.</p>
 </li>
 <li><p>Run random traces:</p>
-<pre><code class="language-bash">quint run exercises/03/dead.qnt
+<pre><code class="language-bash">quint run exercises/03/provision.qnt
 </code></pre>
 <p><strong>Expected:</strong> either <code>[ok] No violation found</code> or <code>[warning] No violation found, but no trace reached provisioned</code>, then a line <code>provisioned was observed in N trace(s)</code>. Note the percentage and the length of the printed trace.</p>
 </li>
 <li><p>Search every reachable state for the observation:</p>
-<pre><code class="language-bash">quint verify exercises/03/dead.qnt --backend=tlc --observation=provisioned
+<pre><code class="language-bash">quint verify exercises/03/provision.qnt --backend=tlc --observation=provisioned
 </code></pre>
 <p><strong>Expected:</strong> either <code>[observed] Observed provisioned, which stopped the run</code> with a trace, or <code>[not observed] No reachable state satisfies provisioned</code>. Note the number of distinct states.</p>
 </li>
 <li><p>If <code>provisioned</code> is not reached, find the action that never runs and its guard that is never true, and fix that guard.</p>
 </li>
 <li><p>If you changed a guard, search again:</p>
-<pre><code class="language-bash">quint verify exercises/03/dead.qnt --backend=tlc --observation=provisioned
+<pre><code class="language-bash">quint verify exercises/03/provision.qnt --backend=tlc --observation=provisioned
 </code></pre>
 <p><strong>Expected:</strong> <code>[observed] Observed provisioned, which stopped the run</code>, with the trace <code>init</code>, <code>serviceReserves</code>, <code>providerCreates</code>. If it still prints <code>[not observed]</code>, the guard of <code>providerCreates</code> is still false in every state with <code>phase == Busy</code>.</p>
 </li>
 <li><p>Check the invariant in every reachable state of the changed model:</p>
-<pre><code class="language-bash">quint verify exercises/03/dead.qnt --backend=tlc --invariant=noDuplicateResource
+<pre><code class="language-bash">quint verify exercises/03/provision.qnt --backend=tlc --invariant=noDuplicateResource
 </code></pre>
 <p><strong>Expected:</strong> either <code>[ok] No violation found</code>, or <code>[violation] Found an issue</code> with a counterexample.</p>
 </li>

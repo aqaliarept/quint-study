@@ -45,12 +45,12 @@
 <td>starts again if the Lease is recreated</td>
 </tr>
 <tr>
-<td>Your own persistent epoch: a counter that the coordination service stores durably and increments with each new lease, for example a key in etcd or a row in the database</td>
+<td>Your own persistent epoch: a counter that the coordination service stores durably and increments with each new lease, for example a key in etcd next to the lease key, or a row in the database if the lease is a row in the same database</td>
 <td><strong>yes</strong></td>
 <td>if it never decreases or repeats, not even after a restored backup or a rebuilt cluster</td>
 </tr>
 </tbody></table></div>
-<p>The coordination service must hand out the lease and the next epoch in one write. A Kubernetes Lease and a separate database row are two writes, and between them the order can break. Say the epoch is 4. Service instance 1 takes the lease, pauses before it increments the epoch, loses the lease, and service instance 2 takes it and increments the epoch to 5. Then service instance 1 resumes and increments it to 6. The old leader now holds the newest epoch. So keep the epoch in the same store as the lease and change both in one conditional write, for example an etcd transaction that writes the lease key and the epoch key together, or an annotation of the Lease object that is changed in the same update as its holder.</p>
+<p>The coordination service must hand out the lease and the next epoch in one write. A Kubernetes Lease and a separate database row are two writes, and between them the order can break. Say the epoch is 4. Service instance 1 takes the lease, pauses before it increments the epoch, loses the lease, and service instance 2 takes it and increments the epoch to 5. Then service instance 1 resumes and increments it to 6. The old leader now holds the newest epoch. So keep the epoch in the same store as the lease and change both in one conditional write, for example an etcd transaction that writes the lease key and the epoch key together, or an annotation of the Lease object that is changed in the same update as its holder. The annotation lives in the Lease object, so it is lost when the Lease is deleted and recreated, just like <code>leaseTransitions</code>: use it only if nothing ever recreates the Lease, or keep the epoch in a store that survives this.</p>
 <h2>The model</h2>
 <p>We want to see whether a storage that compares epochs keeps a zombie&#39;s writes out. The storage records accepted writes in order, so the model uses a list (lesson 10).</p>
 <p>The model in <code>exercises/12/</code> is split into modules, as in lesson 11. The coordination service of lesson 9 and the <dfn id="term-storage">storage</dfn> are separate components. The storage is the receiver of the writes of the service instances; it stands for any receiver that keeps its own state, such as the database.</p>
@@ -94,7 +94,7 @@
 <tr>
 <td><code>instances</code></td>
 <td>the memory of each service instance</td>
-<td><code>localEpoch</code>: the epoch that the service instance believes it holds</td>
+<td><code>localEpoch</code>: the epoch the service instance was given with its lease</td>
 </tr>
 <tr>
 <td><code>storage</code></td>
@@ -108,7 +108,7 @@
 
 
 
-<p>In <code>fencing.qnt</code>, the action <code>serviceWrites(p)</code> reads the epoch that service instance <code>p</code> believes it holds and passes it to the storage:</p>
+<p>In <code>fencing.qnt</code>, the action <code>serviceWrites(p)</code> reads the epoch that service instance <code>p</code> was given with its lease and passes it to the storage:</p>
 <pre><code class="language-quint">action serviceWrites(p: int): bool = {
   val e = L::instances.get(p).localEpoch
   all { e &gt; 0, S::storageAccepts(e), L::stutter }
@@ -120,7 +120,7 @@
 <ul>
 <li>two service instances, and the coordination service of lesson 9, which now also hands out the epoch: a request that gets the free lease also gets the next epoch, at most 3; a refused request sets <code>localEpoch</code> to 0, because the service instance learns that it is not the leader; an expiry still changes only the coordination service;</li>
 <li>a write is one step: it leaves the service instance and reaches the storage at once, so every write arrives without delay. The step happens only when the storage accepts the write;</li>
-<li>every service instance with <code>localEpoch &gt; 0</code> can write, with the epoch it believes it holds, also after its lease has expired;</li>
+<li>every service instance with <code>localEpoch &gt; 0</code> can write, with the epoch it was given with its lease, also after that lease has expired;</li>
 <li>the storage knows only its own variables and the epoch of each write;</li>
 <li>at most 4 accepted writes, so that the model has finitely many states.</li>
 </ul>
@@ -173,12 +173,12 @@
 
 <h2>What if the provider has never heard of epochs?</h2>
 <p>Fencing works when the receiver compares epochs. Many providers cannot compare epochs: their API takes a request and executes it. Such a provider cannot fence the requests of a zombie.</p>
-<h3>A proxy</h3>
+<h3>Checking the epoch in a proxy before the call</h3>
 <p>If the provider cannot check the epoch, something in front of it can. A <dfn id="term-proxy">proxy</dfn> is a program between the service instances and the provider&#39;s API. It checks the epoch of each request and forwards only requests of the current leader:</p>
 <pre><code>if (lease.isValid(epoch)) { api.execute(request) }
 </code></pre>
 <p>This is a reasonable design. The proxy is small, it is ours, and it keeps the provider unchanged. Exercise 12.2 checks it with TLC.</p>
-<section class="exercise"><h3>Exercise 12.2: Test the proxy</h3><p>The model in <code>exercises/12/toctou.qnt</code> has only the proxy, the provider&#39;s API and the current epoch.</p>
+<section class="exercise"><h3>Exercise 12.2: Check the proxy</h3><p>The model in <code>exercises/12/toctou.qnt</code> has only the proxy, the provider&#39;s API and the current epoch.</p>
 <div class="scroll"><table>
 <thead>
 <tr>

@@ -161,6 +161,11 @@ pure def book(sold: int, holders: Set[str], name: str): Reply =
 </code></pre>
 <p><strong>Expected:</strong> <code>[ok] No violation found</code>.</p>
 </li>
+<li><p>The invariant also holds in a model that never sells a seat, where both sides stay 0. Pair it with an observation, as in lesson 3, and ask TLC whether all three seats can be sold:</p>
+<pre><code class="language-bash">quint verify exercises/16/tickets.qnt --backend=tlc --observation=&#39;s.sold == 3&#39;
+</code></pre>
+<p><strong>Expected:</strong> <code>[observed] Observed s.sold == 3, which stopped the run</code> with a trace of three purchases. <code>[not observed]</code> means that your <code>buy</code> never records a sale.</p>
+</li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 16.2
 </code></pre>

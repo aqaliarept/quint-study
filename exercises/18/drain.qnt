@@ -1,11 +1,11 @@
-// Exercise 18.1: a gateway that changes leaders safely: freeze, drain, activate.
+// Exercise 18.1: a gateway that switches to a new epoch only after a drain: freeze, drain, activate.
 // Run: ./check 18.1
 module drain {
   type Mode = Open | Frozen
 
   var gateway: {
     mode: Mode,
-    active: int,          // epoch that may send requests
+    active: int,          // epoch whose requests the gateway admits
     pending: Set[int],    // the gateway's books: admitted, outcome not confirmed
   }
   var provider: {
@@ -29,9 +29,6 @@ module drain {
     network' = { replies: Set() },
   }
 
-  // (a) The gateway admits a request of epoch e and passes it to the provider.
-  //     Only the active epoch may send, only while the gateway is open,
-  //     and an epoch has at most one request whose outcome is not confirmed.
   // A step in which nothing changes.
   action stutter = all {
     gateway' = gateway,
@@ -39,6 +36,10 @@ module drain {
     network' = network,
   }
 
+  // (a) The gateway admits a request of epoch e and passes it to the provider.
+  //     Only the active epoch may send, only while the gateway is open,
+  //     and an epoch has at most one request whose outcome is not confirmed.
+  //     Any other request is refused, and nothing changes.
   action gatewayAdmits(e) = all {
     provider.log.length() < 4,
     false, // TODO guards

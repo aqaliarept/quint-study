@@ -2,7 +2,7 @@
 // (a) Write the observation `provisioned`: phase is Created.
 // (b) Run `quint run` and `quint verify --observation=provisioned`, and read the results.
 // (c) If `provisioned` is not reached, find the guard that is never true and fix it. Run: ./check 3.1
-module dead {
+module provision {
   type Phase = Idle | Busy | Created
 
   var phase: Phase

@@ -12,7 +12,7 @@ module fencing {
   action instanceRequestsLease(p: int): bool = all { L::instanceRequestsLease(p), S::stutter }
   action leaseExpires = all { L::leaseExpires, S::stutter }
 
-  // Service instance p writes. It sends the epoch it believes it holds.
+  // Service instance p writes. It sends the epoch it was given with its lease.
   action serviceWrites(p: int): bool = {
     val e = L::instances.get(p).localEpoch
     all { e > 0, S::storageAccepts(e), L::stutter }
