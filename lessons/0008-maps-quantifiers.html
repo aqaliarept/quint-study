@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Maps and quantifiers</title>
+<title>Maps, quantifiers and if-else</title>
 <link rel="stylesheet" href="../assets/course.css">
 </head>
 <body>
 <main>
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 8 of 27</p>
-<h1>Maps and quantifiers</h1>
-<p><em>After this lesson you can keep one value per participant in a map, and state properties about all of them.</em></p>
+<h1>Maps, quantifiers and if-else</h1>
+<p><em>After this lesson you can keep one value per participant in a map, state properties about all of them, and let one action choose its effect with if and else.</em></p>
 <h2>Lambdas</h2>
 <p>A <dfn id="term-lambda">lambda</dfn> is an operation without a name. It takes a parameter and returns a value:</p>
 <pre><code class="language-quint">x =&gt; x + 1          // takes x and returns x + 1
@@ -100,6 +100,19 @@ Voters.forall(v =&gt; ballot.get(v) != 0)     // every voter has voted
 <pre><code class="language-quint">def opened = { ...s, open: true }
 action reopen = s&#39; = opened
 </code></pre>
+<h2>If and else</h2>
+<p>The expression <code>if (c) a else b</code> has the value <code>a</code> if the condition <code>c</code> is true, and the value <code>b</code> otherwise. Both branches are required. A chain of <code>else if</code> tests several conditions in order:</p>
+<pre><code class="language-quint">def describe(v) =
+  if (ballot.get(v) == 0) &quot;not voted&quot;
+  else if (ballot.get(v) == 1) &quot;option 1&quot;
+  else &quot;option 2&quot;
+</code></pre>
+<p>The branches can also be actions. Then the whole <code>if</code> is an action, and the branch whose condition holds decides the next state:</p>
+<pre><code class="language-quint">action voteOneOrSkip(v) =
+  if (ballot.get(v) == 0) ballot&#39; = ballot.set(v, 1)   // voter v chooses option 1
+  else ballot&#39; = ballot                                // voter v has voted: nothing changes
+</code></pre>
+<p>A guard and an <code>if</code> differ. The action <code>voteTwoForOne</code> above has the guard <code>ballot.get(2) == 0</code>: once voter 2 has voted, the action cannot run. The action <code>voteOneOrSkip(v)</code> can run in every state, and its condition only chooses what it does. Each branch must assign every variable, because either branch can be the one that runs.</p>
 <h2>The step that changes nothing</h2>
 <p>The action <code>s&#39; = s</code> changes nothing. As a branch of <code>step</code> it lets the system stay in any state, so a <code>quint run</code> trace does not stop when no other action is enabled. In the vote, nothing else is enabled after the vote closes. The checks in this course give the same results without it: TLC, as used here, does not report a state without an enabled action as an error.</p>
 <h2>Exercises</h2>

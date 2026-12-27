@@ -43,13 +43,13 @@
 
 
 
-<p><strong>One request, three answers.</strong> A request for the lease is always possible. What happens depends on the state of the coordination service, so the action chooses its effect with <code>if</code> and <code>else</code>:</p>
+<p><strong>One request, three answers.</strong> A request for the lease is always possible. What happens depends on the state of the coordination service, so the action chooses its effect with <code>if</code> and <code>else</code> (lesson 8):</p>
 <pre><code class="language-quint">action instanceRequestsLease(p) =
   if (coordination.leaseOwner == 0) all { /* p gets the lease */ }
   else if (coordination.leaseOwner == p) all { /* p renews the lease it holds */ }
   else all { /* the request is refused */ }
 </code></pre>
-<p>Each branch is an action and assigns every variable. Only one branch runs: the one whose condition holds.</p>
+<p>A refusal is a branch of the request, not a disabled action: the service instance asks, and the answer is no.</p>
 <p><strong>Model assumptions.</strong> The model of exercise 9.1 assumes:</p>
 <ul>
 <li>two service instances, 1 and 2, modelled one by one: <code>instances</code> has an entry for each service instance;</li>
@@ -261,7 +261,7 @@ action serviceTakesOverAfterPowerOff(p) = all {
 <h2>Read next</h2>
 <p><a href="https://aws.amazon.com/builders-library/leader-election-in-distributed-systems/">Amazon Builders&#39; Library: Leader election in distributed systems</a></p>
 <p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
-<nav><a href="0008-maps-quantifiers.html">← Maps and quantifiers</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0010-lists.html">Lists →</a></nav>
+<nav><a href="0008-maps-quantifiers.html">← Maps, quantifiers and if-else</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0010-lists.html">Lists →</a></nav>
 </main>
 <script src="../assets/course.js"></script>
 </body>
