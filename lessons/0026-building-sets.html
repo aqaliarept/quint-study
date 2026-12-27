@@ -12,7 +12,7 @@
 <h1>Building sets: map, filter and tuples</h1>
 <p><em>After this lesson you can build sets of records from smaller sets, select elements, and update one entry of a map by a function.</em></p>
 <h2>Strings as map keys</h2>
-<p>In this lesson we take a break from the protocol and model a small warehouse that stocks apples and pears. Its stock is a map from item to units. A map key can be a string as well as a number. Let&#39;s say we want a stock of 2 apples and 2 pears. Both expressions below build that map, of type <code>str -&gt; int</code>:</p>
+<p>In this lesson we take a break from the protocol and model a small warehouse that stocks apples and pears. Its stock is a map from item to units. A map key can be a string as well as a number. For a stock of 2 apples and 2 pears, both expressions below build the map, of type <code>str -&gt; int</code>:</p>
 <pre><code class="language-quint">Set(&quot;apple&quot;, &quot;pear&quot;).mapBy(_ =&gt; 2)
 Map(&quot;apple&quot; -&gt; 2, &quot;pear&quot; -&gt; 2)
 </code></pre>
@@ -22,7 +22,7 @@ Map(&quot;apple&quot; -&gt; 2, &quot;pear&quot; -&gt; 2)
 <pre><code class="language-quint">stock.setBy(&quot;apple&quot;, n =&gt; n - 1)
 </code></pre>
 <p>The call <code>setBy(k, f)</code> returns the map in which key <code>k</code> has the value <code>f(old value)</code>. The operation <code>set</code> needs the new value itself, while <code>setBy</code> computes it from the old one.</p>
-<p>This is especially handy when the values are records. Let&#39;s say we want to set the field <code>phase</code> of the entry <code>r</code> to <code>Idle</code> and keep its other fields. You write:</p>
+<p>This is especially handy when the values are records. To set the field <code>phase</code> of the entry <code>r</code> to <code>Idle</code> and keep its other fields, you write:</p>
 <pre><code class="language-quint">records.setBy(r, record =&gt; { ...record, phase: Idle })
 </code></pre>
 <h2>Tuples</h2>
@@ -169,7 +169,7 @@ observation appleBacklog = waitingFor(&quot;apple&quot;).size() == 2 and s.stock
 
 
 
-<div class="quiz"><p><strong>What does <code>m.setBy(&quot;vm&quot;, n =&gt; n + 1)</code> return?</strong></p><button type="button" data-ok><code>m</code> with one more for <code>&quot;vm&quot;</code></button><button type="button"><code>m</code> with <code>&quot;vm&quot;</code> set to 1</button><button type="button">the value <code>n + 1</code> alone</button><p class="why" role="status">The call <code>setBy</code> computes the new value from the old one. With <code>set</code> you would need the new value itself.</p></div>
+<div class="quiz"><p><strong>What does <code>m.setBy(&quot;vm&quot;, n =&gt; n + 1)</code> return?</strong></p><button type="button" data-ok><code>m</code> with one more for <code>&quot;vm&quot;</code></button><button type="button"><code>m</code> with <code>&quot;vm&quot;</code> set to 1</button><button type="button">the value <code>n + 1</code> alone</button><p class="why" role="status">The call <code>setBy</code> computes the new value from the old one.</p></div>
 
 
 
