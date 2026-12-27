@@ -9,12 +9,11 @@ module liveness {
   action timeoutFires = all { phase == Busy, phase' = Unknown }
   action stay = phase' = phase
 
-  // After a timeout the confirmation may never come, so `serviceReadsSuccess` is not
-  // something the model may assume. `progress` is what the service instances do on their own.
+  // `progress` is what the service instances do on their own: reserve, and let their timer fire.
   action progress = any { serviceReserves, timeoutFires }
   action step = any { serviceReserves, serviceReadsSuccess, timeoutFires, stay }
 
-  // Given: too strong even without faults, because nobody is forced to move.
+  // Given: the same goal without any fairness assumption.
   temporal noAssumptions = eventually(phase == Created or phase == Unknown)
 
   // (a) Assuming weak fairness of `progress`, the resource record eventually reaches Created or
@@ -22,7 +21,6 @@ module liveness {
   temporal settles = eventually(phase == Idle) // TODO
 
   // (b) The promise the business wants: same assumption, eventually Created.
-  //     TLC must refute it.
   temporal hopeful = eventually(phase == Idle) // TODO
 
   // (c) Safety as a temporal formula: once Created, always Created.

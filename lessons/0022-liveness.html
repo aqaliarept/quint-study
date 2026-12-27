@@ -39,28 +39,51 @@ State 3: Stuttering
 <pre><code class="language-quint">temporal goal = work.weakFair(x) implies eventually(done)
 </code></pre>
 <p><strong>Weak fairness.</strong> <dfn id="term-weak-fairness">Weak fairness</dfn> of <code>work</code> (<a href="https://quint.sh/docs/lang#fairness">Quint manual</a>) means: if <code>work</code> stays enabled forever, it eventually happens. The argument <code>x</code> names the state variables that <code>work</code> must change for a step to count as progress. With one variable <code>phase</code>, write <code>work.weakFair(phase)</code>. With several variables the argument is a <dfn id="term-tuple">tuple</dfn>, a group of a fixed number of values (lesson 26); this course needs only one.</p>
-<p><strong>Which steps deserve fairness?</strong> This is the part that needs care. Fairness is an assumption about the environment, and Quint does not check it. If you assume too much, TLC will happily prove a liveness property that the real system does not have. So assume it only for steps that the service instances control. A service instance&#39;s own timer firing is such a step. A reply from the provider is not.</p>
+<p><strong>Which steps deserve fairness?</strong> This is the part that needs care. Fairness is an assumption about the environment, and Quint does not check it. If you assume too much, TLC will happily prove a liveness property that the real system does not have. So assume it only for steps that the service instances control, such as a service instance&#39;s own timer firing.</p>
 <h2>The model</h2>
-<p>The model of this lesson keeps only the phase of the resource record. We make these assumptions:</p>
+<p>The model of this lesson keeps only the phase of the resource record:</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Part of the real system</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>phase</code></td>
+<td>the resource record in the database</td>
+<td><code>Idle</code>, <code>Busy</code>, <code>Unknown</code> or <code>Created</code></td>
+</tr>
+</tbody></table></div>
+<p>We make these assumptions:</p>
 <ul>
 <li>one resource, so one resource record;</li>
 <li>the action <code>serviceReadsSuccess</code> stands for the whole path of the request: the provider creates the resource and a service instance reads the success reply. It is enabled in <code>Busy</code> and <code>Unknown</code>;</li>
 <li>the provider creates the resource for every request, so after <code>serviceReserves</code> the resource record stays in <code>Busy</code>, <code>Unknown</code> or <code>Created</code>;</li>
 <li>the only fault is the timeout; a lost reply is a trace in which <code>serviceReadsSuccess</code> never runs;</li>
 <li>the action <code>stay</code> is a stuttering step, so the model may stop changing in any state;</li>
-<li><strong>fairness</strong>: which steps eventually happen is also an assumption of the model; exercise 22.1 asks you to decide it.</li>
+<li><strong>fairness</strong>: the action <code>progress</code> groups the steps that the service instances take on their own, <code>serviceReserves</code> and <code>timeoutFires</code>. The properties of exercise 22.1 assume weak fairness of <code>progress</code>, and of nothing else.</li>
 </ul>
 <h2>Which requests settle?</h2>
-<p>Now let&#39;s write three properties and let TLC tell us which of them the protocol has. Before you run each check, decide whether you expect it to hold.</p>
-<section class="exercise"><h3>Exercise 22.1: Two liveness properties and one that fails</h3><ol>
-<li><p>Open <code>exercises/22/liveness.qnt</code> and write the temporal properties <code>settles</code>, <code>hopeful</code> and <code>createdIsFinal</code>. One of them must be false.</p>
+<p>Now let&#39;s write three properties and let TLC tell us which of them the protocol has:</p>
+<ul>
+<li><code>settles</code>: with weak fairness of <code>progress</code>, the phase eventually becomes <code>Created</code> or <code>Unknown</code>. In plain English, every request ends either in success or in <code>Unknown</code>.</li>
+<li><code>hopeful</code>: with the same assumption, the phase eventually becomes <code>Created</code>. In plain English, every request succeeds sooner or later.</li>
+<li><code>createdIsFinal</code>: once the phase is <code>Created</code>, it stays <code>Created</code>.</li>
+</ul>
+<p>Before you run each check, decide whether you expect it to hold.</p>
+<section class="exercise"><h3>Exercise 22.1: Three temporal properties</h3><ol>
+<li><p>Open <code>exercises/22/liveness.qnt</code> and write the temporal properties <code>settles</code>, <code>hopeful</code> and <code>createdIsFinal</code>.</p>
 </li>
-<li><p>Inspect the counterexample of <code>hopeful</code>:</p>
-<pre><code class="language-bash">quint verify exercises/22/liveness.qnt --backend=tlc --temporal=hopeful --no-invariant
+<li><p>Check each property in turn, starting with <code>settles</code>:</p>
+<pre><code class="language-bash">quint verify exercises/22/liveness.qnt --backend=tlc --temporal=settles --no-invariant
+quint verify exercises/22/liveness.qnt --backend=tlc --temporal=hopeful --no-invariant
+quint verify exercises/22/liveness.qnt --backend=tlc --temporal=createdIsFinal --no-invariant
 </code></pre>
-<p><strong>Expected:</strong> <code>Error: Temporal property q_temporalProps was violated.</code>, a trace whose last line ends in <code>Stuttering</code>, then <code>[violation] Found an issue</code>. If TLC reports <code>[ok]</code>, the property assumes fairness for a step that it should not.</p>
+<p><strong>Expected:</strong> for each property, either <code>[ok] No violation found</code>, or <code>Error: Temporal property q_temporalProps was violated.</code>, a trace, then <code>[violation] Found an issue</code>. Compare each result with your prediction.</p>
 </li>
-<li><p>The trace ends in <code>Stuttering</code>, which means the system stays in that state forever. Find the phase of the system in that state.</p>
+<li><p>If TLC prints a trace whose last line ends in <code>Stuttering</code>, the system stays in that state forever. Find the phase of the system in that state, and the actions that are enabled there.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 22.1
@@ -74,23 +97,24 @@ State 3: Stuttering
 temporal hopeful = progress.weakFair(phase) implies eventually(phase == Created)
 temporal createdIsFinal = always(phase == Created implies always(phase == Created))
 </code></pre>
-<p><strong>What we assume.</strong> The assumption <code>progress.weakFair(phase)</code> says that the steps of the service instances, <code>serviceReserves</code> and <code>timeoutFires</code>, eventually happen while they stay enabled. Nothing is assumed about <code>serviceReadsSuccess</code>, because the provider&#39;s reply can be lost.</p>
+<p><strong>What TLC finds.</strong> TLC reports <code>[ok]</code> for <code>settles</code> and <code>createdIsFinal</code>, and a violation for <code>hopeful</code>.</p>
+<p><strong>What we assume.</strong> The assumption <code>progress.weakFair(phase)</code> says that the steps of the service instances, <code>serviceReserves</code> and <code>timeoutFires</code>, eventually happen while they stay enabled. Nothing is assumed about <code>serviceReadsSuccess</code>, because the provider&#39;s reply can be lost: a reply from the provider is not a step that the service instances control.</p>
 <p><strong>Why <code>settles</code> holds.</strong> In <code>Idle</code>, <code>serviceReserves</code> stays enabled until it happens, so the phase becomes <code>Busy</code>. In <code>Busy</code>, <code>timeoutFires</code> stays enabled until either <code>timeoutFires</code> happens (<code>Unknown</code>) or <code>serviceReadsSuccess</code> happens (<code>Created</code>). Both end states satisfy the property.</p>
-<p><strong>Why <code>hopeful</code> fails.</strong> A request that has been sent need not succeed sooner or later. TLC reports these states:</p>
+<p><strong>Why <code>hopeful</code> fails.</strong> A request that has been sent need not succeed sooner or later. TLC prints <code>Error: Temporal property q_temporalProps was violated.</code>, a trace whose last line ends in <code>Stuttering</code>, then <code>[violation] Found an issue</code>. If your <code>hopeful</code> gives <code>[ok]</code>, it assumes fairness for a step that it should not. TLC reports these states:</p>
 <ol>
 <li>The resource record is <code>Idle</code>.</li>
 <li>A service instance reserves, and the resource record is <code>Busy</code>.</li>
 <li>The timeout fires, and the resource record is <code>Unknown</code>.</li>
 <li>The trace ends in <code>Stuttering</code>: the system stays in <code>Unknown</code> forever.</li>
 </ol>
-<p>In <code>Unknown</code>, neither <code>serviceReserves</code> nor <code>timeoutFires</code> is enabled, so the fairness assumption requires nothing there. The action <code>serviceReadsSuccess</code> is enabled, but it has no fairness assumption, so it may never happen. If you change <code>progress</code> to <code>any { serviceReserves, serviceReadsSuccess }</code>, TLC reports [ok] for <code>hopeful</code>. That version, however, assumes a reply that the provider does not guarantee, so the [ok] tells us about a different provider.</p>
-<p><strong>The property <code>createdIsFinal</code>.</strong> In plain English: once the phase is <code>Created</code>, it stays <code>Created</code> in all later states. Only <code>stay</code> is enabled in <code>Created</code>, so TLC reports [ok]. This is a safety property written as a temporal formula: a single step out of <code>Created</code> is a counterexample.</p>
+<p>In <code>Unknown</code>, neither <code>serviceReserves</code> nor <code>timeoutFires</code> is enabled, so the fairness assumption requires nothing there. The action <code>serviceReadsSuccess</code> is enabled, but it has no fairness assumption, so it may never happen. If you change <code>progress</code> to <code>any { serviceReserves, serviceReadsSuccess }</code>, TLC reports <code>[ok]</code> for <code>hopeful</code>. That version, however, assumes a reply that the provider does not guarantee, so the <code>[ok]</code> tells us about a different provider.</p>
+<p><strong>The property <code>createdIsFinal</code>.</strong> In plain English: once the phase is <code>Created</code>, it stays <code>Created</code> in all later states. Only <code>stay</code> is enabled in <code>Created</code>, so TLC reports <code>[ok]</code>. This is a safety property written as a temporal formula: a single step out of <code>Created</code> is a counterexample.</p>
 </details></section>
 
 
 
 <h2>So what does the protocol promise?</h2>
-<p>We can now check the claim from lesson 18 that, with a black-box API, we know of no design that has no conflicting effects, takes over within a bounded time and tolerates arbitrary delays. If the provider offers no recovery support, the protocol always <strong>settles</strong>, provided the service instances&#39; own steps eventually happen, but it may settle in <code>Unknown</code>. An automatic recovery by timeout would make the liveness property hold, and it would break safety, as shown in 19.2.</p>
+<p>The result is consistent with the claim from lesson 18 that, with a black-box API, we know of no design that has no conflicting effects, takes over within a bounded time and tolerates arbitrary delays. If the provider offers no recovery support, the protocol always <strong>settles</strong>, provided the service instances&#39; own steps eventually happen, but it may settle in <code>Unknown</code>. An automatic recovery by timeout would make the liveness property hold, and it would break safety, as shown in 19.2.</p>
 <div class="quiz"><p><strong>Which is a liveness property?</strong></p><button type="button">Never two resources</button><button type="button" data-ok>Each request settles</button><button type="button">Epochs never decrease</button><p class="why" role="status">No finite trace can refute &quot;eventually&quot;. The other two are violated at a specific state.</p></div>
 
 
