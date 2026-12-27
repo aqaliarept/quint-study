@@ -1,8 +1,8 @@
-// Exercise 15.1: the lock that disappears.
-// `lockStep` holds a row lock (SELECT ... FOR UPDATE) during the HTTP call.
-// 1. Watch it fail: quint run exercises/15/dblock.qnt --step=lockStep
-// 2. Write serviceReserves and serviceCompletes for the durable version, used by `step`.
-// Run: ./check 15.1
+// Exercises 15.1 and 15.2: two ways to guard the call to the provider.
+// 15.1: `lockStep` is solution 1, a row lock (SELECT ... FOR UPDATE) held during the HTTP call.
+//       Test it: quint verify exercises/15/dblock.qnt --backend=tlc --invariant=noDuplicateResource --step=lockStep
+// 15.2: write serviceReserves and serviceCompletes, solution 2, used by `step`.
+// Run: ./check 15.1, then ./check 15.2
 module dblock {
   pure val ServiceInstances = Set(1, 2)
   type ResourceRecord = Idle | Busy | Done
@@ -65,7 +65,7 @@ module dblock {
     provider' = provider,
   }
 
-  // --- version 1: one transaction around everything ---
+  // --- solution 1: one transaction around everything ---
   action serviceLocks(p) = all {
     database.lockedBy == 0, database.record == Idle, database.attempts < 3,
     database' = {
@@ -108,7 +108,7 @@ module dblock {
     }
   }
 
-  // --- version 2: two short transactions, nothing held in between ---
+  // --- solution 2: two short transactions, nothing held in between ---
 
   // First short transaction: service instance p claims the resource record for its request and commits.
   // The transaction ends here, so no lock is held while p sends its request.

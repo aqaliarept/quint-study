@@ -197,6 +197,8 @@ const X = {
     reach('four epochs are reachable', 'coordination.epoch == 4', { imports: 'import bounded(MaxEpoch = 4).* from "./bounded"' }) ] },
   '15.1': { file: '15/dblock.qnt', checks: [
     broken('the transaction lock fails when the session dies', 'noDuplicateResource', { step: 'lockStep' }),
+    tlc('TLC finds the second request of solution 1', ['--invariant=noDuplicateResource', '--step=lockStep'], { expect: 'violation' }) ] },
+  '15.2': { file: '15/dblock.qnt', checks: [
     tests('serviceReserves commits Busy and holds no lock', 'run aTest = init.then(serviceReserves(1)).expect(database.record == Busy and database.lockedBy == 0 and instances == Map(1 -> { maySend: true }, 2 -> { maySend: false }))'),
     tests('Busy keeps the other service instance out', 'run aTest = init.then(serviceReserves(1)).then(serviceReserves(2).fail())'),
     tests('serviceCompletes needs the reply', 'run aTest = init.then(serviceReserves(1)).then(serviceCompletes(1).fail())'),
