@@ -14,7 +14,7 @@
 <h2>Who may ask?</h2>
 <p>Lesson 12 showed that a stale request can be rejected only by a receiver that compares the epoch in the same step as the effect. The provider cannot compare epochs. The resource record in the database can: it already records <code>Busy</code> (lesson 15), and one transaction can compare the epoch and grant the request. So from now on every request needs a permission from the database. In this lesson we work out what the database should check before it grants one.</p>
 <h3>Solution 1: one counter</h3>
-<p>The simplest design is a single counter. Each request increments it in the database and gets a unique number, so two leaders never get the same one. That sounds like what we need. Unfortunately, it is not sufficient:</p>
+<p>The simplest design is a single counter. Each request increments it in the database and gets a unique number, so two leaders never get the same one. That sounds like what we need. Unfortunately it is not sufficient:</p>
 <aside class="example"><p class="example-title">Example: The zombie holds the newest token</p><div class="trace"><script type="application/json">[{"a":"init","s":{"counter":"100","old leader":"idle","new leader":"idle"},"n":"Both believe they lead."},
 {"a":"old leader asks","s":{"counter":"101","old leader":"has 101"}},
 {"a":"old leader finishes","s":{"old leader":"idle"}},
@@ -26,9 +26,9 @@
 
 
 
-<p>The trouble is that unique numbers put requests in order, and they say nothing about who is <strong>entitled</strong> to ask. Refusing old tokens is not enough: the old leader must be unable to get new ones.</p>
+<p>Unique numbers put requests in order, and they say nothing about who is <strong>entitled</strong> to ask. So the database must also refuse to issue a new token to an old leader.</p>
 <h3>Solution 2: compare with the last value seen</h3>
-<p>You might think that a service instance could compare the counter with the last value it saw. A difference does show that someone else was active. Unfortunately, this check fails on a leader&#39;s first request and on retries, and a mismatch may also come from another thread of the same service instance.</p>
+<p>A service instance remembers the last counter it saw and asks only if the counter is unchanged. A difference does show that someone else was active. The check has gaps. The first request of a new leader has nothing to compare with, and the check also fails on retries. A mismatch may also come from another thread of the same service instance.</p>
 <h3>Two numbers with separate roles</h3>
 <p>What works is two numbers, each with a role of its own:</p>
 <div class="scroll"><table>
@@ -81,7 +81,7 @@
 <td>send exactly once</td>
 </tr>
 </tbody></table></div>
-<p>Be careful with what you conclude from a <code>StaleLeader</code>. It proves that a request came from an old leadership. It does not prove that two leaders are running now, because the request may be a delayed message. So the alert you raise should say that a request from an old epoch was rejected, and it should not claim that two leaders are active.</p>
+<p>Be careful with what you conclude from a <code>StaleLeader</code>. It proves that a request came from an old leadership. It does not prove that two leaders are running now, because the request may be a delayed message. So the alert you raise should say that a request from an old epoch was rejected.</p>
 <p>In the model the answers are a sum type, and a <code>pure def</code> computes them (lesson 16).</p>
 <p><strong>The files.</strong> We keep the decision apart from the state, as the Malachite specification does with its modules <code>consensus</code> and <code>statemachineAsync</code>:</p>
 <div class="scroll"><table>
@@ -157,17 +157,17 @@
   else Granted(record.counter + 1)
 </code></pre>
 <p><strong>Idea.</strong> The function needs no variable, so it lives in the module <code>logic</code>, and <code>gate</code> uses it through the import. The two epoch comparisons come first because they decide whether the service instance may ask at all. The phase matters only for a service instance whose epoch matches the resource record. The answer <code>Granted</code> carries <code>counter + 1</code>, the number that <code>serviceRequestsToken</code> then writes into the resource record.</p>
-<p><strong>Why the order matters.</strong> You might think the order is a detail. Suppose the <code>Busy</code> check comes first. Then a stale leader that asks while a request is running gets <code>RecordBusy</code>. It waits and asks again, and it does not learn that it must stop leading. A new leader in the same situation also gets <code>RecordBusy</code> and does not register its epoch, so the old leader can still be granted the next request once the resource record is <code>Idle</code>. The second test of <code>./check 17.1</code> asks with epochs 1 and 3 against a <code>Busy</code> resource record with epoch 2 and expects <code>StaleLeader</code> and <code>NotActivated</code>.</p>
+<p><strong>Why the order matters.</strong> Suppose the <code>Busy</code> check comes first. Then a stale leader that asks while a request is running gets <code>RecordBusy</code>. It waits and asks again, and it does not learn that it must stop leading. A new leader in the same situation also gets <code>RecordBusy</code> and does not register its epoch, so the old leader can still be granted the next request once the resource record is <code>Idle</code>. The second test of <code>./check 17.1</code> asks with epochs 1 and 3 against a <code>Busy</code> resource record with epoch 2 and expects <code>StaleLeader</code> and <code>NotActivated</code>.</p>
 </details></section>
 
 
 
 <h2>Activation</h2>
 <p>There is a gap in what we have so far. A service instance acquires the lease in the coordination service, outside the database, so the new leader must register its epoch in the resource record. This registration is called <dfn id="term-activation">activation</dfn>. Until it happens, the old leader can still get permissions.</p>
-<p>The new leader can register with its first request, which is <dfn id="term-lazy-activation">lazy activation</dfn>, or immediately after the acquisition, which is <dfn id="term-eager-activation">eager activation</dfn>. Eager registration shortens the window. Unfortunately, neither option closes it. We can accept this, because <code>Busy</code> still prevents overlap.</p>
+<p>The new leader can register with its first request, which is <dfn id="term-lazy-activation">lazy activation</dfn>, or immediately after the acquisition, which is <dfn id="term-eager-activation">eager activation</dfn>. Eager registration shortens the window, but neither option closes it. The record <code>Busy</code> still ensures that at most one request is in progress, even when the old leader gets the token.</p>
 <p>Activation comes with three rules:</p>
 <ul>
-<li>Activation changes <code>epoch</code> and <strong>nothing else</strong>. <code>Busy</code> and the counter are kept, because the old request may still be running.</li>
+<li>Activation changes <code>epoch</code> and <strong>nothing else</strong>. The phase <code>Busy</code> and the counter are kept, because the old request may still be running.</li>
 <li>A service instance that receives <code>StaleLeader</code> must never create a higher epoch itself. Only the coordination service issues epochs.</li>
 <li>The outcome of an old request is still recorded after a newer epoch is activated. If epoch 8 is active and the request of epoch 7 finishes, the old leader records the outcome. This step must not compare with the current epoch, or the resource record of the old request could never leave <code>Busy</code>. A real resource record stores the epoch and number of the request, and the completion is compared with those. In the model, <code>requestCompletes</code> has no epoch check for this reason.</li>
 </ul>
@@ -222,29 +222,34 @@ invariant onlyIssuedEpochs = database.record.epoch &lt;= coordination.leaseEpoch
 <p>The spread copies <code>counter</code> and <code>phase</code>, so a <code>Busy</code> resource record stays <code>Busy</code> while the old request may still be running.</p>
 <p><strong><code>grantInGap</code>.</strong> It describes the window between acquisition and activation. Here is a sequence that reaches it:</p>
 <ol>
-<li><code>instanceRequestsLease(1)</code></li>
-<li><code>serviceActivates(1)</code></li>
-<li><code>leaseExpires</code></li>
-<li><code>instanceRequestsLease(2)</code></li>
-<li><code>serviceRequestsToken(1)</code></li>
+<li>Service instance 1 acquires the lease with epoch 1 (<code>instanceRequestsLease(1)</code>).</li>
+<li>Service instance 1 registers epoch 1 in the resource record (<code>serviceActivates(1)</code>).</li>
+<li>The lease of service instance 1 expires (<code>leaseExpires</code>).</li>
+<li>Service instance 2 acquires the lease with epoch 2 (<code>instanceRequestsLease(2)</code>).</li>
+<li>Service instance 1 asks for a token (<code>serviceRequestsToken(1)</code>). Service instance 2 has not registered epoch 2 yet, so the resource record still has epoch 1 and grants service instance 1 a token.</li>
 </ol>
-<p>Service instance 2 has not registered epoch 2 yet, so the resource record still has epoch 1 and grants service instance 1 a token. The outcome: the resource record is <code>Busy</code>, and its token holder has epoch 1 while the coordination service is at epoch 2. The <code>exists</code> form never looks up <code>instances</code> for <code>grantedTo == 0</code>, which is not a key of the map.</p>
-<p><strong><code>onlyIssuedEpochs</code>.</strong> The resource record may lag behind the coordination service, because activation happens after <code>instanceRequestsLease</code>. So the invariant uses <code>&lt;=</code>. With <code>==</code> it would fail after the first <code>instanceRequestsLease</code>.</p>
+<p>The outcome: the resource record is <code>Busy</code>, and its token holder has epoch 1 while the coordination service is at epoch 2. The <code>exists</code> form never looks up <code>instances</code> for <code>grantedTo == 0</code>, which is not a key of the map.</p>
+<p><strong><code>onlyIssuedEpochs</code>.</strong> The resource record may lag behind the coordination service, because activation happens after <code>instanceRequestsLease</code>. So the invariant uses <code>&lt;=</code>. With <code>==</code> it would fail after the first <code>instanceRequestsLease</code>. In plain English, the resource record never holds an epoch that the coordination service has not issued.</p>
 <p><strong>What TLC finds for <code>selfPromoteStep</code>.</strong> A stale leader that gives itself a newer epoch may look like a quick fix. TLC finds this sequence:</p>
 <ol>
-<li><code>instanceRequestsLease(1)</code></li>
-<li><code>leaseExpires</code></li>
-<li><code>instanceRequestsLease(2)</code></li>
-<li><code>serviceActivates(2)</code></li>
-<li><code>serviceSelfPromotes(1)</code>: service instance 1 is at epoch 1, below the resource record&#39;s epoch 2 (the <code>StaleLeader</code> case), and writes epoch 3 into its own memory and into the resource record.</li>
+<li>Service instance 1 acquires the lease with epoch 1 (<code>instanceRequestsLease(1)</code>).</li>
+<li>The lease expires (<code>leaseExpires</code>).</li>
+<li>Service instance 2 acquires the lease with epoch 2 (<code>instanceRequestsLease(2)</code>).</li>
+<li>Service instance 2 registers epoch 2 in the resource record (<code>serviceActivates(2)</code>).</li>
+<li>Service instance 1 promotes itself (<code>serviceSelfPromotes(1)</code>): it is at epoch 1, below the resource record&#39;s epoch 2 (the <code>StaleLeader</code> case), and writes epoch 3 into its own memory and into the resource record.</li>
 </ol>
 <p>The coordination service is still at epoch 2. After <code>leaseExpires</code>, the next <code>instanceRequestsLease</code> issues epoch 3 again. Now two service instances hold epoch 3, and the function <code>answer</code> cannot tell them apart.</p>
 </details></section>
 
 
 
-
-
+<h2>So what should you do?</h2>
+<ul>
+<li>Let the database grant every request, in one transaction that compares the epoch first and the phase second. A unique counter alone lets an old leader get the newest token.</li>
+<li>Register the epoch of a new leader in the resource record. Eager activation shortens the window in which the old leader can still get a token, and <code>Busy</code> keeps that token from overlapping with another request.</li>
+<li>On <code>StaleLeader</code>, stop leading and raise an alert that a request from an old epoch was rejected. Never give yourself a higher epoch: only the coordination service issues epochs.</li>
+<li>Compare the completion of an old request with the epoch and number stored for that request. A comparison with the current epoch would keep the resource record <code>Busy</code> forever.</li>
+</ul>
 <div class="quiz"><p><strong>Epoch 8 is active. The request of epoch 7 finishes. Who may record that?</strong></p><button type="button">Nobody at all</button><button type="button" data-ok>The old leader</button><button type="button">The new leader</button><p class="why" role="status">Completion must not compare with the current epoch, or the resource record could never be released. Store the epoch and number of the request with the resource record, and compare with those.</p></div>
 
 
