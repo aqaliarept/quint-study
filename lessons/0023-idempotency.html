@@ -210,7 +210,7 @@
 </tr>
 <tr>
 <td>name of the service instance (lesson 20)</td>
-<td>the StatefulSet, for example the name of its pod, which a replacement pod keeps after a restart</td>
+<td>the platform; for example a StatefulSet gives a replacement pod the same name</td>
 <td>the resource record, next to the <code>request_id</code></td>
 <td>operators and other service instances: who holds the reservation. It does not tell whether the permission was used (exercise 20.3)</td>
 </tr>
@@ -359,7 +359,7 @@ action step = any {
 </tr>
 <tr>
 <td>operation ID with a status</td>
-<td>keep polling that operation</td>
+<td>keep polling that operation, if the service knows the ID without the reply (it chose the ID, or can find the operation by the request&#39;s name or tag); otherwise, as for &quot;nothing&quot;</td>
 </tr>
 <tr>
 <td>guaranteed cancellation</td>

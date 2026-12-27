@@ -37,7 +37,7 @@
 <tr>
 <td>Kubernetes <code>resourceVersion</code> of the Lease</td>
 <td>risky</td>
-<td><a href="https://kubernetes.io/docs/reference/using-api/api-concepts/#resource-versions">the API documentation</a> says that &quot;Resource version strings are orderable as monotonically increasing integers within the same resource type for all types served by kube-apiserver&quot;, but this is a conformance requirement only from Kubernetes 1.35, and for an extension API server you cannot rely on the order. It also grows with every write to the object, renewals included, so one leadership has many values, and it can go backwards when etcd is restored from a backup, the condition of the last row</td>
+<td><a href="https://kubernetes.io/docs/reference/using-api/api-concepts/#resource-versions">the API documentation</a> says that &quot;Resource version strings are orderable as monotonically increasing integers within the same resource type for all types served by kube-apiserver&quot;, but this is a conformance requirement only from Kubernetes 1.35, so on an older cluster the order is not guaranteed. It also grows with every write to the object, renewals included, so one leadership has many values, and it can go backwards when etcd is restored from a backup, the condition of the last row</td>
 </tr>
 <tr>
 <td>Lease&#39;s <code>leaseTransitions</code></td>

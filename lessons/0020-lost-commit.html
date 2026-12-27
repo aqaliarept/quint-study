@@ -140,7 +140,7 @@
 </ol>
 <p>The trace ends with <code>network = [inFlight |-&gt; 1]</code> and service instance 2 in <code>MaySend</code>: one request on its way and one permission not yet used, for one reservation, which belongs to service instance 2. In another run the two service instances swap roles.</p>
 <p><strong>What happened to the commit.</strong> When <code>serviceSendsWhileUnsure(1)</code> runs, the commit of service instance 1 has never happened: <code>commitNeverHappened(1)</code> and <code>commitAckLost(1)</code> leave service instance 1 in the same memory, <code>Unsure</code>. The service instance sends with the returned number in both cases, so it sends without a permission whenever the commit failed. The number from <code>RETURNING</code> is not valid until the commit is confirmed.</p>
-<p><strong>The invariant <code>effectBudget</code>.</strong> Because it counts permissions and requests in flight together with resources that exist, it fails as soon as a request in flight and an unused permission exist together: in this trace at the send, in another run at the acknowledgement after it. In both cases it fails before a second request is sent and before the provider creates anything.</p>
+<p><strong>The invariant <code>effectBudget</code>.</strong> Because it counts permissions and requests in flight together with resources that exist, it fails as soon as the three terms add up to 2: in this trace at the send (one request in flight, one unused permission). In other runs it fails at the acknowledgement after the send, at a second send when neither commit happened (two requests in flight), or after the provider has created the first resource (one resource and one request in flight or one unused permission). In every case it fails before a second resource exists.</p>
 </details></section>
 
 
@@ -167,7 +167,7 @@
 <td>the service instance stays blocked</td>
 </tr>
 </tbody></table></div>
-<p>The model decides the outcome of the commit before the second read. In a real database the commit can still be on its way when the service instance reads, so the read finds <code>Idle</code>. That case is also safe. The service instance asks again with a new <code>request_id</code>; when the old commit lands first, the database refuses the new request, and the resource record stays <code>Busy</code> with a <code>request_id</code> that nobody uses, until the timeout of lesson 19 moves it to <code>Unknown</code>.</p>
+<p>The model decides the outcome of the commit before the second read. In a real database the commit can still be on its way when the service instance reads, so the read finds <code>Idle</code>. That case is also safe. The service instance asks again with a new <code>request_id</code>. The old transaction still holds the row lock, so the new <code>UPDATE</code> waits. If the old commit lands, the database refuses the new request, and the resource record stays <code>Busy</code> with a <code>request_id</code> that nobody uses, until the timeout of lesson 19 moves it to <code>Unknown</code>. If the old transaction is rolled back, the new request proceeds as a first request. The new request can never commit before the old one is decided.</p>
 <section class="exercise"><h3>Exercise 20.2: Check the second read of the resource record</h3><ol>
 <li><p>Open <code>exercises/20/commit.qnt</code> and complete <code>serviceFindsOwnRecord</code> and <code>serviceFindsOtherRecord</code>.</p>
 </li>
