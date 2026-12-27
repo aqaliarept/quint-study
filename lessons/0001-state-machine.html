@@ -10,7 +10,7 @@
 <main>
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 1 of 27</p>
 <h1>Modeling a protocol as a state machine</h1>
-<p><em>After this lesson you can write a small state machine in Quint, run it, and check every state it can reach.</em></p>
+<p><em>After this lesson you can write a small state machine in Quint, run it, check every state it can reach, and see why the service needs a database.</em></p>
 <h2>Why write a model at all?</h2>
 <p>Quint is a language for specifying and checking distributed protocols: consensus algorithms, replication, leader election, and protocols such as the provisioning protocol we build in this course. In such a protocol several components act at the same time, and any of them can crash or lose a message at any moment. A bug can need a rare order of events. Tests seldom produce that order, and it can still happen in production. Teams that build these protocols therefore write a Quint model of the protocol and let the tools search all orders of events for one that breaks it. Published examples are the specifications of the Malachite and ChonkyBFT consensus protocols and of the CometBFT mempool (lesson 11).</p>
 <p>Quint uses the logic of TLA+, Leslie Lamport&#39;s language for the same purpose, with a syntax close to a programming language. A model describes the system&#39;s <dfn id="term-state">state</dfn>: the values it stores at one moment. It also describes the allowed <dfn id="term-transition">transitions</dfn>: the changes from one state to the next. The tools then check the model against the <dfn id="term-property">properties</dfn> you require, which are conditions that the system must satisfy.</p>
@@ -88,6 +88,17 @@
 
 
 
+<h2>Recall</h2>
+<div class="quiz"><p><strong>The lock is <code>Held</code>. What happens if <code>acquire</code> is tried?</strong> <button type="button" class="qcode" data-code="lock" data-title="lesson 1" aria-expanded="false">Show code</button></p><button type="button">It overwrites the phase</button><button type="button" data-ok>It simply cannot happen</button><button type="button">It raises an exception</button><p class="why" role="status">The guard is false, so the action is disabled. For the same reason, a rejected request that changes no state does not need its own action.</p></div>
+
+
+
+
+
+<div class="quiz"><p><strong>You delete the line <code>uses&#39; = uses</code> from <code>release</code>. What does <code>quint typecheck</code> report?</strong> <button type="button" class="qcode" data-code="lock" data-title="lesson 1" aria-expanded="false">Show code</button></p><button type="button">No error; <code>uses</code> stays unchanged</button><button type="button">No error; <code>uses</code> becomes zero</button><button type="button" data-ok>Error: actions update different variables</button><p class="why" role="status">Quint never assumes that a variable keeps its value. The action <code>acquire</code> updates <code>phase</code> and <code>uses</code>, while <code>release</code> now updates only <code>phase</code>, so <code>any { acquire, release }</code> fails to typecheck with <code>Expected [phase,uses] and [phase] to be the same</code>. Fix: every action assigns every variable, including <code>uses&#39; = uses</code> for one that does not change.</p></div>
+
+
+
 <h2>The running example: provisioning</h2>
 <p>Throughout the course we model a service that creates cloud resources such as VMs, disks and databases. Creating resources on request is called <dfn id="term-provisioning">provisioning</dfn>. Creating a resource costs money and has side effects, so a duplicate create is a real bug. The model of this lesson records the work on one resource, and each lesson extends it. In lesson 27 it becomes a complete provisioning protocol.</p>
 <p><strong>Why is provisioning hard?</strong> It sounds simple: you get a request, you call the provider, you record the result. The trouble is that a provisioning service depends on two components that it cannot make reliable.</p>
@@ -112,64 +123,9 @@
 <li>A create request can succeed while its reply is lost. A retry of that request then creates a second resource (lessons 2 and 23).</li>
 <li>Reads are <dfn id="term-eventual-consistency">eventually consistent</dfn> (<a href="https://docs.aws.amazon.com/ec2/latest/devguide/eventual-consistency.html">AWS documentation</a>): a read can return old data for some time after a write. A describe call right after a create can return <code>NotFound</code> for a resource that exists, so <code>NotFound</code> is not proof of absence. AWS recommends retrying such reads, with a longer wait after each attempt (lessons 21 and 22).</li>
 </ul>
-<p><strong>The parts of the system.</strong></p>
-<div class="scroll"><table>
-<thead>
-<tr>
-<th>Part</th>
-<th>Role in the system</th>
-</tr>
-</thead>
-<tbody><tr>
-<td>the <dfn id="term-service">service</dfn></td>
-<td>the program that the course models. It gets the task to provision a resource and creates the resource at the provider.</td>
-</tr>
-<tr>
-<td>a service instance</td>
-<td>one running copy of the service, with its own memory. A restart erases the memory. Several service instances run at the same time, for the reasons above.</td>
-</tr>
-<tr>
-<td>the <dfn id="term-database">database</dfn></td>
-<td>stores the state of the service that must survive a restart of a service instance. The models treat it as one durable store: a change that it has committed is never lost. Lesson 25 examines this assumption.</td>
-</tr>
-<tr>
-<td>the <dfn id="term-resource-record">resource record</dfn></td>
-<td>what the database stores about one resource. Each resource has its own resource record, and everything in it is about that resource only. Here it holds the <dfn id="term-phase">phase</dfn> of the work on the resource: <code>Idle</code>, <code>Busy</code> or <code>Created</code>. Later lessons add fields, such as a counter of the create requests for the resource (lesson 6).</td>
-</tr>
-<tr>
-<td>the <dfn id="term-provider">provider</dfn></td>
-<td>the cloud provider&#39;s API, which creates the resources. The service does not control it.</td>
-</tr>
-<tr>
-<td>the <dfn id="term-network">network</dfn></td>
-<td>carries the <dfn id="term-request">requests</dfn> of a service instance to the provider and the <dfn id="term-reply">replies</dfn> back. It can lose and delay them.</td>
-</tr>
-</tbody></table></div>
-<figure class="fsm map"><svg viewBox="0 0 720 200" role="img" aria-label="The parts of the system in lesson 1: a service instance, the database and the provider"><defs><marker id="map0-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map0-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map0-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="e " d="M196.0,100.9 L284.8,76.1" marker-end="url(#map0-a)"/><path class="e " d="M196.0,115.0 L535.0,115.0" marker-end="url(#map0-a)"/><path class="e " d="M535.0,135.0 L196.0,135.0" marker-end="url(#map0-a)"/><g class="n part "><rect x="24" y="100" width="172" height="50" rx="8"/><text class="name" x="110" y="121" text-anchor="middle">Service</text><text class="sub" x="110" y="138" text-anchor="middle">the program we model</text></g><g class="n part "><rect x="284.8" y="15.5" width="150.4" height="79" rx="8"/><text class="name" x="360" y="36.5" text-anchor="middle">Database</text><text class="sub" x="360" y="53.5" text-anchor="middle">survives restarts</text><path class="sep" d="M292.8,61.5 L427.20000000000005,61.5"/><text class="item " x="298.8" y="76.5">record: phase</text></g><g class="n part "><rect x="535" y="85.5" width="130" height="79" rx="8"/><text class="name" x="600" y="106.5" text-anchor="middle">Provider</text><text class="sub" x="600" y="123.5" text-anchor="middle">the cloud API</text><path class="sep" d="M543,131.5 L657,131.5"/><text class="item " x="549" y="146.5">created</text></g><text class="lbl " x="240.4" y="81.5" text-anchor="middle"><tspan x="240.4" dy="0">reserve</tspan></text><text class="lbl " x="365.5" y="108.0" text-anchor="middle"><tspan x="365.5" dy="0">create request</tspan></text><text class="lbl " x="365.5" y="158.0" text-anchor="middle"><tspan x="365.5" dy="0">reply</tspan></text></svg><figcaption><strong>The parts of the system.</strong> The service records the phase of the work in the resource record in the database, and it asks the provider to create the resource. The provider holds what really exists. The lists under each name are the parts of the state that the model of lesson 1 keeps.</figcaption></figure>
-
-
-
-<p>Later lessons add parts to this map: the network as a part of its own (lesson 6), the coordination service that keeps the lease of the leader (lesson 9), the gateway (lesson 18), the operator (lesson 21) and workers (lesson 24).</p>
 <p><strong>What we require.</strong> A robust provisioning protocol must stay correct when any of these failures happens, in any order, together with the others. Some real systems accept a duplicate resource and remove it later, for example when drift detection finds a resource that no record describes. The protocol we build does not allow that: it must never create a resource twice, and never lose track of one it created.</p>
 <p>The number of combinations is too large to check by hand or by testing. So the model represents each failure as an action, and model checking checks the invariants against all orders in which the actions can happen.</p>
-<p><strong>Model assumptions.</strong> The conclusions hold only under these assumptions. The model of exercise 1.1 assumes:</p>
-<ul>
-<li>one resource, so one resource record;</li>
-<li>one service, which keeps running in every trace;</li>
-<li>one create request, and the step <code>providerCreates</code> covers the request, the creation at the provider and the reply. These three happen together in one step, and each of them succeeds. Lesson 6 splits this step, and lesson 7 adds the faults.</li>
-</ul>
-<h2>Recall</h2>
-<div class="quiz"><p><strong>The lock is <code>Held</code>. What happens if <code>acquire</code> is tried?</strong> <button type="button" class="qcode" data-code="lock" data-title="lesson 1" aria-expanded="false">Show code</button></p><button type="button">It overwrites the phase</button><button type="button" data-ok>It simply cannot happen</button><button type="button">It raises an exception</button><p class="why" role="status">The guard is false, so the action is disabled. For the same reason, a rejected request that changes no state does not need its own action.</p></div>
-
-
-
-
-
-<div class="quiz"><p><strong>You delete the line <code>uses&#39; = uses</code> from <code>release</code>. What does <code>quint typecheck</code> report?</strong> <button type="button" class="qcode" data-code="lock" data-title="lesson 1" aria-expanded="false">Show code</button></p><button type="button">No error; <code>uses</code> stays unchanged</button><button type="button">No error; <code>uses</code> becomes zero</button><button type="button" data-ok>Error: actions update different variables</button><p class="why" role="status">Quint never assumes that a variable keeps its value. The action <code>acquire</code> updates <code>phase</code> and <code>uses</code>, while <code>release</code> now updates only <code>phase</code>, so <code>any { acquire, release }</code> fails to typecheck with <code>Expected [phase,uses] and [phase] to be the same</code>. Fix: every action assigns every variable, including <code>uses&#39; = uses</code> for one that does not change.</p></div>
-
-
-
-<h2>Exercises</h2>
+<h2>Running the exercises</h2>
 <p>Run all commands from the course folder.</p>
 <p><strong>Reading the output.</strong> Each step of an exercise says what the command should print. This table shows the general pattern:</p>
 <div class="scroll"><table>
@@ -207,7 +163,208 @@
 </tr>
 </tbody></table></div>
 <p>The result <code>[ok]</code> only means that no property was broken. An unfinished model can also print <code>[ok]</code>, so the last step of every exercise is <code>./check</code>. The first <code>quint run</code> on a new machine also downloads the Rust evaluator and prints a few lines about it.</p>
-<section class="exercise"><h3>Exercise 1.1: Reserve, then create</h3><ol>
+<h2>Solution 1: call the provider directly</h2>
+<p>We start with the simplest design we can think of. The service gets the task to provision a resource, for example from a queue or from a Kubernetes object that describes what should exist. It calls the provider, and when the call succeeds, it remembers in its own memory that the resource exists. If it gets the same task again, it finds the note and does nothing. There is no extra component to run, and the code fits on one screen.</p>
+<p>The model has one variable for each part of the system:</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Part of the real system</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>memory</code></td>
+<td>the memory of the service instance</td>
+<td><code>Idle</code> or <code>Created</code>: whether the service instance remembers a create</td>
+</tr>
+<tr>
+<td><code>created</code></td>
+<td>the provider</td>
+<td>how many resources really exist</td>
+</tr>
+</tbody></table></div>
+<figure class="fsm map"><svg viewBox="0 0 720 170" role="img" aria-label="Solution 1: the service and the provider, no database"><defs><marker id="map0-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map0-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map0-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="e " d="M236.0,85.0 L505.0,85.0" marker-end="url(#map0-a)"/><path class="e " d="M505.0,105.0 L236.0,105.0" marker-end="url(#map0-a)"/><g class="n part "><rect x="64" y="55.5" width="172" height="79" rx="8"/><text class="name" x="150" y="76.5" text-anchor="middle">Service</text><text class="sub" x="150" y="93.5" text-anchor="middle">the program we model</text><path class="sep" d="M72,101.5 L228,101.5"/><text class="item " x="78" y="116.5">memory</text></g><g class="n part "><rect x="505" y="55.5" width="130" height="79" rx="8"/><text class="name" x="570" y="76.5" text-anchor="middle">Provider</text><text class="sub" x="570" y="93.5" text-anchor="middle">the cloud API</text><path class="sep" d="M513,101.5 L627,101.5"/><text class="item " x="519" y="116.5">created</text></g><text class="lbl " x="370.5" y="78.0" text-anchor="middle"><tspan x="370.5" dy="0">create request</tspan></text><text class="lbl " x="370.5" y="128.0" text-anchor="middle"><tspan x="370.5" dy="0">reply</tspan></text></svg><figcaption><strong>Solution 1.</strong> The service instance calls the provider and keeps what it knows in its own memory.</figcaption></figure>
+
+
+
+<p><strong>Model assumptions.</strong> The conclusions hold only under these assumptions. The model of exercise 1.1 assumes:</p>
+<ul>
+<li>one resource, and one service instance at a time: a restarted service instance replaces the old one;</li>
+<li>the step <code>serviceCallsProvider</code> covers the request, the creation at the provider and the reply, and it always succeeds;</li>
+<li>the task outlives a restart: the new service instance gets the same task again;</li>
+<li>a restart can happen in any state, and it sets <code>memory</code> back to <code>Idle</code>.</li>
+</ul>
+<p>The guard <code>memory == Idle</code> makes sure that the service calls the provider only once. At least, that is the intention. Run the model and watch <code>created</code>.</p>
+<section class="exercise"><h3>Exercise 1.1: Solution 1: run it</h3><ol>
+<li><p>Open <code>exercises/01/direct.qnt</code> and read the actions <code>serviceCallsProvider</code> and <code>serviceRestarts</code>. Do not change the file.</p>
+</li>
+<li><p>Run one random trace:</p>
+<pre><code class="language-bash">quint run exercises/01/direct.qnt
+</code></pre>
+<p><strong>Expected:</strong> a trace of 21 states, <code>[State 0]</code> to <code>[State 20]</code>, in which <code>created</code> grows past 1, then <code>[ok] No violation found</code>. The model has no property yet, so the <code>[ok]</code> says nothing about duplicates. Lesson 2 adds one.</p>
+</li>
+<li><p>Find the first state in which <code>created</code> is 2. Which actions lead to it, and why does the guard not stop the second call?</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 1.1
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<p><strong>What went wrong.</strong> Traces differ between runs. The shortest way to a second resource takes three steps:</p>
+<ol>
+<li>The service instance calls the provider, the provider creates the resource, and the memory says <code>Created</code> (<code>serviceCallsProvider</code>).</li>
+<li>The service instance restarts and loses its memory (<code>serviceRestarts</code>). The resource still exists at the provider.</li>
+<li>The new service instance gets the task, finds <code>memory == Idle</code> and calls the provider again (<code>serviceCallsProvider</code>).</li>
+</ol>
+<p>Now <code>created</code> is 2. Every further restart allows one more call, so <code>created</code> keeps growing along the trace.</p>
+<p><strong>Why the guard does not help.</strong> The guard reads <code>memory</code>, and a restart resets it. Each step did what its guard allowed. The fact that the resource exists was kept in memory, and a restart erases memory. The fact has to be stored somewhere that outlives the service instance.</p>
+<p><strong>Why we did not run TLC.</strong> Every call adds a state with a larger <code>created</code>, so the model has infinitely many reachable states, and TLC would never finish. Lesson 14 shows how to bound a model like this.</p>
+<p><strong>What the check tests.</strong> The sequence <code>serviceCallsProvider</code>, <code>serviceRestarts</code>, <code>serviceCallsProvider</code> ends with <code>created == 2</code>, and a second <code>serviceCallsProvider</code> without a restart in between is impossible.</p>
+</details></section>
+
+
+
+<h2>Solution 2: name the resource after the task</h2>
+<p>There is already a system that knows what exists: the provider. So perhaps the service does not need to keep the fact anywhere. The service derives a name from the task, say <code>vm-order-42</code>, and before it creates anything, it asks the provider whether a resource with that name exists. If one does, the task is done. If not, the service creates the resource under that name. A restart no longer matters, because the service keeps nothing in memory. The name identifies the task, and we still have no database.</p>
+<h3>The name, in a real API</h3>
+<p>Most cloud APIs do not let you choose a unique name for a VM. Amazon EC2 is a typical example, and it is worth seeing how this design looks there.</p>
+<p>An EC2 instance is identified by an ID such as <code>i-1234567890abcdef0</code>, which EC2 chooses and returns in the reply to the create call, <a href="https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_RunInstances.html">RunInstances</a>. What the caller can choose are tags: key-value pairs attached to the resource. The parameter <code>TagSpecification.N</code> attaches them in the same call that launches the instance, so the instance never exists without them. The service puts its name into the tag <code>Name</code>:</p>
+<pre><code>https://ec2.amazonaws.com/?Action=RunInstances
+&amp;ImageId=ami-3ac33653
+&amp;MinCount=1
+&amp;MaxCount=1
+&amp;TagSpecification.1.ResourceType=instance
+&amp;TagSpecification.1.Tag.1.Key=Name
+&amp;TagSpecification.1.Tag.1.Value=vm-order-42
+&amp;AUTHPARAMS
+</code></pre>
+<p>To find the instance again, the service does not need the ID. The call <a href="https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_DescribeInstances.html">DescribeInstances</a> takes the filter <code>tag:&lt;key&gt;</code>, and an empty result means that no instance carries the tag:</p>
+<pre><code>https://ec2.amazonaws.com/?Action=DescribeInstances
+&amp;Filter.1.Name=tag:Name
+&amp;Filter.1.Value.1=vm-order-42
+&amp;AUTHPARAMS
+</code></pre>
+<p>This pattern is common: tags are how scripts, cost reports and many tools find &quot;their&quot; resources. Two properties of the API matter for us:</p>
+<ul>
+<li><strong>A tag is not unique.</strong> EC2 requires only that each tag key appears once on one resource. Two instances can both carry <code>Name=vm-order-42</code>, and the <a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/Using_Tags.html">EC2 documentation on tags</a> says that the <code>Name</code> tag &quot;doesn&#39;t have any semantic meaning to the Amazon EC2 service&quot;. So RunInstances does not refuse a second instance with the same name.</li>
+<li><strong>The lookup is eventually consistent.</strong> In the words of the <a href="https://docs.aws.amazon.com/ec2/latest/devguide/eventual-consistency.html">EC2 developer guide</a>, &quot;the result of an API command you run that affects your Amazon EC2 resources might not be immediately visible to all subsequent commands you run.&quot; A DescribeInstances call right after a RunInstances is such a subsequent command.</li>
+</ul>
+<p>EC2 also offers a different mechanism: RunInstances accepts a <code>ClientToken</code>, and EC2 itself remembers the token and does not launch a second instance for a retry that carries it (<a href="https://docs.aws.amazon.com/ec2/latest/devguide/ec2-api-idempotency.html">idempotency in the EC2 API</a>). That is a promise of the provider, not a lookup by the service. The promise has an end, though. EC2 does not keep tokens forever: for instances, the <a href="https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/">Amazon Builders&#39; Library</a> describes the window as &quot;the lifetime of the resource, plus an interval&quot;, because &quot;it&#39;s impractical to retain that knowledge indefinitely&quot;. The length of the interval is not published. A request that arrives after the window, for example from a service instance that was paused for a long time, or a task that is replayed after the instance was terminated, carries a token that EC2 no longer knows, and EC2 launches a new instance. So even a client token works only together with something on our side that remembers, durably, that the task has been done. Lesson 23 comes back to the token. Here we stay with the tag, which many providers offer in some form, and see whether a lookup by tag is enough.</p>
+<p>The model again has one variable for each part of the system. This time the provider has two parts: the resources themselves, and the lookup, which can lag behind them.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Part of the real system</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>created</code></td>
+<td>the provider</td>
+<td>how many resources with the name exist</td>
+</tr>
+<tr>
+<td><code>listed</code></td>
+<td>the provider&#39;s lookup by tag, DescribeInstances in EC2</td>
+<td>how many of them a lookup returns</td>
+</tr>
+</tbody></table></div>
+<p><strong>Model assumptions.</strong> The model of exercise 1.2 assumes:</p>
+<ul>
+<li>one resource, one task and one name;</li>
+<li>the step <code>serviceCreatesIfAbsent</code> covers the lookup, the create request with the tag, the creation and the reply;</li>
+<li>the lookup is eventually consistent: it can return nothing for a resource that exists, until <code>lookupCatchesUp</code>;</li>
+<li>the provider accepts a second resource with a tag that is already in use, as EC2 does.</li>
+</ul>
+<p>The service now checks the provider itself before every create. Run the model a few times and see whether that is enough.</p>
+<section class="exercise"><h3>Exercise 1.2: Solution 2: run it</h3><ol>
+<li><p>Open <code>exercises/01/naming.qnt</code> and read the actions <code>serviceCreatesIfAbsent</code> and <code>lookupCatchesUp</code>. Do not change the file.</p>
+</li>
+<li><p>Run one random trace, and repeat the command a few times:</p>
+<pre><code class="language-bash">quint run exercises/01/naming.qnt
+</code></pre>
+<p><strong>Expected:</strong> a short trace that stops when no action is enabled, then <code>[ok] No violation found</code>. Some runs end with <code>created: 1</code>, others with <code>created: 2</code> or more. If every run ends with <code>created: 1</code>, add the option <code>--seed=4</code>, which fixes the random choices: that trace ends with <code>created: 2</code>.</p>
+</li>
+<li><p>Why do some runs end with one resource? In which state does the second create become possible?</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 1.2
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<p><strong>What went wrong.</strong> The trace with <code>--seed=4</code>:</p>
+<ol>
+<li>The service looks the name up, gets nothing, and creates the resource (<code>serviceCreatesIfAbsent</code>). The lookup does not list it yet: <code>created</code> is 1 and <code>listed</code> is 0.</li>
+<li>The service looks again, after a restart or on its next pass over the task. The lookup still returns nothing, so the service creates a second resource under the same name (<code>serviceCreatesIfAbsent</code>).</li>
+<li>The lookup catches up and returns both resources (<code>lookupCatchesUp</code>). No action is enabled any more.</li>
+</ol>
+<p>The provider now holds two resources named <code>vm-order-42</code>.</p>
+<p><strong>Why some runs look correct.</strong> If <code>lookupCatchesUp</code> happens before the service looks again, the trace ends with one resource. The duplicate needs one particular order of events, which is why a test that runs the service a few times can easily miss it.</p>
+<p><strong>What the name does not fix.</strong> The name identifies the task well. The weak point is where the service checks it: a lookup that answers &quot;does a resource with this tag exist?&quot; and lags behind the creates. The name would be enough if the provider itself refused a second resource with it, because then the check would happen inside the create, against the provider&#39;s own durable record. RunInstances does not do that with a tag. It does with a <code>ClientToken</code>, but only within the window in which EC2 remembers the token. Solution 3 keeps that knowledge in a place that we control.</p>
+<p><strong>Why we did not run TLC.</strong> As in 1.1, <code>created</code> has no upper bound while the lookup lags, so the model has infinitely many states.</p>
+<p><strong>What the check tests.</strong> Two <code>serviceCreatesIfAbsent</code> steps from the initial state end with <code>created == 2</code> and <code>listed == 0</code>, and once <code>lookupCatchesUp</code> has run, <code>serviceCreatesIfAbsent</code> is impossible.</p>
+</details></section>
+
+
+
+<h2>Solution 3: keep the record in our own database</h2>
+<p>Both solutions kept the fact that the resource exists in a place that could not be trusted with it: memory forgets it on a restart, and the lookup does not know it yet. We need a place that survives a restart and returns the latest write when the service reads it. That is a database. The service still identifies the resource by its name. What changes is where it records the work: in a resource record in its own database, and a new service instance reads the record before it does anything.</p>
+<p>The order matters. If the service wrote the record only after the call, a restart between the call and the write would leave no record, and the next service instance would call again: the same failure as in solution 1, in a smaller window. So the service first <strong>reserves</strong> the record, setting its phase to <code>Busy</code>, and only then calls the provider. A restart while the phase is <code>Busy</code> leaves an open question: did the call happen or not? Lesson 7 answers it.</p>
+<p><strong>The parts of the system.</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Part</th>
+<th>Role in the system</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>the <dfn id="term-service">service</dfn></td>
+<td>the program that the course models. It gets the task to provision a resource and creates the resource at the provider.</td>
+</tr>
+<tr>
+<td>a service instance</td>
+<td>one running copy of the service, with its own memory. A restart erases the memory. Several service instances run at the same time, for the reasons above.</td>
+</tr>
+<tr>
+<td>the <dfn id="term-database">database</dfn></td>
+<td>stores the state of the service that must survive a restart of a service instance. The models treat it as one durable store: a change that it has committed is never lost. Lesson 25 examines this assumption.</td>
+</tr>
+<tr>
+<td>the <dfn id="term-resource-record">resource record</dfn></td>
+<td>what the database stores about one resource. Each resource has its own resource record, and everything in it is about that resource only. Here it holds the <dfn id="term-phase">phase</dfn> of the work on the resource: <code>Idle</code>, <code>Busy</code> or <code>Created</code>. Later lessons add fields, such as a counter of the create requests for the resource (lesson 6).</td>
+</tr>
+<tr>
+<td>the <dfn id="term-provider">provider</dfn></td>
+<td>the cloud provider&#39;s API, which creates the resources. The service does not control it.</td>
+</tr>
+<tr>
+<td>the <dfn id="term-network">network</dfn></td>
+<td>carries the <dfn id="term-request">requests</dfn> of a service instance to the provider and the <dfn id="term-reply">replies</dfn> back. It can lose and delay them.</td>
+</tr>
+</tbody></table></div>
+<figure class="fsm map"><svg viewBox="0 0 720 200" role="img" aria-label="The parts of the system in lesson 1: a service instance, the database and the provider"><defs><marker id="map1-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map1-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map1-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="e " d="M196.0,100.9 L284.8,76.1" marker-end="url(#map1-a)"/><path class="e " d="M196.0,115.0 L535.0,115.0" marker-end="url(#map1-a)"/><path class="e " d="M535.0,135.0 L196.0,135.0" marker-end="url(#map1-a)"/><g class="n part "><rect x="24" y="100" width="172" height="50" rx="8"/><text class="name" x="110" y="121" text-anchor="middle">Service</text><text class="sub" x="110" y="138" text-anchor="middle">the program we model</text></g><g class="n part "><rect x="284.8" y="15.5" width="150.4" height="79" rx="8"/><text class="name" x="360" y="36.5" text-anchor="middle">Database</text><text class="sub" x="360" y="53.5" text-anchor="middle">survives restarts</text><path class="sep" d="M292.8,61.5 L427.20000000000005,61.5"/><text class="item " x="298.8" y="76.5">record: phase</text></g><g class="n part "><rect x="535" y="85.5" width="130" height="79" rx="8"/><text class="name" x="600" y="106.5" text-anchor="middle">Provider</text><text class="sub" x="600" y="123.5" text-anchor="middle">the cloud API</text><path class="sep" d="M543,131.5 L657,131.5"/><text class="item " x="549" y="146.5">created</text></g><text class="lbl " x="240.4" y="81.5" text-anchor="middle"><tspan x="240.4" dy="0">reserve</tspan></text><text class="lbl " x="365.5" y="108.0" text-anchor="middle"><tspan x="365.5" dy="0">create request</tspan></text><text class="lbl " x="365.5" y="158.0" text-anchor="middle"><tspan x="365.5" dy="0">reply</tspan></text></svg><figcaption><strong>The parts of the system.</strong> The service records the phase of the work in the resource record in the database, and it asks the provider to create the resource. The provider holds what really exists. The lists under each name are the parts of the state that the model of lesson 1 keeps.</figcaption></figure>
+
+
+
+<p>Later lessons add parts to this map: the network as a part of its own (lesson 6), the coordination service that keeps the lease of the leader (lesson 9), the gateway (lesson 18), the operator (lesson 21) and workers (lesson 24).</p>
+<p><strong>Model assumptions.</strong> The conclusions hold only under these assumptions. The model of exercise 1.3 assumes:</p>
+<ul>
+<li>one resource, so one resource record;</li>
+<li>one service, which keeps running in every trace;</li>
+<li>one create request, and the step <code>providerCreates</code> covers the request, the creation at the provider and the reply. These three happen together in one step, and each of them succeeds. Lesson 6 splits this step, and lesson 7 adds the faults.</li>
+<li>a restart erases only the memory of a service instance, and the service keeps nothing there that it needs: everything is in the database. So a restart changes no variable, and the model has no action for it.</li>
+</ul>
+<section class="exercise"><h3>Exercise 1.3: Solution 3: reserve, then create</h3><ol>
 <li><p>Open <code>exercises/01/lifecycle.qnt</code> and fill in the actions <code>serviceReserves</code> and <code>providerCreates</code>.</p>
 </li>
 <li><p>Run one random trace:</p>
@@ -221,7 +378,7 @@
 <p><strong>Expected:</strong> <code>3 distinct states found</code> (<code>Idle</code>, <code>Busy</code> and <code>Created</code>), then <code>[ok] No violation found</code>. The model has no invariants yet, so TLC only counts the states. Lesson 2 adds the first property for it to check.</p>
 </li>
 <li><p>Run the checks:</p>
-<pre><code class="language-bash">./check 1.1
+<pre><code class="language-bash">./check 1.3
 </code></pre>
 <p><strong>Expected:</strong> <code>All checks pass.</code></p>
 </li>
@@ -242,14 +399,13 @@ action providerCreates = all {
 </code></pre>
 <p><strong>Idea.</strong> Each action has one guard and assigns both variables. The action <code>serviceReserves</code> changes only the resource record in the database, so <code>created</code> keeps its value. The action <code>providerCreates</code> is the step in which the provider makes the resource, so it is the only action that increments <code>created</code>.</p>
 <p><strong>What the check tests.</strong> Four scenarios: <code>serviceReserves</code> leads from <code>Idle</code> to <code>Busy</code> with <code>created == 0</code>; <code>providerCreates</code> is disabled in the initial state; <code>serviceReserves</code> then <code>providerCreates</code> ends in <code>Created</code> with <code>created == 1</code>; <code>serviceReserves</code> is disabled in <code>Created</code>. Without the guard <code>phase == Busy</code>, the second scenario fails. Without <code>phase == Idle</code>, the fourth fails.</p>
-<p><strong>Result.</strong> TLC finds 3 distinct states. No action is enabled in <code>Created</code>, so every trace of <code>quint run</code> has 3 states (<code>Trace length statistics: max=3, min=3</code>).</p>
+<p><strong>Result.</strong> TLC finds 3 distinct states, and in none of them is <code>created</code> greater than 1. In 1.1 a restart was enough to make a second resource, and in 1.2 a lookup that lagged behind. Here a restart changes no variable, because the phase is in the database, and the service reads the phase that it wrote itself. No action is enabled in <code>Created</code>, so every trace of <code>quint run</code> has 3 states (<code>Trace length statistics: max=3, min=3</code>).</p>
 </details></section>
 
 
 
-
-
-<section class="exercise"><h3>Exercise 1.2: Fix three common errors</h3><p>The file <code>exercises/01/repair.qnt</code> does not compile. It has three errors.</p>
+<h2>More practice</h2>
+<section class="exercise"><h3>Exercise 1.4: Fix three common errors</h3><p>The file <code>exercises/01/repair.qnt</code> does not compile. It has three errors.</p>
 <ol>
 <li><p>Typecheck the file:</p>
 <pre><code class="language-bash">quint typecheck exercises/01/repair.qnt
@@ -261,7 +417,7 @@ action providerCreates = all {
 <li><p>Repeat step 2 until <code>quint typecheck</code> prints nothing.</p>
 </li>
 <li><p>Run the checks:</p>
-<pre><code class="language-bash">./check 1.2
+<pre><code class="language-bash">./check 1.5
 </code></pre>
 <p><strong>Expected:</strong> <code>All checks pass.</code></p>
 </li>
@@ -318,11 +474,11 @@ action step = any { serviceReserves, providerCreates }   // fix 2: was `serviceR
 
 
 
-<section class="exercise"><h3>Exercise 1.3: Write an action from scratch</h3><ol>
+<section class="exercise"><h3>Exercise 1.5: Write an action from scratch</h3><ol>
 <li><p>Open <code>exercises/01/destroy.qnt</code> and add the action <code>serviceDestroys</code>: it removes the resource and returns the resource record to <code>Idle</code>.</p>
 </li>
 <li><p>Run the checks:</p>
-<pre><code class="language-bash">./check 1.3
+<pre><code class="language-bash">./check 1.4
 </code></pre>
 <p><strong>Expected:</strong> <code>All checks pass.</code></p>
 </li>
@@ -331,7 +487,7 @@ action step = any { serviceReserves, providerCreates }   // fix 2: was `serviceR
 </code></pre>
 <p><strong>Expected:</strong> a trace of 21 states, <code>[State 0]</code> to <code>[State 20]</code>, that repeats <code>Idle</code>, <code>Busy</code>, <code>Created</code>, then <code>[ok] No violation found</code>.</p>
 </li>
-<li><p>Compare the trace length with exercise 1.1 and explain why it is longer.</p>
+<li><p>Compare the trace length with exercise 1.3 and explain why it is longer.</p>
 </li>
 </ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
@@ -342,7 +498,7 @@ action step = any { serviceReserves, providerCreates, serviceDestroys }
 </code></pre>
 <p><strong>Idea.</strong> The guard <code>phase == Created</code> allows <code>serviceDestroys</code> only when a resource exists. The update returns <code>phase</code> to <code>Idle</code> and removes the resource from <code>created</code>. Adding <code>serviceDestroys</code> to <code>step</code> is required: <code>quint run</code> and <code>quint verify</code> execute only the actions listed in <code>step</code>.</p>
 <p><strong>What the check tests.</strong> The sequence <code>serviceReserves</code>, <code>providerCreates</code>, <code>serviceDestroys</code> ends in <code>Idle</code> with <code>created == 0</code>. The action <code>serviceDestroys</code> is disabled in <code>Busy</code>. A third check requires a state with <code>phase == Idle</code> and <code>created == 0</code> after more than two steps. Only <code>serviceDestroys</code> leads back to <code>Idle</code>, so this check fails if <code>serviceDestroys</code> is missing from <code>step</code>.</p>
-<p><strong>Why the trace is longer.</strong> In 1.1 no action is enabled after <code>Created</code>, so every trace stops there after 3 states. The action <code>serviceDestroys</code> adds a transition out of <code>Created</code>, so the cycle <code>Idle</code>, <code>Busy</code>, <code>Created</code>, <code>Idle</code> repeats until the simulator&#39;s default limit of 20 steps. The command <code>quint run</code> reports <code>Trace length statistics: max=21, min=21</code>: the initial state plus 20 steps.</p>
+<p><strong>Why the trace is longer.</strong> In 1.3 no action is enabled after <code>Created</code>, so every trace stops there after 3 states. The action <code>serviceDestroys</code> adds a transition out of <code>Created</code>, so the cycle <code>Idle</code>, <code>Busy</code>, <code>Created</code>, <code>Idle</code> repeats until the simulator&#39;s default limit of 20 steps. The command <code>quint run</code> reports <code>Trace length statistics: max=21, min=21</code>: the initial state plus 20 steps.</p>
 </details></section>
 
 

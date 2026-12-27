@@ -23,15 +23,21 @@ const tlc = (name, flags, o = {}) => ({ name, kind: 'tlc', flags, expect: 'ok', 
 const gw = (name, from, to) => ownTests(name, { patch: { 'gateway.qnt': [from, to] }, expect: 'fail' })
 
 const X = {
-  '1.1': { file: '01/lifecycle.qnt', checks: [
+  '1.1': { file: '01/direct.qnt', checks: [
+    tests('a restart erases the memory, and the next call creates a second resource', 'run aTest = init.then(serviceCallsProvider).then(serviceRestarts).then(serviceCallsProvider).expect(created == 2)'),
+    tests('serviceCallsProvider is impossible while the memory says Created', 'run aTest = init.then(serviceCallsProvider).then(serviceCallsProvider.fail())') ] },
+  '1.2': { file: '01/naming.qnt', checks: [
+    tests('two lookups before the lookup catches up create two resources', 'run aTest = init.then(serviceCreatesIfAbsent).then(serviceCreatesIfAbsent).expect(created == 2 and listed == 0)'),
+    tests('serviceCreatesIfAbsent is impossible once the lookup lists the resource', 'run aTest = init.then(serviceCreatesIfAbsent).then(lookupCatchesUp).then(serviceCreatesIfAbsent.fail())') ] },
+  '1.3': { file: '01/lifecycle.qnt', checks: [
     tests('serviceReserves moves Idle to Busy and creates nothing', 'run aTest = init.then(serviceReserves).expect(phase == Busy and created == 0)'),
     tests('providerCreates is impossible before serviceReserves', 'run aTest = init.then(providerCreates.fail())'),
     tests('providerCreates after serviceReserves makes exactly one resource', 'run aTest = init.then(serviceReserves).then(providerCreates).expect(phase == Created and created == 1)'),
     tests('serviceReserves is impossible once Created', 'run aTest = init.then(serviceReserves).then(providerCreates).then(serviceReserves.fail())') ] },
-  '1.2': { file: '01/repair.qnt', checks: [
-    tests('behaves like 1.1', 'run aTest = init.then(serviceReserves).then(providerCreates).expect(phase == Created and created == 1)\n run bTest = init.then(providerCreates.fail())'),
+  '1.4': { file: '01/repair.qnt', checks: [
+    tests('behaves like 1.3', 'run aTest = init.then(serviceReserves).then(providerCreates).expect(phase == Created and created == 1)\n run bTest = init.then(providerCreates.fail())'),
     reach('step reaches Created', 'phase == Created') ] },
-  '1.3': { file: '01/destroy.qnt', main: 'destroy_ex', checks: [
+  '1.5': { file: '01/destroy.qnt', main: 'destroy_ex', checks: [
     tests('serviceDestroys removes the resource', 'run aTest = init.then(serviceReserves).then(providerCreates).then(serviceDestroys).expect(phase == Idle and created == 0)'),
     tests('serviceDestroys is impossible before Created', 'run aTest = init.then(serviceReserves).then(serviceDestroys.fail())'),
     reach('serviceDestroys is part of step', 'phase == Idle and created == 0 and loops > 2', {

@@ -1,6 +1,6 @@
-// Exercise 1.2: three mistakes everybody makes once.
+// Exercise 1.4: three mistakes everybody makes once.
 // Use `quint typecheck exercises/01/repair.qnt` and fix one error at a time.
-// The intended behaviour is the same as in 1.1. Run: ./check 1.2
+// The intended behaviour is the same as in 1.3. Run: ./check 1.4
 module repair {
   type Phase = Idle | Busy | Created
 

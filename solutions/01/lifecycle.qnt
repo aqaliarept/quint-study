@@ -1,9 +1,9 @@
-// Exercise 1.1: the smallest provisioning protocol.
-// Replace each TODO. Run: ./check 1.1
+// Exercise 1.3: solution 3, the service keeps the phase in the database.
+// Replace each TODO. Run: ./check 1.3
 module lifecycle {
   type Phase = Idle | Busy | Created
 
-  var phase: Phase    // what our database says
+  var phase: Phase    // the resource record in the database, which survives restarts
   var created: int    // how many resources really exist at the provider
 
   action init = all {

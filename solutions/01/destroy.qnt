@@ -1,7 +1,7 @@
-// Exercise 1.3: extend a protocol yourself.
+// Exercise 1.5: extend a protocol yourself.
 // Write an action named `serviceDestroys`: allowed only when phase is Created, it
 // removes the resource (created goes down by one) and returns phase to Idle.
-// Then add it to `step`. Run: ./check 1.3
+// Then add it to `step`. Run: ./check 1.5
 module destroy_ex {
   type Phase = Idle | Busy | Created
 
