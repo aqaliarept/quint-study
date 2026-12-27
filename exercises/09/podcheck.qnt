@@ -92,7 +92,7 @@ module podcheck {
     becomeLeader(p),
   }
 
-  action stay = all {
+  action stutter = all {
     coordination' = coordination,
     kubernetes' = kubernetes,
     instances' = instances,
@@ -104,7 +104,7 @@ module podcheck {
       instanceAcquiresLeaseFirst(p), leaseExpires,
       kubeletStopsPod(p), containerRestarts(p), operatorForceDeletes(p),
       serviceBecomesLeaderAfterCheck(p),
-      stay,
+      stutter,
     }
   }
 

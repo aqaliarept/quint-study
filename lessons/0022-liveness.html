@@ -69,7 +69,7 @@ State 3: Stuttering
 <h2>Which requests settle?</h2>
 <p>Now let&#39;s write three properties and let TLC tell us which of them the protocol has:</p>
 <ul>
-<li><code>settles</code>: with weak fairness of <code>progress</code>, the phase eventually becomes <code>Created</code> or <code>Unknown</code>. In plain English, every request ends either in success or in <code>Unknown</code>.</li>
+<li><code>settles</code>: with weak fairness of <code>progress</code>, the phase eventually becomes <code>Created</code> or <code>Unknown</code>. In plain English, every request of this model ends either in success or in <code>Unknown</code>. The model has no confirmed refusal; a provider that sends one returns the resource record to <code>Idle</code>, which <code>settles</code> does not count.</li>
 <li><code>hopeful</code>: with the same assumption, the phase eventually becomes <code>Created</code>. In plain English, every request succeeds sooner or later.</li>
 <li><code>createdIsFinal</code>: once the phase is <code>Created</code>, it stays <code>Created</code>.</li>
 </ul>
@@ -121,7 +121,7 @@ temporal createdIsFinal = always(phase == Created implies always(phase == Create
 
 
 <h2>So what does the protocol promise?</h2>
-<p>With a black-box API (lesson 18), the protocol always <strong>settles</strong>, provided that the service instances&#39; own steps eventually happen, but it may settle in <code>Unknown</code>. It does not promise that a request eventually succeeds.</p>
+<p>With a black-box API (lesson 18), the protocol of this model always <strong>settles</strong>, provided that the service instances&#39; own steps eventually happen, but it may settle in <code>Unknown</code>. The model leaves out confirmed refusals, so this promise covers only a provider that either creates the resource or stays silent; a refusal returns the resource record to <code>Idle</code>, outside <code>settles</code>. It does not promise that a request eventually succeeds.</p>
 <p>An automatic way out of <code>Unknown</code> does not give us <code>hopeful</code> either: with the timer of step 5, the resource record can go round <code>Idle</code>, <code>Busy</code>, <code>Unknown</code>, <code>Idle</code> forever while the reply never arrives. And exercise 19.2 showed that this reset breaks safety. So the step that would make <code>hopeful</code> hold is a guaranteed reply of the provider, which the provider does not give. This agrees with the claim of lesson 18 that, with a black-box API, we know of no design that has no conflicting effects, takes over within a bounded time and tolerates arbitrary delays.</p>
 <div class="quiz"><p><strong>Which is a liveness property?</strong></p><button type="button">Never two resources</button><button type="button" data-ok>Each request settles</button><button type="button">Epochs never decrease</button><p class="why" role="status">No finite trace can refute &quot;eventually&quot;. The other two are violated at a specific state.</p></div>
 
@@ -135,7 +135,7 @@ temporal createdIsFinal = always(phase == Created implies always(phase == Create
 
 
 
-<div class="quiz"><p><strong>Recall: when is &quot;resource not found&quot; enough to unlock?</strong></p><button type="button">Once someone sees it</button><button type="button" data-ok>After nothing can arrive</button><button type="button">After one more timeout</button><p class="why" role="status">First confirm there is no sender and no request in flight. Then check for the resource.</p></div>
+<div class="quiz"><p><strong>Recall: when is &quot;resource not found&quot; enough to reset?</strong></p><button type="button">Once someone sees it</button><button type="button" data-ok>After nothing can arrive</button><button type="button">After one more timeout</button><p class="why" role="status">First confirm there is no sender and no request in flight. Then check for the resource.</p></div>
 
 
 

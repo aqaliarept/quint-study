@@ -107,7 +107,7 @@ module poweroff {
     becomeLeader(p),
   }
 
-  action stay = all {
+  action stutter = all {
     coordination' = coordination,
     kubernetes' = kubernetes,
     hypervisor' = hypervisor,
@@ -121,7 +121,7 @@ module poweroff {
       kubeletStopsPod(p), containerRestarts(p), operatorForceDeletes(p),
       hypervisorPowersOff(p),
       serviceBecomesLeaderAfterPowerOff(p),
-      stay,
+      stutter,
     }
   }
 
@@ -155,7 +155,7 @@ module poweroff {
       kubeletStopsPod(p), containerRestarts(p), operatorForceDeletes(p),
       hypervisorConfirmsEarly(p), machineStops(p),
       serviceBecomesLeaderAfterPowerOff(p),
-      stay,
+      stutter,
     }
   }
 

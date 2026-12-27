@@ -37,7 +37,7 @@
 <tr>
 <td>Kubernetes <code>resourceVersion</code> of the Lease</td>
 <td>risky</td>
-<td><a href="https://kubernetes.io/docs/reference/using-api/api-concepts/#resource-versions">the API documentation</a> says that &quot;Resource version strings are orderable as monotonically increasing integers within the same resource type for all types served by kube-apiserver&quot;, but this is a conformance requirement only from Kubernetes 1.35, so on an older cluster the order is not guaranteed. It also grows with every write to the object, renewals included, so one leadership has many values, and it can go backwards when etcd is restored from a backup, the condition of the last row</td>
+<td><a href="https://kubernetes.io/docs/reference/using-api/api-concepts/#resource-versions">the API documentation</a> says that &quot;Resource version strings are orderable as monotonically increasing integers within the same resource type for all types served by kube-apiserver&quot;, but this is a conformance requirement only from Kubernetes 1.35, so on an older cluster the order is not guaranteed. It also grows with every write to the object, renewals included, so one leadership has many values, and a request that the current leader sent before a renewal is rejected as stale if it arrives after one sent later, and it can go backwards when etcd is restored from a backup, the condition of the last row</td>
 </tr>
 <tr>
 <td>Lease&#39;s <code>leaseTransitions</code></td>
@@ -119,7 +119,7 @@
 <p>The model of exercise 12.1 makes these assumptions:</p>
 <ul>
 <li>two service instances, and the coordination service of lesson 9, which now also hands out the epoch: a request that gets the free lease also gets the next epoch, at most 3; a refused request sets <code>localEpoch</code> to 0, because the service instance learns that it is not the leader; an expiry still changes only the coordination service;</li>
-<li>a write is one step: it leaves the service instance and reaches the storage at once, so every write arrives without delay. The step happens only when the storage accepts the write;</li>
+<li>a write is one step: it leaves the service instance and reaches the storage at once, so every write arrives without delay. A write that was sent before the handover and arrives after it is, for the storage, the same event as a write that the old leader sends late, and the model has that write (the next assumption). The step happens only when the storage accepts the write;</li>
 <li>every service instance with <code>localEpoch &gt; 0</code> can write, with the epoch it was given with its lease, also after that lease has expired;</li>
 <li>the storage knows only its own variables and the epoch of each write;</li>
 <li>at most 4 accepted writes, so that the model has finitely many states.</li>

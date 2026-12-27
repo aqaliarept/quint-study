@@ -138,7 +138,7 @@
 <pre><code class="language-quint">invariant noGrantOnStaleRead = not(database.staleReadGrant)
 </code></pre>
 <p>In plain English, no permission goes to a service instance if another service instance was granted one after this instance&#39;s last read. The model keeps the bookkeeping for it: a grant to one service instance sets <code>staleRead</code> for every other service instance, its next read clears it, and <code>grant</code> copies the flag of the service instance that gets the token into <code>database.staleReadGrant</code>.</p>
-<p>A real database cannot check this property, because it does not see what a service instance read or when. What it does see is the epoch of every grant. So we also check a simpler property about epochs alone:</p>
+<p>A database that is told only who asks cannot check this property: it does not see what a service instance read or when. (A request can carry the counter value that was read; exercise 17.2 and lesson 24 come back to that, and to what it still misses.) What it does see is the epoch of every grant. So we also check a simpler property about epochs alone:</p>
 <pre><code class="language-quint">invariant noStaleGrant = database.lastGrantEpoch &gt;= database.highestGrantEpoch
 </code></pre>
 <p>In plain English, no permission goes to an older leader after a newer leader got one. In the model, <code>grant</code> records the epoch of the service instance that gets the token in <code>database.lastGrantEpoch</code>, and the highest epoch that has got a token so far in <code>database.highestGrantEpoch</code>. The two properties look at different things, reads and epochs, and the exercises check both.</p>

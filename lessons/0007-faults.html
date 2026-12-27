@@ -264,7 +264,7 @@ action timeoutFires = all {
 <td>sets the phase to <code>Unknown</code>, because the service instances no longer know the outcome</td>
 </tr>
 </tbody></table></div>
-<p>The values <code>phase</code> and <code>counter</code> are the resource record in the database, which survives a crash. The values <code>inFlight</code> and <code>created</code> are at the provider, which a fault in a service instance cannot change.</p>
+<p>The values <code>phase</code> and <code>counter</code> are the resource record in the database, which survives a crash. The values <code>inFlight</code> and <code>created</code> are in the network and at the provider, which a fault in a service instance cannot change.</p>
 <p><strong>Common mistakes.</strong> The action <code>replyLost</code> must leave <code>created</code> unchanged: the resource exists whether or not the reply arrives. The action <code>timeoutFires</code> must leave <code>inFlight</code> unchanged: the provider can still execute the request after the service instance stops waiting. The checker tests both.</p>
 <p><strong>What the checker reaches.</strong> The resource record can end in <code>Unknown</code> in two different situations:</p>
 <div class="scroll"><table>
