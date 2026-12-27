@@ -90,8 +90,8 @@
 <p>Any service instance can hold a token, so <code>ready</code> is a field of <code>service</code>, which all service instances share.</p>
 <p>Crossplane uses the same pattern in production: it records <code>external-create-pending</code> before calling the cloud, and if it cannot determine the result, it <a href="https://docs.crossplane.io/latest/managed-resources/managed-resources/">stops and asks a human</a>.</p>
 <h2>Two design decisions</h2>
-<p><strong><code>serviceSends</code> does not check the epoch.</strong> You might expect the send to be the place to stop a zombie. The trouble is that a service instance can check its epoch and then be paused before it sends. An action that checks and sends in one step would model an atomic check-and-send, which real systems do not have. A check in real code is still useful to skip some useless requests, but safety must not depend on it. The epoch is checked in <code>serviceReserves</code>, where the resource record in the database can compare it.</p>
-<p><strong>A late success in <code>Unknown</code> is accepted.</strong> The phase <code>Unknown</code> means that the resource record waits for evidence of the outcome. A success reply that arrives after the timeout is such evidence, so the confirmation is accepted in <code>Unknown</code> as well as in <code>Busy</code>.</p>
+<p><strong>We do not check the epoch in <code>serviceSends</code>.</strong> The send looks like the natural place to stop a zombie, but a service instance can check its epoch and then be paused before it sends. An action that checks and sends in one step would model an atomic check-and-send, which real systems do not have. A check in real code is still useful to skip some useless requests, but safety must not depend on it. We check the epoch in <code>serviceReserves</code>, where the resource record in the database can compare it.</p>
+<p><strong>We accept a late success in <code>Unknown</code>.</strong> The phase <code>Unknown</code> means that the resource record waits for evidence of the outcome. A success reply that arrives after the timeout is such evidence, so we accept the confirmation in <code>Unknown</code> as well as in <code>Busy</code>.</p>
 <p>We make these assumptions:</p>
 <ul>
 <li>one resource, so one resource record;</li>
@@ -110,7 +110,7 @@
 
 
 
-<div class="quiz"><p><strong>A late success arrives in <code>Unknown</code>. The protocol should:</strong></p><button type="button">Ignore it as outdated</button><button type="button">Start a second attempt</button><button type="button" data-ok>Accept it as evidence</button><p class="why" role="status"><code>Unknown</code> means &quot;waiting for evidence&quot;. A late success is that evidence.</p></div>
+<div class="quiz"><p><strong>A late success arrives in <code>Unknown</code>. The protocol should:</strong></p><button type="button">Ignore it as outdated</button><button type="button">Start a second attempt</button><button type="button" data-ok>Accept it as evidence</button><p class="why" role="status">The phase <code>Unknown</code> means &quot;waiting for evidence&quot;. A late success is that evidence.</p></div>
 
 
 
@@ -205,14 +205,14 @@ action timeoutFires = all {
 </code></pre>
 <p><strong>Design decisions.</strong></p>
 <ul>
-<li><strong><code>serviceReserves</code> is one transaction.</strong> The epoch check, the <code>Idle</code> check, the counter, <code>Busy</code> and the token are all written in one step. No other action can run between the check and the write.</li>
-<li><strong><code>localEpoch &gt; 0</code>.</strong> In the initial state every service instance has epoch 0 and the coordination service is at epoch 0, so the check <code>localEpoch == database.epoch</code> alone would let a service instance that never held the lease reserve.</li>
-<li><strong><code>localEpoch == database.epoch</code>.</strong> Acquiring the lease and activation are one step in this model, so the current epoch is <code>database.epoch</code>. A replaced leader fails this check and gets no new token.</li>
-<li><strong><code>serviceSends</code> has no epoch guard.</strong> A zombie can still send a token it already holds. The test &quot;a zombie can still send its old token&quot; checks this. The phase <code>Busy</code> makes this safe, because no second token exists while the first may still be sent.</li>
+<li><strong>One transaction in <code>serviceReserves</code>.</strong> The epoch check, the <code>Idle</code> check, the counter, <code>Busy</code> and the token are all written in one step. No other action can run between the check and the write.</li>
+<li><strong>The check <code>localEpoch &gt; 0</code>.</strong> In the initial state every service instance has epoch 0 and the coordination service is at epoch 0, so the check <code>localEpoch == database.epoch</code> alone would let a service instance that never held the lease reserve.</li>
+<li><strong>The check <code>localEpoch == database.epoch</code>.</strong> Acquiring the lease and activation are one step in this model, so the current epoch is <code>database.epoch</code>. A replaced leader fails this check and gets no new token.</li>
+<li><strong>No epoch guard in <code>serviceSends</code>.</strong> A zombie can still send a token it already holds. The test &quot;a zombie can still send its old token&quot; checks this. The phase <code>Busy</code> makes this safe, because no second token exists while the first may still be sent.</li>
 <li><strong>Confirmations accept <code>Busy</code> and <code>Unknown</code>.</strong> A late reply in <code>Unknown</code> is the evidence that ends <code>Unknown</code>. Only <code>serviceReadsSuccess</code> and <code>serviceReadsRefusal</code> move the resource record out of <code>Unknown</code>.</li>
-<li><strong><code>created</code> appears in no guard.</strong> It records what happened at the provider, which no service instance can read.</li>
+<li><strong>No guard reads <code>created</code>.</strong> It records what happened at the provider, which no service instance can read.</li>
 </ul>
-<p>TLC checks all 1033 reachable states and reports <code>[ok]</code> for <code>noDuplicateResource</code>.</p>
+<p>TLC checks all 1,033 reachable states and reports <code>[ok]</code> for <code>noDuplicateResource</code>.</p>
 <p><strong>About <code>t == database.counter</code>.</strong> You might think this check is redundant. Indeed, TLC also reports <code>[ok]</code> if you remove it from both confirm actions, because <code>Busy</code> allows only one outstanding token in this model, and <code>serviceReadsRefusal</code> removes the refusal that it reads, so no old refusal is left in <code>failed</code>. In lesson 7 the refusal stays in <code>failed</code> after <code>serviceReadsRefusal</code>, and there the same removal gives the duplicate of exercise 7.2. Keep the check anyway. It makes each confirmation depend on the token the resource record is waiting for, so the action stays correct in a variant where several tokens can be outstanding, such as <code>unsafeStep</code> in 19.2.</p>
 </details></section>
 
@@ -259,27 +259,27 @@ action operatorResets = all {
   provider&#39; = provider,
 }
 </code></pre>
-<p><strong><code>effectBudget</code>.</strong> It counts the resources that exist and everything that can still create one: tokens in <code>ready</code> and requests in <code>inFlight</code>. In plain English, at most one resource exists or can still come into existence. The two invariants fail at different moments:</p>
+<p><strong>The invariant <code>effectBudget</code>.</strong> It counts the resources that exist and everything that can still create one: tokens in <code>ready</code> and requests in <code>inFlight</code>. In plain English, at most one resource exists or can still come into existence. The two invariants fail at different moments:</p>
 <ul>
 <li>The invariant <code>noDuplicateResource</code> fails only after the second resource exists.</li>
 <li>The invariant <code>effectBudget</code> fails at the <code>serviceReserves</code> that issues the extra token, because <code>serviceReserves</code> is the only action that increases the sum.</li>
 </ul>
 <p>With <code>unsafeStep</code>, TLC finds a short trace for <code>effectBudget</code>, for example:</p>
 <ol>
-<li><code>instanceRequestsLease(1)</code></li>
-<li><code>serviceReserves(1)</code></li>
-<li><code>timeoutFires</code></li>
-<li><code>operatorResets</code></li>
-<li><code>serviceReserves(1)</code></li>
+<li>Service instance 1 acquires the lease (<code>instanceRequestsLease(1)</code>).</li>
+<li>Service instance 1 reserves and gets token 1 (<code>serviceReserves(1)</code>).</li>
+<li>The timeout fires before token 1 is sent, and the resource record becomes <code>Unknown</code> (<code>timeoutFires</code>).</li>
+<li>The operator resets the resource record to <code>Idle</code> (<code>operatorResets</code>).</li>
+<li>Service instance 1 reserves again and gets token 2 (<code>serviceReserves(1)</code>).</li>
 </ol>
-<p>Token 1 was never sent, and <code>ready</code> is <code>{1, 2}</code>. Other runs can print a longer trace, for example with an extra <code>leaseExpires</code> and <code>instanceRequestsLease</code>. The trace for <code>noDuplicateResource</code> is longer, about 10 states, because two requests must be sent and executed. TLC reports <code>[ok]</code> for <code>effectBudget</code> with <code>step</code>.</p>
-<p><strong><code>blockedAfterFailover</code>.</strong> The condition <code>localEpoch &gt; 0</code> excludes service instances that were never leader. Without it, service instance 2 with epoch 0 counts as an older service instance as soon as service instance 1 acquires the lease, and the observation is already true after <code>instanceRequestsLease(1)</code>, <code>serviceReserves(1)</code>, <code>timeoutFires</code>, before any failover. The test &quot;blockedAfterFailover is precise&quot; checks exactly this state.</p>
-<p><strong><code>operatorResets</code>.</strong> It changes <code>phase</code> and leaves <code>ready</code> and <code>inFlight</code> unchanged, because a reset in the database cannot recall a token or a request. The counterexample is analysed below.</p>
+<p>Token 1 was never sent, and <code>ready</code> is <code>{1, 2}</code>: two permissions exist for one resource. Other runs can print a longer trace, for example with an extra <code>leaseExpires</code> and <code>instanceRequestsLease</code>. The trace for <code>noDuplicateResource</code> is longer, about 10 states, because two requests must be sent and executed. TLC reports <code>[ok]</code> for <code>effectBudget</code> with <code>step</code>.</p>
+<p><strong>The observation <code>blockedAfterFailover</code>.</strong> The condition <code>localEpoch &gt; 0</code> excludes service instances that were never leader. Without it, service instance 2 with epoch 0 counts as an older service instance as soon as service instance 1 acquires the lease, and the observation is already true after <code>instanceRequestsLease(1)</code>, <code>serviceReserves(1)</code>, <code>timeoutFires</code>, before any failover. The test &quot;blockedAfterFailover is precise&quot; checks exactly this state.</p>
+<p><strong>The action <code>operatorResets</code>.</strong> It changes <code>phase</code> and leaves <code>ready</code> and <code>inFlight</code> unchanged, because a reset in the database cannot recall a token or a request. The counterexample is analysed below.</p>
 </details></section>
 
 
 
-<h2>Analysis of the counterexample</h2>
+<h2>Where did the second resource come from?</h2>
 <aside class="example"><p class="example-title">Example: One leader, two resources</p><p>As you read it, count the leaders. This is one trace that TLC can print for <code>noDuplicateResource</code>; your run may print the same steps in another order:</p>
 <div class="trace"><script type="application/json">[{"a":"init","s":{"database.epoch":"0","database.phase":"Idle","service.ready":"{}","network.inFlight":"{}","provider.created":"0"},"n":""},
 {"a":"instanceRequestsLease(1)","s":{"database.epoch":"1"},"n":"Service instance 1 leads. It will be the only leader in this story."},
@@ -296,10 +296,9 @@ action operatorResets = all {
 
 
 
-<p>In this trace there is <strong>no split-brain</strong>. One healthy leader with a timeout is enough to cause the duplicate. So safety here does not depend on leader election; it depends on when <code>Busy</code> is released. The invariant <code>effectBudget</code> detects the problem earlier, when the extra <em>permission</em> is issued and before any duplicate is created.</p>
+<p>In this trace there is <strong>no split-brain</strong>. One healthy leader with a timeout is enough to cause the duplicate. The duplicate comes from the operator&#39;s reset, <code>operatorResets</code>, which releases <code>Busy</code> while request 1 is still in flight; a single leader cannot prevent it. The invariant <code>effectBudget</code> detects the problem earlier, when the extra <em>permission</em> is issued and before any duplicate is created.</p>
 <h2>A monitor for transitions</h2>
-<p>Let&#39;s say we want to check a rule about a step: the resource record may leave <code>Unknown</code> for <code>Idle</code> only after the provider confirmed a failure. The bug <code>operatorResets</code> of exercise 19.2 breaks exactly this rule. An invariant looks at one state, so it cannot say this directly. The ChonkyBFT specification checks such rules with a module <code>state_monitor</code>.
- It imports the protocol under a name, adds variables with the previous values of the protocol&#39;s variables, and states invariants that compare the previous and the current values.</p>
+<p>Let&#39;s say we want to check a rule about a step: the resource record may leave <code>Unknown</code> for <code>Idle</code> only after the provider confirmed a failure. The bug <code>operatorResets</code> of exercise 19.2 breaks exactly this rule. An invariant looks at one state, so it cannot say this directly. The ChonkyBFT specification checks such rules with a module <code>state_monitor</code>. It imports the protocol under a name, adds variables with the previous values of the protocol&#39;s variables, and states invariants that compare the previous and the current values.</p>
 <aside class="example"><p class="example-title">Example: The monitor for the protocol</p><p>The file <code>exercises/19/monitor.qnt</code> does the same for this protocol:</p>
 <pre><code class="language-quint">module monitor {
   import protocol as P from &quot;./protocol&quot;
