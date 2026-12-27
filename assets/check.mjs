@@ -254,12 +254,14 @@ const X = {
     tlc('both transition rules hold in every step', ['--invariant=epochNeverDecreases and leavesUnknownOnlyOnFailure']),
     tlc('with unsafeStep, TLC finds a reset without evidence', ['--invariant=leavesUnknownOnlyOnFailure', '--step=unsafeStep'], { expect: 'violation' }) ] },
   '20.1': { file: '20/commit.qnt', checks: [
+    tests('oneEffect counts requests in flight', "run aTest = init.then(all { database' = database, instances' = instances, service' = service, network' = { inFlight: 1 }, provider' = { created: 1 } }).expect(not(oneEffect)).then(all { database' = database, instances' = instances, service' = service, network' = { inFlight: 0 }, provider' = provider }).expect(oneEffect)"),
+    tlc('sending while unsure is not safe', ['--invariant=oneEffect', '--step=unsureSendStep'], { expect: 'violation' }) ] },
+  '20.2': { file: '20/commit.qnt', checks: [
     tests('re-reading recovers a lost acknowledgement', 'run aTest = init.then(serviceCommits(1)).then(commitAckLost(1)).then(serviceFindsOwnRecord(1)).then(serviceSends(1)).expect(network.inFlight == 1)'),
     tests('no permission if the commit never happened', 'run aTest = init.then(serviceCommits(1)).then(commitNeverHappened(1)).then(serviceFindsOwnRecord(1).fail())\n run bTest = init.then(serviceCommits(1)).then(commitNeverHappened(1)).then(serviceFindsOtherRecord(1)).expect(instances.get(1).memory == Nothing)'),
     tests('only an unsure service instance may recheck', 'run aTest = init.then(serviceCommits(1)).then(commitAcknowledged(1)).then(serviceSends(1)).then(serviceFindsOwnRecord(1).fail())\n run bTest = init.then(serviceCommits(1)).then(commitAcknowledged(1)).then(serviceRestarts(1)).then(serviceFindsOwnRecord(1).fail())'),
-    tests('oneEffect counts requests in flight', "run aTest = init.then(all { database' = database, instances' = instances, service' = service, network' = { inFlight: 1 }, provider' = { created: 1 } }).expect(not(oneEffect)).then(all { database' = database, instances' = instances, service' = service, network' = { inFlight: 0 }, provider' = provider }).expect(oneEffect)"),
-    tlc('safe in every state', ['--invariant=oneEffect']),
-    tlc('sending while unsure is not safe', ['--invariant=oneEffect', '--step=hastyStep'], { expect: 'violation' }),
+    tlc('safe in every state', ['--invariant=oneEffect']) ] },
+  '20.3': { file: '20/commit.qnt', checks: [
     tlc('resuming after a restart is not safe', ['--invariant=oneEffect', '--step=resumeStep'], { expect: 'violation' }) ] },
   '21.1': { file: '21/evidence.qnt', checks: [
     broken('the reset after looking creates a duplicate', 'noDuplicateResource', { step: 'lookStep' }),

@@ -1,4 +1,6 @@
-// Exercise 20.1: "did my COMMIT succeed?"  Run: ./check 20.1
+// Exercises 20.1 to 20.3: "did my COMMIT succeed?"
+// 20.1: test solution 1, unsureSendStep. 20.2: write the two recheck actions.
+// 20.3: test resumeStep. Run: ./check 20.1, ./check 20.2, ./check 20.3
 module commit {
   pure val ServiceInstances = Set(1, 2)
 
@@ -90,7 +92,7 @@ module commit {
   }
 
   // Bound: at most 2 requests are ever sent, so TLC finishes even when an
-  // unsafe step sends again and again. A duplicate needs only 2.
+  // step sends again and again. A duplicate needs only 2.
   action serviceSends(p) = all {
     memoryOf(p) == MaySend, service.sent < 2,
     database' = database,
@@ -132,7 +134,7 @@ module commit {
     }
   }
 
-  // Tempting 1: "RETURNING gave me a number, so I can send."
+  // Solution 1: "RETURNING gave me a number, so I can send."
   action serviceSendsWhileUnsure(p) = all {
     memoryOf(p) == Unsure, service.sent < 2,
     database' = database,
@@ -141,9 +143,9 @@ module commit {
     network' = { inFlight: network.inFlight + 1 },
     provider' = provider,
   }
-  action hastyStep = { nondet p = ServiceInstances.oneOf() any { step, serviceSendsWhileUnsure(p) } }
+  action unsureSendStep = { nondet p = ServiceInstances.oneOf() any { step, serviceSendsWhileUnsure(p) } }
 
-  // Tempting 2: "I restarted, and the resource record is mine, so I carry on."
+  // After a restart: "the resource record is mine, so I carry on."
   action serviceResumesAfterRestart(p) = all {
     memoryOf(p) == Restarted, database.record == p,
     database' = database,
@@ -154,6 +156,6 @@ module commit {
   }
   action resumeStep = { nondet p = ServiceInstances.oneOf() any { step, serviceResumesAfterRestart(p) } }
 
-  // (c) Resources that exist plus requests in flight: never more than one.
+  // Resources that exist plus requests in flight: never more than one.
   invariant oneEffect = provider.created + network.inFlight <= 1
 }
