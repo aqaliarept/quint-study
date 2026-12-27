@@ -11,10 +11,11 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 13 of 27</p>
 <h1>Constants and instances</h1>
 <p><em>After this lesson you can write one model for every size, choose the size in a small configuration module, and use the same module twice.</em></p>
-<p>A model so far fixed its sizes with named values (<code>pure val</code>, lesson 5), such as three parcels or two service instances. A named value has its value in the model. A constant, declared with <code>const</code>, gets its value from outside the model. Checking another size meant editing the model. Real specifications write the model once with <dfn id="term-constant">constants</dfn>, names whose values the model leaves open. They choose the values in small <dfn id="term-configuration-module">configuration modules</dfn>, modules that only give the constants their values. The ChonkyBFT specification has one such module per configuration, for example <code>n6f1b0.qnt</code> for six replicas, one fault tolerated and no faulty replica.</p>
-<p>The examples extend the delivery model of lesson 11.</p>
+<p>So far our models have fixed their sizes with named values (<code>pure val</code>, lesson 5), such as three parcels or two service instances. A named value has its value in the model, so checking another size meant editing the model. A constant, declared with <code>const</code>, gets its value from outside the model.</p>
+<p>Real specifications write the model once with <dfn id="term-constant">constants</dfn>, names whose values the model leaves open. They choose the values in small <dfn id="term-configuration-module">configuration modules</dfn>, modules that only give the constants their values. The ChonkyBFT specification has one such module per configuration, for example <code>n6f1b0.qnt</code> for six replicas, one fault tolerated and no faulty replica.</p>
+<p>In this lesson we extend the delivery model of lesson 11 in the same way.</p>
 <h2>Constants</h2>
-<p>A constant is a name whose value the model does not choose:</p>
+<p>Let&#39;s say we want the courier to work with a van of any size. Instead of a fixed value, you declare a constant, a name whose value the model does not choose:</p>
 <pre><code class="language-quint">module courier {
   const VanSize: int
 
@@ -28,7 +29,7 @@
   }
 }
 </code></pre>
-<p>A constant has a type and no value. A module whose constants have no value cannot run.</p>
+<p>The constant <code>VanSize</code> has a type and no value. The guard of <code>take</code> uses it like any other integer. The catch is that a module whose constants have no value cannot run.</p>
 <aside class="example"><p class="example-title">Example: A constant without a value</p><p>The module <code>system</code> of exercise 13.1 has the constant <code>Parcels</code>, and the command <code>quint run system.qnt</code> stops with this error:</p>
 <pre><code>Error [QNT500]: Uninitialized const Parcels. Use: import &lt;moduleName&gt;(Parcels=&lt;value&gt;).*
 </code></pre>
@@ -37,14 +38,14 @@
 
 
 <h2>Instances</h2>
-<p>An <dfn id="term-instance">instance</dfn> is an import that gives every constant a value. This is a term of the Quint language, unrelated to a service instance of lesson 1:</p>
+<p>To give the constants their values, you import the module as an <dfn id="term-instance">instance</dfn>: an import that gives every constant a value. This is a term of the Quint language, unrelated to a service instance of lesson 1:</p>
 <pre><code class="language-quint">import courier(VanSize = 2).* from &quot;./courier&quot;
 </code></pre>
-<p>The module that contains this line has the variables and actions of the courier, with <code>VanSize</code> equal to 2. An instance can also have a name:</p>
+<p>The module that contains this line has the variables and actions of the courier, with <code>VanSize</code> equal to 2. If you want to refer to the courier&#39;s names with a prefix, give the instance a name:</p>
 <pre><code class="language-quint">import courier(VanSize = 2) as C from &quot;./courier&quot;
 </code></pre>
 <h2>Passing a constant through</h2>
-<p>A module with constants can declare its own constants and hand them to its components. The system of lesson 11 becomes:</p>
+<p>The system of lesson 11 combines the depot and the courier. We do not want to fix the sizes there either. A module can declare its own constants and hand them to its components, so the system becomes:</p>
 <pre><code class="language-quint">module system {
   const Parcels: Set[int]
   const VanSize: int
@@ -55,17 +56,17 @@
 </code></pre>
 <p>In the line <code>Parcels = Parcels</code>, the name on the left is the constant of <code>depot</code>, and the name on the right is the constant of <code>system</code>. The MonadBFT specification passes its set of validators to a component in the same way.</p>
 <h2>A module per configuration</h2>
-<p>A configuration module only gives the constants their values:</p>
+<p>Now the sizes have to be chosen somewhere. A configuration module does only that, and nothing else:</p>
 <pre><code class="language-quint">module p3v2 {
   import system(Parcels = Set(1, 2, 3), VanSize = 2).* from &quot;./system&quot;
 }
 </code></pre>
-<p>A configuration module is used only as the main module of a command. A module that needs the configured model, such as a test module or a monitor, writes the instance itself. Importing a configuration module from another module does not work in Quint 0.35. Without <code>export</code>, its names are not visible (<code>QNT404</code>). With <code>export</code>, the constants have no value there (<code>QNT500</code>), and TLC stops with an error.</p>
-<p>Several configuration modules can live in one file. The option <code>--main</code> chooses one:</p>
+<p>You use a configuration module only as the main module of a command. You might think that a test module or a monitor could import <code>p3v2</code> to get the configured model. Unfortunately this does not work in Quint 0.35. Without <code>export</code>, the names of the configuration module are not visible (<code>QNT404</code>). With <code>export</code>, the constants have no value there (<code>QNT500</code>), and TLC stops with an error. So a module that needs the configured model writes the instance itself.</p>
+<p>Several configuration modules can live in one file, and the option <code>--main</code> chooses one:</p>
 <pre><code class="language-bash">quint verify configs.qnt --main=p3v2 --backend=tlc --invariant=everyParcelKept
 </code></pre>
 <h2>Two instances in one model</h2>
-<p>Each instance has its own variables.</p>
+<p>Nothing stops you from importing the same module twice with different values. Each instance then has its own variables.</p>
 <aside class="example"><p class="example-title">Example: A bike and a truck</p><p>A model that needs a bike for one parcel and a truck for three imports the courier twice:</p>
 <pre><code class="language-quint">import courier(VanSize = 1) as bike from &quot;./courier&quot;
 import courier(VanSize = 3) as truck from &quot;./courier&quot;
@@ -76,7 +77,7 @@ import courier(VanSize = 3) as truck from &quot;./courier&quot;
 
 
 <h2>Size and state count</h2>
-<p>The same model has a different number of reachable states in each configuration.</p>
+<p>Once the size is a constant, it is easy to check the same model at several sizes, and it is worth looking at what that costs. The same model has a different number of reachable states in each configuration.</p>
 <aside class="example"><p class="example-title">Example: The delivery model in three sizes</p><p>The delivery model gives these TLC results:</p>
 <div class="scroll"><table>
 <thead>
@@ -111,7 +112,7 @@ import courier(VanSize = 3) as truck from &quot;./courier&quot;
 
 
 
-<p>A property can also hold in one configuration and fail in another. Lesson 14 explains how TLC visits these states and what makes the number grow.</p>
+<p>The number of states is not the only thing that changes: a property can hold in one configuration and fail in another, as exercise 13.2 shows. Lesson 14 explains how TLC visits these states and what makes the number grow.</p>
 <h2>Exercises</h2>
 <p>The files in <code>exercises/13/</code> hold the delivery model with constants. The module <code>depot</code> is complete.</p>
 <section class="exercise"><h3>Exercise 13.1: Declare a constant and pass it on</h3><ol>
@@ -138,7 +139,7 @@ const VanSize: int
 // in system.qnt
 import courier(VanSize = VanSize) as C from &quot;./courier&quot;
 </code></pre>
-<p><strong>Idea.</strong> The courier no longer fixes its size. The system declares its own constant <code>VanSize</code> and passes it to the courier. A configuration module that sets the constants of <code>system</code> therefore also sets the size of the van.</p>
+<p><strong>What changes.</strong> The courier no longer fixes its size. The system declares its own constant <code>VanSize</code> and passes it to the courier. So when a configuration module sets the constants of <code>system</code>, it also sets the size of the van.</p>
 <p><strong>What the check tests.</strong> The checker instantiates <code>system</code> with three different configurations:</p>
 <ul>
 <li>With <code>VanSize = 1</code>, the van takes parcel 1 and then refuses parcel 2.</li>
@@ -185,7 +186,7 @@ module p2v2 {
   import system(Parcels = Set(1, 2), VanSize = 2).* from &quot;./system&quot;
 }
 </code></pre>
-<p><strong>Idea.</strong> With four parcels, a van for two can never hold all of them, so the invariant holds. With two parcels the van can take both, and TLC prints a trace with two <code>load</code> steps. The model is the same in both runs: only the configuration differs.</p>
+<p><strong>Why the results differ.</strong> With four parcels, a van for two can never hold all of them, so the invariant holds. With two parcels the van can take both, and TLC prints a trace with two <code>load</code> steps. We did not change the model between the two runs; only the configuration differs.</p>
 <p><strong>What the check tests.</strong></p>
 <ul>
 <li>In each module, TLC checks that <code>Parcels</code> and <code>VanSize</code> have the values asked for.</li>
@@ -246,7 +247,7 @@ val onBike = bike::van
 val onTruck = truck::van
 val done = bike::delivered.union(truck::delivered)
 </code></pre>
-<p><strong>Idea.</strong> The two instances come from the same module, but each has its own <code>van</code> and <code>delivered</code>. Every step assigns all five variables: the depot&#39;s <code>stock</code> and two variables for each vehicle. The guard of <code>deliver</code> reads only the van of its own vehicle, so the truck cannot deliver a parcel that is on the bike. TLC reports <code>[ok]</code>.</p>
+<p><strong>Two vans.</strong> The two instances come from the same module, but each has its own <code>van</code> and <code>delivered</code>. Every step assigns all five variables: the depot&#39;s <code>stock</code> and two variables for each vehicle. The guard of <code>deliver</code> reads only the van of its own vehicle, so the truck cannot deliver a parcel that is on the bike. TLC reports <code>[ok]</code>.</p>
 <p><strong>What the check tests.</strong></p>
 <ul>
 <li>The bike refuses a second parcel, and the truck takes all three.</li>
