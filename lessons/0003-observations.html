@@ -12,17 +12,17 @@
 <h1>Observations: checking that the model makes progress</h1>
 <p><em>After this lesson you can check with observations that the model reaches the states it must reach, so that an invariant cannot hold only because nothing happens.</em></p>
 <h2>Does the model do anything at all?</h2>
-<p>A <dfn id="term-safety-property">safety property</dfn> states that something bad never happens, and an invariant is one. That is exactly what we want from a provisioning protocol. Unfortunately, an invariant also holds in a model in which the work never succeeds. If no action can create the resource, <code>noDuplicateResource</code> holds in every state, and TLC reports <code>[ok]</code> for a model that never provisions anything.</p>
+<p>A <dfn id="term-safety-property">safety property</dfn> states that something bad never happens, and an invariant is one. That is exactly what we want from a provisioning protocol. Unfortunately an invariant also holds in a model in which the work never succeeds. If no action can create the resource, <code>noDuplicateResource</code> holds in every state, and TLC reports <code>[ok]</code> for a model that never provisions anything.</p>
 <p>So we need a second kind of check, one that asks whether the good states can happen. In Quint you pair each invariant with an <dfn id="term-observation">observation</dfn>: a state that must be reached in at least one trace.</p>
 <pre><code class="language-quint">invariant   neverTwice = created &lt;= 1        // must hold everywhere
 observation recovered  = retries &gt; 0 and ok  // must be reached somewhere
 </code></pre>
 <p>You can check an observation with two commands:</p>
 <ul>
-<li><code>quint run</code> samples random traces and counts how many of them reach each observation.</li>
-<li><code>quint verify --backend=tlc --observation=NAME</code> searches every reachable state. It stops at the first state where <code>NAME</code> is true and prints the trace that leads there. If no reachable state has <code>NAME</code>, it says so and exits with code 1.</li>
+<li>The command <code>quint run</code> samples random traces and counts how many of them reach each observation.</li>
+<li>The command <code>quint verify --backend=tlc --observation=NAME</code> searches every reachable state. It stops at the first state where <code>NAME</code> is true and prints the trace that leads there. If no reachable state has <code>NAME</code>, it says so and exits with code 1.</li>
 </ul>
-<aside class="example"><p class="example-title">Example: A request that can fail twice</p><p>Let&#39;s say we want to model a request that can fail up to twice and can succeed at any attempt. Save the model as <code>attempts.qnt</code> in a folder of your choice, and run the commands below in that folder:</p>
+<aside class="example"><p class="example-title">Example: A request that can fail twice</p><p>Here is a model of a request that can fail up to twice and can succeed at any attempt. Save the model as <code>attempts.qnt</code> in a folder of your choice, and run the commands below in that folder:</p>
 <pre><code class="language-quint">module attempts {
   var retries: int
   var ok: bool
@@ -138,7 +138,7 @@ error: Observation not reached
 <li>A result of <code>[violation]</code> with a trace: an invariant fails in a state that TLC visited before it found <code>recovered</code>.</li>
 <li>A result of <code>[observed]</code> with a trace: <code>recovered</code> is reachable, and no invariant failed in the states that TLC visited until then.</li>
 </ul>
-<p>The trouble is the word &quot;early&quot;. An <code>[observed]</code> result does not show that the invariants hold in every reachable state, because TLC stopped at the first state with <code>recovered</code>. The option <code>--no-invariant</code> turns the invariants off, and TLC then searches for the observation alone.</p>
+<p>So an <code>[observed]</code> result does not show that the invariants hold in every reachable state, because TLC stopped at the first state with <code>recovered</code>. The option <code>--no-invariant</code> turns the invariants off, and TLC then searches for the observation alone.</p>
 <p><strong>Both checks, completely.</strong> If you want both answers in full, the option <code>--search-observations</code> checks the invariants and every observation of the file.</p>
 <aside class="example"><p class="example-title">Example: Searching attempts.qnt for both</p><p>The output below is shortened to the result lines:</p>
 <pre><code class="language-bash">quint verify attempts.qnt --backend=tlc --search-observations
@@ -182,7 +182,7 @@ recovered was observed
 
 
 
-<div class="quiz"><p><strong>After a lost reply, which phase is honest?</strong></p><button type="button"><code>Idle</code>, nothing has happened</button><button type="button"><code>Created</code>, it has succeeded</button><button type="button" data-ok><code>Unknown</code>, outcome not known</button><p class="why" role="status"><code>Unknown</code> is central to the design in this course. It blocks a second create until there is evidence of the outcome.</p></div>
+<div class="quiz"><p><strong>After a lost reply, which phase is honest?</strong></p><button type="button"><code>Idle</code>, nothing has happened</button><button type="button"><code>Created</code>, it has succeeded</button><button type="button" data-ok><code>Unknown</code>, outcome not known</button><p class="why" role="status">The phase <code>Unknown</code> is central to the design in this course. It blocks a second create until there is evidence of the outcome.</p></div>
 
 
 
@@ -242,7 +242,7 @@ provisioned was observed in 0 trace(s) out of 10000 explored (0.00%)
 </code></pre>
 <p>The invariant <code>noDuplicateResource</code> holds because <code>created</code> stays 0.</p>
 <p><strong>After the fix.</strong> The observation <code>provisioned</code> is reached in 100% of the traces. The command <code>quint verify</code> reports <code>[observed] Observed provisioned</code> with the trace <code>init</code>, <code>serviceReserves</code>, <code>providerCreates</code>.</p>
-<p><strong>What the check tests.</strong> <code>provisioned</code> must be true exactly when <code>phase == Created</code>, <code>Created</code> must be reachable, and <code>created &lt;= 1</code> must still hold.</p>
+<p><strong>What the check tests.</strong> The observation <code>provisioned</code> must be true exactly when <code>phase == Created</code>, <code>Created</code> must be reachable, and <code>created &lt;= 1</code> must still hold.</p>
 </details></section>
 
 
@@ -297,7 +297,7 @@ observation createdWhileBusy = phase == Busy and created == 1
 
 
 
-<p><strong>Rule.</strong> In your own models, write no invariant without an observation. Ideally, add one observation for every action.</p>
+<p><strong>Rule.</strong> In your own models, write no invariant without an observation.</p>
 
 <h2>Read next</h2>
 <p><a href="https://quint.sh/docs/checking-properties">Quint docs: Observations</a></p>
