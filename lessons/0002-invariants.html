@@ -11,8 +11,9 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 2 of 27</p>
 <h1>Invariants: finding a duplicate-create bug</h1>
 <p><em>After this lesson you can state a requirement as an invariant, read the counterexample that TLC finds, fix the protocol, and check that the invariant rejects broken variants.</em></p>
-<p><strong>Invariant.</strong> An invariant is a condition that must be true in <em>every</em> reachable state. It states what &quot;correct&quot; means for the system, independently of how the actions are written.</p>
-<aside class="example"><p class="example-title">Example: A bank account</p><p>The account has one variable, <code>balance</code>. It starts at 30, and each withdrawal takes 10. A withdrawal must never take the balance below zero. Save the model as <code>bank.qnt</code>:</p>
+<h2>What does &quot;correct&quot; mean?</h2>
+<p>In lesson 1 we wrote actions and let TLC count the states. That tells us what the system can do, but not whether any of it is wrong. For that we need an invariant: a condition that must be true in <em>every</em> reachable state. An invariant states what &quot;correct&quot; means for the system, independently of how the actions are written.</p>
+<aside class="example"><p class="example-title">Example: A bank account</p><p>Let&#39;s say we want to model a bank account with one variable, <code>balance</code>. It starts at 30, and each withdrawal takes 10. A withdrawal must never take the balance below zero. Save the model as <code>bank.qnt</code>:</p>
 <pre><code class="language-quint">module bank {
   var balance: int
 
@@ -28,13 +29,13 @@
   invariant noNegativeBalance = balance &gt;= 0
 }
 </code></pre>
-<p>The guard in <code>withdraw10</code> prevents a negative balance. The invariant states the condition that must hold, whatever the actions do. <code>quint run bank.qnt</code> reports <code>[ok]</code>: every trace stops at balance 0, where the guard disables <code>withdraw10</code>. If you delete the guard line, <code>quint run</code> reports <code>[violation]</code> and prints the trace 30, 20, 10, 0, -10, which ends in the first state where the balance is negative.</p>
+<p>The guard in <code>withdraw10</code> prevents a negative balance. The invariant states the condition that must hold, whatever the actions do. If you run <code>quint run bank.qnt</code>, it reports <code>[ok]</code>: every trace stops at balance 0, where the guard disables <code>withdraw10</code>. Now delete the guard line and run it again. This time <code>quint run</code> reports <code>[violation]</code> and prints the trace 30, 20, 10, 0, -10, which ends in the first state where the balance is negative.</p>
 </aside>
 
 
 
-<p><strong>How an invariant is written.</strong> An invariant is a definition with the keyword <code>invariant</code>, a name and a boolean expression over the state variables. It has no parameters: the tools evaluate the expression in each state that they visit, with the values of the variables in that state. A starter file may give an invariant as <code>true</code>, which holds in every state, so that the file compiles before you write the real condition.</p>
-<p>Several conditions are combined with the boolean operators <code>and</code>, <code>or</code>, <code>not</code> and <code>implies</code>. The first two invariants below state the same condition. The block <code>and { }</code> lists one condition per line and is true when every line is true, as <code>all { }</code> is for an action. The expression <code>p implies q</code> is true when <code>p</code> is false or <code>q</code> is true.</p>
+<p><strong>How you write an invariant.</strong> An invariant is a definition with the keyword <code>invariant</code>, a name and a boolean expression over the state variables. It has no parameters: the tools evaluate the expression in each state that they visit, with the values of the variables in that state. A starter file may give an invariant as <code>true</code>, which holds in every state, so that the file compiles before you write the real condition.</p>
+<p>You combine several conditions with the boolean operators <code>and</code>, <code>or</code>, <code>not</code> and <code>implies</code>. The first two invariants below state the same condition. The block <code>and { }</code> lists one condition per line and is true when every line is true, as <code>all { }</code> is for an action. The expression <code>p implies q</code> is true when <code>p</code> is false or <code>q</code> is true.</p>
 <pre><code class="language-quint">invariant inRange = balance &gt;= 0 and balance &lt;= 30
 
 invariant inRangeBlock = and {
@@ -45,16 +46,28 @@ invariant inRangeBlock = and {
 invariant emptyBelowTen = (balance &lt; 10) implies (balance == 0)
 </code></pre>
 <p><strong>Which invariants are checked.</strong> Without an option, <code>quint run</code> and <code>quint verify</code> check every <code>invariant</code> in the file. The option <code>--invariant</code> selects them by name: <code>--invariant=noNegativeBalance</code> checks one, and <code>--invariant=&#39;noNegativeBalance and inRange&#39;</code> checks two. The quotes keep the shell from splitting the expression at its spaces.</p>
-<p><strong>In provisioning.</strong> The requirement that matters most is about the external resource: <strong>it is never created twice.</strong> A duplicate costs money and can hold data or addresses that nobody tracks. A resource that exists at the provider but is not recorded by the service is an <dfn id="term-orphaned-resource">orphaned resource</dfn>. In exercise 2.1 you write this requirement as an invariant over the provider&#39;s <code>created</code> counter.</p>
-<p><strong>Checking.</strong> <code>quint run</code> simulates thousands of random schedules and checks every <code>invariant</code> in the file. If one fails, it prints a <dfn id="term-counterexample">counterexample</dfn>: the exact sequence of states that leads to the violation.</p>
-<p><strong>Exhaustive checking.</strong> <code>quint verify --backend=tlc</code> checks the invariant in every reachable state instead of in random samples. <code>[ok]</code> then means that no reachable state violates it. TLC finishes only when the model has finitely many states. If it runs for more than a few seconds, stop it with Ctrl+C. Lesson 14 explains why this happens and how to bound a model.</p>
+<p><strong>In provisioning.</strong> For our service, the requirement that matters most is about the external resource: <strong>it is never created twice.</strong> A duplicate costs money and can hold data or addresses that nobody tracks. A resource that exists at the provider but is not recorded by the service is an <dfn id="term-orphaned-resource">orphaned resource</dfn>. In exercise 2.1 you write this requirement as an invariant over the provider&#39;s <code>created</code> counter.</p>
+<p><strong>Checking.</strong> The command <code>quint run</code> simulates thousands of random schedules and checks every <code>invariant</code> in the file. If one fails, it prints a <dfn id="term-counterexample">counterexample</dfn>: the exact sequence of states that leads to the violation.</p>
+<p><strong>Exhaustive checking.</strong> The command <code>quint verify --backend=tlc</code> checks the invariant in every reachable state instead of in random samples. An <code>[ok]</code> then means that no reachable state violates it. TLC finishes only when the model has finitely many states. If it runs for more than a few seconds, stop it with Ctrl+C. Lesson 14 explains why this happens and how to bound a model.</p>
 <h2>Recall</h2>
 <div class="quiz"><p><strong>Which line is a guard?</strong></p><button type="button"><code>phase&#39; = Busy</code></button><button type="button" data-ok><code>phase == Busy</code></button><button type="button"><code>phase&#39; = phase</code></button><p class="why" role="status">A guard reads the current state, without a prime.</p></div>
 
 
 
-<h2>A common provisioning bug: retry on timeout</h2>
-<p>A typical rule is &quot;if the request times out, retry it&quot;. The trace below shows what this does when only the <em>reply</em> is lost:</p>
+<h2>Should you retry on a timeout?</h2>
+<p>Here is a rule that you find in a lot of provisioning code:</p>
+<blockquote>
+<p>If the create request times out, retry it.</p>
+</blockquote>
+<p>It is a reasonable rule. Networks do lose requests, and a retry turns a transient failure into a success without bothering anyone. The trouble is that a timeout tells the service instance only that no reply arrived. Let&#39;s see what the rule does when the request got through and only the <em>reply</em> was lost:</p>
+<ol>
+<li>A service instance reserves the resource record and sends a create request.</li>
+<li>The provider creates the resource. Its reply is lost on the way back.</li>
+<li>The timer of the service instance fires. To the service instance, this looks exactly like a failed request.</li>
+<li>Following the rule, a service instance reserves the resource record again and sends a second request.</li>
+<li>The provider creates a second resource, and this time the reply arrives.</li>
+</ol>
+<p>The database records one resource. The provider holds two. Here is the same sequence as a trace of the model:</p>
 <aside class="example"><p class="example-title">Example: Retry after a lost reply</p><div class="trace"><script type="application/json">[{"a":"init","s":{"phase":"Idle","waiting":"false","created":"0"},"n":"The resource record in the database, the network and the provider."},
 {"a":"serviceReserves","s":{"phase":"Busy","waiting":"true"},"n":"A service instance reserves the resource record and sends a create request."},
 {"a":"providerCreatesReplyLost","s":{"waiting":"false","created":"1"},"n":"The provider made the resource. The reply never arrives."},
@@ -66,7 +79,7 @@ invariant emptyBelowTen = (balance &lt; 10) implies (balance == 0)
 
 
 
-<p><strong>Reading a counterexample.</strong> A counterexample is a sequence of states that ends in a state where the invariant is false. To find the cause, work backwards from the end. For the trace above:</p>
+<p><strong>Reading a counterexample.</strong> A counterexample is a sequence of states that ends in a state where the invariant is false. The quickest way to find the cause is to work backwards from the end. For the trace above:</p>
 <aside class="example"><p class="example-title">Example: Reading the retry trace</p><ol>
 <li><strong>Find the variable that is wrong in the last state.</strong> Here it is <code>created = 2</code>: the provider holds two resources.</li>
 <li><strong>Find the steps that changed it.</strong> <code>created</code> went from 0 to 1 in state 2 and from 1 to 2 in state 5. Both are normal provider behavior: the provider created what it was asked to create.</li>
@@ -76,7 +89,7 @@ invariant emptyBelowTen = (balance &lt; 10) implies (balance == 0)
 
 
 
-<p><strong>Model assumptions.</strong> The model of exercises 2.1 and 2.2, <code>retry.qnt</code>, assumes:</p>
+<p><strong>Model assumptions.</strong> In exercises 2.1 and 2.2 you find this trace yourself and then fix the rule. The model of these exercises, <code>retry.qnt</code>, assumes:</p>
 <ul>
 <li>one resource, so one resource record;</li>
 <li>one request at a time: <code>waiting</code> is one flag, and the step <code>serviceReserves</code> sends a request only from <code>Idle</code>;</li>
@@ -111,8 +124,8 @@ invariant emptyBelowTen = (balance &lt; 10) implies (balance == 0)
 
 <pre><code class="language-quint">invariant noDuplicateResource = created &lt;= 1
 </code></pre>
-<p><strong>Idea.</strong> The requirement is about the provider: it never holds two resources. <code>created</code> counts the resources at the provider, so the invariant reads only <code>created</code>. It does not mention <code>phase</code>, because the requirement holds in every phase.</p>
-<p><strong>What the check tests.</strong> The checker adds a step that increments <code>created</code> up to 4 and checks that your invariant is true exactly when <code>created &lt;= 1</code>. <code>created &lt; 2</code> passes. <code>created != 2</code> fails, because it is true for <code>created == 3</code>.</p>
+<p><strong>Idea.</strong> The requirement is about the provider: it never holds two resources. The variable <code>created</code> counts the resources at the provider, so the invariant reads only <code>created</code>. It does not mention <code>phase</code>, because the requirement holds in every phase.</p>
+<p><strong>What the check tests.</strong> The checker adds a step that increments <code>created</code> up to 4 and checks that your invariant is true exactly when <code>created &lt;= 1</code>. The invariant <code>created &lt; 2</code> passes. The invariant <code>created != 2</code> fails, because it is true for <code>created == 3</code>.</p>
 <p><strong>The counterexample.</strong> TLC reports a trace of 6 states (in this small model, repeated runs print the same trace): <code>serviceReserves</code>, <code>providerCreatesReplyLost</code>, <code>timeoutFires</code>, <code>serviceReserves</code>, <code>providerCreates</code>, ending with <code>created = 2</code>. It is the trace shown above. TLC numbers states from 1, <code>quint run</code> from 0. A <code>quint run</code> trace can be longer, because the simulator picks actions at random.</p>
 </details></section>
 
@@ -162,7 +175,7 @@ invariant emptyBelowTen = (balance &lt; 10) implies (balance == 0)
 
 
 
-<p><strong>Why <code>Unknown</code> and not <code>Idle</code>.</strong> A timeout means that no reply arrived. It does not tell you whether the provider created the resource. <code>Idle</code> claims that nothing was created. <code>Unknown</code> records only what the service instances actually know.</p>
+<p><strong>Why <code>Unknown</code> and not <code>Idle</code>.</strong> A timeout means that no reply arrived. It does not tell you whether the provider created the resource. The phase <code>Idle</code> claims that nothing was created. The phase <code>Unknown</code> records only what the service instances actually know.</p>
 <figure class="fsm"><svg viewBox="0 0 640 270" role="img" aria-label="Busy split by waiting: timeout is possible from both"><defs><marker id="fsm5-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="fsm5-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="fsm5-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="e " d="M132.0,60.0 Q200.0,60.0 238.2,60.0" marker-end="url(#fsm5-a)"/><path class="e " d="M381.8,60.0 Q430.0,60.0 507.6,60.0" marker-end="url(#fsm5-a)"/><path class="e " d="M310.0,83.0 Q310.0,137.5 310.0,192.0" marker-end="url(#fsm5-a)"/><path class="e new" d="M386.0,215.0 Q430.0,215.0 507.6,215.0" marker-end="url(#fsm5-n)"/><path class="e risk" d="M345.6,83.0 Q430.0,137.5 523.7,198.0" marker-end="url(#fsm5-b)"/><path class="e" d="M18,60 L46,60" marker-end="url(#fsm5-a)"/><g class="n "><rect x="48" y="43" width="84" height="34" rx="8"/><text x="90" y="65" text-anchor="middle">Idle</text></g><g class="n "><rect x="238.2" y="37" width="143.60000000000002" height="46" rx="8"/><text x="310" y="56" text-anchor="middle">Busy</text><text class="sub" x="310" y="74" text-anchor="middle">waiting = true</text></g><g class="n "><rect x="234" y="192" width="152" height="46" rx="8"/><text x="310" y="211" text-anchor="middle">Busy</text><text class="sub" x="310" y="229" text-anchor="middle">waiting = false</text></g><g class="n "><rect x="507.6" y="43" width="84.80000000000001" height="34" rx="8"/><text x="550" y="65" text-anchor="middle">Created</text></g><g class="n new"><rect x="507.6" y="198" width="84.80000000000001" height="34" rx="8"/><text x="550" y="220" text-anchor="middle">Unknown</text></g><text class="lbl " x="192.6" y="54.0" text-anchor="middle"><tspan x="192.6" dy="0">serviceReserves</tspan></text><text class="lbl " x="437.4" y="39.0" text-anchor="middle"><tspan x="437.4" dy="0">providerCreates</tspan><tspan x="437.4" dy="15">created+1</tspan></text><text class="lbl " x="240.0" y="124.5" text-anchor="middle"><tspan x="240.0" dy="0">providerCreatesReplyLost</tspan><tspan x="240.0" dy="15">created+1</tspan></text><text class="lbl new" x="438.4" y="209.0" text-anchor="middle"><tspan x="438.4" dy="0">timeoutFires</tspan></text><text class="lbl risk" x="472.3" y="112.0" text-anchor="middle"><tspan x="472.3" dy="0">timeoutFires</tspan><tspan x="472.3" dy="15">nothing created</tspan></text></svg><figcaption><strong>Why the guard of <code>timeoutFires</code> does not test <code>waiting</code>.</strong> Here <code>Busy</code> is split by the value of <code>waiting</code>. The service&#39;s timer fires after a fixed time without a reply, and the service cannot see <code>waiting</code>, so <code>timeoutFires</code> leaves both boxes. With <code>waiting == false</code> in the guard, the dashed transition disappears. The model then hides a real scenario: the request was lost on the way to the provider, or the provider is slow, and the timer fires before anything is created. Every timeout would then mean &quot;created&quot;, and <code>phase&#39; = Created</code> would also keep the invariant true, although no service instance knows that.</figcaption></figure>
 
 
@@ -174,8 +187,8 @@ invariant emptyBelowTen = (balance &lt; 10) implies (balance == 0)
 
 
 
-<section class="exercise"><h3>Exercise 2.3: Reject broken variants</h3><p>An invariant that is too weak passes every model. In <code>exercises/02/mutants.qnt</code>, write the invariant <code>honest</code> so that it holds for the correct protocol and fails for three broken ones.</p>
-<p><strong>How the mutants work.</strong> A <dfn id="term-mutant">mutant</dfn> is a copy of the protocol with one bug added. The file defines four step actions. <code>step</code> is the correct protocol. <code>mutantA</code>, <code>mutantB</code> and <code>mutantC</code> each add one bug to it. You do not comment anything out or edit the actions. <code>quint verify</code> and <code>quint run</code> use the action named <code>step</code> by default, and <code>--step</code> selects a different one. A violation is the goal for each mutant: it shows that <code>honest</code> detects that bug.</p>
+<section class="exercise"><h3>Exercise 2.3: Reject broken variants</h3><p>You might think that once TLC reports <code>[ok]</code>, the job is done. Unfortunately, an invariant that is too weak passes every model, including broken ones. So we also want to see the invariant fail when the protocol is wrong. In <code>exercises/02/mutants.qnt</code>, you write the invariant <code>honest</code> so that it holds for the correct protocol and fails for three broken ones.</p>
+<p><strong>How the mutants work.</strong> A <dfn id="term-mutant">mutant</dfn> is a copy of the protocol with one bug added. The file defines four step actions. The action <code>step</code> is the correct protocol, and <code>mutantA</code>, <code>mutantB</code> and <code>mutantC</code> each add one bug to it. You do not comment anything out or edit the actions. The commands <code>quint verify</code> and <code>quint run</code> use the action named <code>step</code> by default, and <code>--step</code> selects a different one. For each mutant, a violation is what you want to see: it shows that <code>honest</code> detects that bug.</p>
 <p><strong>Language reference</strong> (<a href="https://quint.sh/docs/builtin">built-in operators</a>):</p>
 <div class="scroll"><table>
 <thead>
@@ -197,7 +210,7 @@ invariant emptyBelowTen = (balance &lt; 10) implies (balance == 0)
 <td>at least one line is true</td>
 </tr>
 </tbody></table></div>
-<p><code>implies</code> checks <code>q</code> only in states where <code>p</code> holds. In the other states it is true. That makes it the usual way to write &quot;whenever the system is in situation <code>p</code>, <code>q</code> must hold&quot;. Comparisons bind tighter than <code>implies</code>, so no parentheses are needed. Example for a bank account with an overdraft option:</p>
+<p>The operator <code>implies</code> checks <code>q</code> only in states where <code>p</code> holds. In the other states it is true. That makes it the usual way to write &quot;whenever the system is in situation <code>p</code>, <code>q</code> must hold&quot;. Comparisons bind tighter than <code>implies</code>, so you need no parentheses. Here is an example for a bank account with an overdraft option:</p>
 <pre><code class="language-quint">// a negative balance is allowed only with an overdraft, and never below -100
 invariant overdraftRules = and {
   balance &lt; 0 implies hasOverdraft,
@@ -240,7 +253,7 @@ invariant overdraftRules = and {
   phase != Created implies created == 0,
 }
 </code></pre>
-<p><strong>Idea.</strong> <code>phase</code> is what the database claims. <code>created</code> is what the provider actually did. A correct protocol keeps the two consistent in both directions:</p>
+<p><strong>Idea.</strong> The variable <code>phase</code> is what the database claims. The variable <code>created</code> is what the provider actually did. A correct protocol keeps the two consistent in both directions:</p>
 <ul>
 <li>If the database says <code>Created</code>, exactly one resource exists.</li>
 <li>If the database says anything else (<code>Idle</code>, <code>Busy</code> or <code>Failed</code>), no resource exists.</li>
@@ -299,7 +312,7 @@ invariant overdraftRules = and {
 <td>caught</td>
 </tr>
 </tbody></table></div>
-<p><code>created &lt;= 1</code> only detects a second resource. <code>serviceFakesSuccess</code> and <code>serviceFakesFailure</code> create at most one, so both pass. The one-line <code>implies</code> checks only states where the database says <code>Created</code>. <code>serviceFakesFailure</code> ends in <code>Failed</code>, which is a final state, so the run never reaches <code>Created</code> and the line is never false. The second line of <code>honest</code> is the one that catches B.</p>
+<p>The invariant <code>created &lt;= 1</code> only detects a second resource. The mutants <code>serviceFakesSuccess</code> and <code>serviceFakesFailure</code> create at most one, so both pass. The one-line <code>implies</code> checks only states where the database says <code>Created</code>. The mutant <code>serviceFakesFailure</code> ends in <code>Failed</code>, which is a final state, so the run never reaches <code>Created</code> and the line is never false. The second line of <code>honest</code> is the one that catches B.</p>
 <p><strong>Other correct answers.</strong> This is not the only invariant that passes. For example:</p>
 <pre><code class="language-quint">invariant honest = and {
   phase == Created implies created == 1,
