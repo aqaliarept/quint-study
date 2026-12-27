@@ -9,12 +9,12 @@ quint typecheck f.qnt                          # syntax, types, missing updates
 quint run f.qnt                                # sample traces, check invariants, count observations
 quint run f.qnt --invariant='x <= 1'           # check any expression
 quint run f.qnt --observation=name             # show one trace that reaches it
-quint run f.qnt --step=unsafeStep              # use another step action
+quint run f.qnt --step=otherStep              # use another step action
 quint run f.qnt --max-steps=50 --seed=0x2f     # longer traces; replay a trace
 quint test fTest.qnt                           # every run named ...Test
 quint verify f.qnt --backend=tlc               # every reachable state (Java 21)
 quint verify f.qnt --backend=tlc --invariant=i # check only invariant i
-quint verify f.qnt --backend=tlc --step=unsafeStep --invariant=i   # another step action
+quint verify f.qnt --backend=tlc --step=otherStep --invariant=i   # another step action
 quint verify f.qnt --backend=tlc --temporal=p --no-invariant   # liveness only, skip the invariants
 quint verify f.qnt --backend=tlc --observation=name  # [observed] and a trace, or [not observed]: unreachable
 quint -r f.qnt::moduleName                     # REPL
