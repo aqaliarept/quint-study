@@ -49,7 +49,7 @@ module msgs {
     provider' = {
       ...provider,
       deliveries: provider.deliveries + 1,
-      created: provider.created + 1,     // TODO: the provider ignores the key
+      created: provider.created + 1,     // TODO
     },
 //E
     network' = { msgs: network.msgs.union(Set(CreateOk(k))) },

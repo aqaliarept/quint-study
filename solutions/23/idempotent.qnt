@@ -1,6 +1,7 @@
 // Exercises 23.1 and 23.2: an API with idempotency keys.
 // Like EC2's ClientToken: the provider remembers keys and creates one resource
 // per distinct key. Now Unknown may be retried automatically.
+// 23.1: write serviceRetries. 23.2: choose the key fields.
 // Run: ./check 23.1   then   ./check 23.2
 module idempotent {
   type Phase = Idle | Busy | Unknown | Created
@@ -10,8 +11,7 @@ module idempotent {
   var network: { inFlight: Set[Key] }     // a key may be re-sent, so this is a set of keys
   var provider: { resources: Set[Key] }   // one resource per distinct key
 
-  // 23.1: which of these may the key depend on? Put 0 in the fields that must
-  // NOT influence it. Everything that stays changes the key between retries.
+  // 23.2: which of these fields belong in the key? Put 0 in a field that you leave out.
   pure def keyFor(operation: str, epoch: int, attempt: int): Key =
     { operation: operation, epoch: 0, attempt: 0 }
 
@@ -69,7 +69,7 @@ module idempotent {
     provider' = provider,
   }
 
-  // 23.2: a service instance does not know the outcome, so it sends the request again
+  // 23.1: a service instance does not know the outcome, so it sends the request again
   // with the key that keyFor gives for this new attempt. The model allows at
   // most 3 attempts.
   action serviceRetries = all {
