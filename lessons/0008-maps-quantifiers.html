@@ -11,6 +11,7 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 8 of 27</p>
 <h1>Maps, quantifiers and if-else</h1>
 <p><em>After this lesson you can keep one value per participant in a map, state properties about all of them, and let one action choose its effect with if and else.</em></p>
+<p>From lesson 9 on, every service instance has its own state. To store it and to state properties about all instances, we need maps and quantifiers, and both take lambdas.</p>
 <h2>Lambdas</h2>
 <p>A <dfn id="term-lambda">lambda</dfn> is an operation without a name. It takes a parameter and returns a value:</p>
 <pre><code class="language-quint">x =&gt; x + 1          // takes x and returns x + 1
@@ -18,7 +19,7 @@ _ =&gt; 0              // returns 0 for any argument
 </code></pre>
 <p>The name <code>_</code> stands for a parameter that the lambda does not use. In this lesson we never call a lambda on its own. We pass it to an operation, which applies it to elements of a set or keys of a map.</p>
 <h2>Maps</h2>
-<p>Let&#39;s say we want to keep one value for each participant: a vote for each voter, or, from lesson 9 on, a state for each service instance. For that you use a <dfn id="term-map">map</dfn>, which assigns a value to each key. The type <code>int -&gt; int</code> is a map from integers to integers.</p>
+<p>A <dfn id="term-map">map</dfn> keeps one value for each participant, such as a vote for each voter or a state for each service instance. It assigns a value to each key. The type <code>int -&gt; int</code> is a map from integers to integers.</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -87,7 +88,7 @@ action voteTwoForOne = all {
 Voters.forall(v =&gt; ballot.get(v) != 0)     // every voter has voted
 </code></pre>
 <p>On an empty set, <code>forall</code> is true and <code>exists</code> is false.</p>
-<p>Quantifiers nest. Let&#39;s say we want to know whether some option got every vote. You write:</p>
+<p>Quantifiers nest. To ask whether some option got every vote, put a <code>forall</code> inside an <code>exists</code>:</p>
 <pre><code class="language-quint">Options.exists(o =&gt; Voters.forall(v =&gt; ballot.get(v) == o))
 </code></pre>
 <p>In plain English: there is an option <code>o</code> such that every voter chose <code>o</code>. The inner lambda can use <code>o</code> from the outer one.</p>
@@ -110,14 +111,14 @@ action reopen = s&#39; = opened
   else if (n == 0) 0
   else 1
 </code></pre>
-<p>The branches can also be actions. Then the whole <code>if</code> is an action, and the branch whose condition holds decides the next state. Let&#39;s say a voter who has not voted chooses option 1, and a voter who has voted does nothing:</p>
+<p>The branches can also be actions. Then the whole <code>if</code> is an action, and the branch whose condition holds decides the next state. In this action a voter who has not voted chooses option 1, and a voter who has voted does nothing:</p>
 <pre><code class="language-quint">action voteOneOrSkip(v) =
   if (ballot.get(v) == 0) ballot&#39; = ballot.set(v, 1)   // voter v chooses option 1
   else ballot&#39; = ballot                                // voter v has voted: nothing changes
 </code></pre>
 <p>You might think that an <code>if</code> works like a guard. The difference shows when the condition is false. The action <code>voteTwoForOne</code> above has the guard <code>ballot.get(2) == 0</code>: once voter 2 has voted, the action cannot run. The action <code>voteOneOrSkip(v)</code> can run in every state, and its condition only chooses what it does. Each branch must assign every variable, because either branch can be the one that runs.</p>
 <h2>The step that changes nothing</h2>
-<p>The action <code>s&#39; = s</code> changes nothing. As a branch of <code>step</code> it lets the system stay in any state, so a <code>quint run</code> trace does not stop when no other action is enabled. In the vote, nothing else is enabled after the vote closes. The checks in this course give the same results without it: TLC, as used here, does not report a state without an enabled action as an error.</p>
+<p>The action <code>s&#39; = s</code> changes nothing. As a branch of <code>step</code> it lets the system stay in any state, so a <code>quint run</code> trace does not stop when no other action is enabled. In the vote, nothing else is enabled after the vote closes. TLC, as used here, does not treat a state without an enabled action as an error, so the checks give the same results with or without this branch.</p>
 <h2>Casting a vote</h2>
 <p>Now let&#39;s put the pieces together. In <code>exercises/08/votes.qnt</code> the state has two fields: <code>ballot</code>, the map from voter to option, and <code>open</code>, which is true while the vote accepts ballots. The action <code>step</code> picks a voter and an option with two <code>nondet</code> lines and also contains <code>close</code>, <code>reopen</code> and <code>s&#39; = s</code>.</p>
 <section class="exercise"><h3>Exercise 8.1: Cast a vote</h3><ol>
@@ -153,7 +154,7 @@ action castVote(v, o) = all {
   s&#39; = { ...s, ballot: s.ballot.set(v, o) },
 }
 </code></pre>
-<p><strong>Idea.</strong> The lambda <code>_ =&gt; 0</code> gives every key of <code>Voters</code> the value 0. The call <code>get</code> reads the voter&#39;s current value, and 0 means &quot;not voted&quot;. The call <code>set</code> returns the map with one changed entry, and the spread <code>...s</code> keeps <code>open</code>. The guard <code>not(hasVoted(v))</code> makes each voter vote at most once. TLC reports <code>[ok]</code> for <code>validBallots</code>. The vote can still close early, because <code>close</code> does not check anything yet. Exercise 8.2 fixes that.</p>
+<p><strong>Idea.</strong> The lambda <code>_ =&gt; 0</code> gives every key of <code>Voters</code> the value 0. The call <code>get</code> reads the voter&#39;s current value, and 0 means &quot;not voted&quot;. The call <code>set</code> returns the map with one changed entry, and the spread <code>...s</code> keeps <code>open</code>. The guard <code>not(hasVoted(v))</code> makes each voter vote at most once. TLC reports <code>[ok]</code> for <code>validBallots</code>.</p>
 <p><strong>What the check tests.</strong> The action <code>init</code> gives the map <code>Map(1 -&gt; 0, 2 -&gt; 0, 3 -&gt; 0)</code> and an open vote. A scenario test: after <code>castVote(1, 2)</code>, voter 1 has option 2 and voter 2 has not voted, and a second vote by voter 1 fails. The command <code>quint run</code> must reach a state where every voter has voted. TLC checks <code>validBallots</code>.</p>
 </details></section>
 
@@ -197,18 +198,17 @@ action castVote(v, o) = all {
 
 observation unanimous = Options.exists(o =&gt; Voters.forall(v =&gt; s.ballot.get(v) == o))
 </code></pre>
-<p><strong>Before the fix.</strong> TLC reports <code>[violation]</code>: the action <code>close</code> runs before every voter has voted, so the closed state has a 0 in <code>ballot</code>, for example <code>&lt;&lt;0, 0, 0&gt;&gt;</code> after one step, or <code>&lt;&lt;1, 0, 0&gt;&gt;</code> after <code>castVote(1, 1)</code>.</p>
+<p><strong>Before the fix.</strong> The closed state <code>&lt;&lt;0, 0, 0&gt;&gt;</code> is reached after one step, and <code>&lt;&lt;1, 0, 0&gt;&gt;</code> after <code>castVote(1, 1)</code>.</p>
 <p><strong>Idea.</strong> The quantifier <code>forall</code> over <code>Voters</code> with <code>hasVoted</code> states &quot;every voter has voted&quot;. The observation <code>unanimous</code> needs two quantifiers in this order: there is one option <code>o</code>, and every voter chose that <code>o</code>. With the order swapped, the expression only says that every voter chose some option, which is also true for a split vote:</p>
 <pre><code class="language-quint">Voters.forall(v =&gt; Options.exists(o =&gt; s.ballot.get(v) == o))
 </code></pre>
-<p>After the fix TLC reports <code>[ok]</code>. For <code>unanimous</code> it prints a trace in which all three voters choose the same option.</p>
 <p><strong>What the check tests.</strong> The action <code>close</code> fails while a voter has not voted, and works after all three have voted. A random probe step puts any possible map into <code>ballot</code>, to check that <code>unanimous</code> is true exactly when all voters chose option 1 or all chose option 2. The command <code>quint run</code> must reach <code>unanimous</code>. TLC checks <code>closedMeansAllVoted</code>.</p>
 </details></section>
 
 
 
 <h2>Starting again</h2>
-<p>Finally, let&#39;s allow a closed vote to start over, using a <code>def</code> that returns a whole state.</p>
+<p>Finally, we allow a closed vote to start over, with a <code>def</code> that returns a whole state.</p>
 <section class="exercise"><h3>Exercise 8.3: Reopen the vote</h3><p>A closed vote can be reopened as a new vote.</p>
 <ol>
 <li><p>Write the definition <code>fresh</code>: the whole state of a new vote, with every ballot back to 0 and the vote open.</p>
@@ -235,7 +235,7 @@ action reopen = all {
   s&#39; = fresh,
 }
 </code></pre>
-<p><strong>Idea.</strong> The definition <code>fresh</code> returns a whole state, so <code>reopen</code> assigns it as <code>s&#39; = fresh</code>. It writes every field, so it needs no spread. A reopened vote is the same state as the initial one, so <code>reopen</code> adds no new state, and TLC reports <code>[ok]</code>.</p>
+<p><strong>Idea.</strong> The definition <code>fresh</code> returns a whole state, so <code>reopen</code> assigns it as <code>s&#39; = fresh</code>. It writes every field, so it needs no spread.</p>
 <p><strong>What the check tests.</strong></p>
 <ul>
 <li><p>After one vote, <code>fresh</code> is the following record:</p>
@@ -253,7 +253,7 @@ action reopen = all {
 
 
 
-<div class="quiz"><p><strong>After <code>m&#39; = m.set(1, 5)</code>, what is <code>m.get(2)</code> in the new state?</strong></p><button type="button" data-ok>Its value from before</button><button type="button">Zero, the default value</button><button type="button">Undefined after the update</button><p class="why" role="status"><code>set</code> changes the value of one key. All other keys keep their values.</p></div>
+<div class="quiz"><p><strong>After <code>m&#39; = m.set(1, 5)</code>, what is <code>m.get(2)</code> in the new state?</strong></p><button type="button" data-ok>Its value from before</button><button type="button">Zero, the default value</button><button type="button">Undefined after the update</button><p class="why" role="status">The operation <code>set</code> changes the value of one key. All other keys keep their values.</p></div>
 
 
 
