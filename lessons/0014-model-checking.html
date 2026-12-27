@@ -99,7 +99,7 @@
 
 
 <section class="exercise"><h3>Exercise 14.2: Bound the state space</h3><p>The model in <code>exercises/14/bounded.qnt</code> has infinitely many states. One guard that uses the constant <code>MaxEpoch</code> fixes this. The module <code>bounded3</code> at the end of the file sets <code>MaxEpoch</code> to 3.</p>
-<p>The model is the lease with the epoch of lesson 12, without its bound, with the variables <code>coordination</code> and <code>instances</code> and the actions <code>instanceRequestsLease(p)</code> and <code>leaseExpires</code>. It makes these assumptions:</p>
+<p>The model is the lease with the epoch of lesson 12, without its bound, with the variables <code>coordination</code> and <code>instances</code> and the actions <code>instanceRequestsLease(p)</code>, <code>leaseExpires</code> and <code>stay</code>, the step that changes nothing. It makes these assumptions:</p>
 <ul>
 <li>two service instances, and the coordination service: a request for the free lease gets it with the next epoch, the owner renews, and any other request is refused and sets <code>localEpoch</code> to 0;</li>
 <li>an expiry changes only the coordination service, and the old leader keeps its <code>localEpoch</code>;</li>
@@ -143,7 +143,7 @@
     instances&#39; = instances.set(p, { localEpoch: 0 }),
   }
 </code></pre>
-<p><strong>Where the guard goes.</strong> The action <code>instanceRequestsLease</code> is the only action that increases <code>coordination.epoch</code>, and only in its first branch, so the guard goes there. You might put it in front of the whole <code>if</code> instead. That also bounds the epoch, but it stops the refusals once the bound is reached. The actions <code>leaseExpires</code> and <code>stay</code> copy the epoch unchanged.</p>
+<p><strong>Where the guard goes.</strong> The action <code>instanceRequestsLease</code> is the only action that increases <code>coordination.epoch</code>, and only in its first branch, so the guard goes there. A guard in front of the whole <code>if</code> also bounds the epoch, but it stops the refusals once the bound is reached. The actions <code>leaseExpires</code> and <code>stay</code> copy the epoch unchanged.</p>
 <ul>
 <li>Without the guard, <code>instanceRequestsLease</code> and <code>leaseExpires</code> can alternate forever. Every round produces states with a new <code>epoch</code> value, so TLC never runs out of new states.</li>
 <li>With the guard, <code>epoch</code> stays in 0..3, <code>owner</code> in 0..2 and each <code>localEpoch</code> value in 0..3, so the number of states is finite.</li>
@@ -196,7 +196,7 @@
 
 
 
-<div class="quiz"><p><strong>Recall: what is a zombie leader?</strong></p><button type="button" data-ok>A service instance with outdated epoch</button><button type="button">A service instance that just crashed</button><button type="button">A service instance without a lease</button><p class="why" role="status">It is running and acts on an outdated epoch. A crashed service instance cannot do harm.</p></div>
+<div class="quiz"><p><strong>Recall: what is a zombie leader?</strong></p><button type="button" data-ok>A service instance with outdated epoch</button><button type="button">A service instance that just crashed</button><button type="button">A service instance without a lease</button><p class="why" role="status">It is running and acts on an outdated epoch. A crashed service instance sends no new requests.</p></div>
 
 
 
