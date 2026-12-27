@@ -11,12 +11,15 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 6 of 27</p>
 <h1>Atomicity: splitting the network call</h1>
 <p><em>After this lesson you can explain why a network call modelled as one action can hide bugs, and model the call as a sequence of atomic actions that exposes them.</em></p>
-<p><strong>Atomicity.</strong> In Quint an action is <dfn id="term-atomic">atomic</dfn>: it happens completely or not at all. Quint takes one action in each step, so other actions run only before or after it. A model that takes &quot;send, create and read the reply&quot; as one action therefore assumes that no crash, timeout or failover can happen between those events. In the real system they can, so the merged action hides the <dfn id="term-race-condition">races</dfn> you need to find: bugs that appear only when events happen in a particular order.</p>
-<p><strong>Fix.</strong> Split the request into its stages, and model each move from one stage to the next as a separate action. Other actions, such as a timeout, can then run between two stages.</p>
-<p><strong>Request identifiers.</strong> Several requests for the same resource can be under way at the same time, for example a first attempt and a retry after a timeout. When a reply arrives, the service must know which request it answers. So each request carries a <dfn id="term-request-identifier">request identifier</dfn>, a value that names this request, and the provider returns the identifier in its reply.</p>
-<p>In the service that this course models, the request identifier is the resource together with a number. The number comes from a counter in the resource record. It starts at 0 and counts the create requests for that resource only. The counter is stored in the database, because the database keeps it across restarts of the service.</p>
+<h2>One call, one action?</h2>
+<p>When our service creates a resource, three things happen: the service sends a create request, the provider creates the resource, and the service reads the reply. The simplest model puts all three into one action. It is short, it is easy to read, and for a first model it does the job.</p>
+<p>The trouble is what such an action assumes. In Quint an action is <dfn id="term-atomic">atomic</dfn>: it happens completely or not at all. Quint takes one action in each step, so other actions run only before or after it. A model that takes &quot;send, create and read the reply&quot; as one action therefore assumes that no crash, timeout or failover can happen between those events. In the real system they can. The merged action hides exactly the <dfn id="term-race-condition">races</dfn> we are looking for: bugs that appear only when events happen in a particular order.</p>
+<p>So in this lesson we split the request into its stages, and we model each move from one stage to the next as a separate action. Other actions, such as a timeout, can then run between two stages.</p>
+<h2>Which request does a reply answer?</h2>
+<p>Several requests for the same resource can be under way at the same time, for example a first attempt and a retry after a timeout. When a reply arrives, the service has to know which of them it answers. So each request carries a <dfn id="term-request-identifier">request identifier</dfn>, a value that names this request, and the provider returns the identifier in its reply.</p>
+<p>In our service, the request identifier is the resource together with a number. The number comes from a counter in the resource record. It starts at 0 and counts the create requests for that resource only. We store the counter in the database, because the database keeps it across restarts of the service.</p>
 <p>A create request starts with a <dfn id="term-transaction">transaction</dfn> in the database: a unit of work that the database applies completely or not at all. The transaction marks the resource record <code>Busy</code>, increases the counter and returns the new value. The database runs two transactions that change the same resource record one after the other, so two create requests never get the same number. A transaction takes effect when the database <dfn id="term-commit">commits</dfn> it, which means that the database confirms its changes as final. A retry runs the transaction again and gets the next number.</p>
-<p>This lesson works with a single resource, so the resource part is the same in every request identifier, and the model keeps only the number. This number is called a <dfn id="term-token">token</dfn>: the permission to send one create request, used only once. In the model a token is an <code>int</code>, the value of <code>database.counter</code> that the transaction returned. Lesson 27 has several resources, and there a request identifier is a record of the resource and the token.</p>
+<p>In this lesson we work with a single resource. The resource part is then the same in every request identifier, and the model keeps only the number. We call this number a <dfn id="term-token">token</dfn>: the permission to send one create request, used only once. In the model a token is an <code>int</code>, the value of <code>database.counter</code> that the transaction returned. Lesson 27 has several resources, and there a request identifier is a record of the resource and the token.</p>
 <figure class="fsm seq"><svg viewBox="0 0 640 342" role="img" aria-label="Token 1 from the database transaction to the confirmation"><defs><marker id="seq0-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="seq0-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="seq0-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="life" d="M120,44 L120,332"/><g class="n"><rect x="72" y="10" width="96" height="34" rx="8"/><text x="120" y="32" text-anchor="middle">Database</text></g><path class="life" d="M320,44 L320,332"/><g class="n"><rect x="272" y="10" width="96" height="34" rx="8"/><text x="320" y="32" text-anchor="middle">Service</text></g><path class="life" d="M520,44 L520,332"/><g class="n"><rect x="472" y="10" width="96" height="34" rx="8"/><text x="520" y="32" text-anchor="middle">Provider</text></g><path class="e " d="M317,92 L124,92" marker-end="url(#seq0-a)"/><text class="lbl " x="220" y="84" text-anchor="middle">mark resource record Busy, counter + 1</text><path class="e " d="M123,142 L316,142" marker-end="url(#seq0-a)"/><text class="lbl " x="220" y="134" text-anchor="middle">token 1</text><path class="e " d="M323,192 L516,192" marker-end="url(#seq0-a)"/><text class="lbl " x="420" y="184" text-anchor="middle">create, request 1</text><path class="e " d="M517,242 L324,242" marker-end="url(#seq0-a)"/><text class="lbl " x="420" y="234" text-anchor="middle">created, request 1</text><path class="e " d="M317,292 L124,292" marker-end="url(#seq0-a)"/><text class="lbl " x="220" y="284" text-anchor="middle">request 1: resource record Created</text></svg><figcaption><strong>Token 1 in use.</strong></figcaption></figure>
 
 
@@ -27,7 +30,8 @@
 
 
 
-<p><strong>The state.</strong> The model has one variable for each part on the map above. Each variable is a record of the values that this part holds.</p>
+<h2>The model</h2>
+<p>We keep one variable for each part on the map above. Each variable is a record of the values that this part holds.</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -57,7 +61,7 @@
 <td><code>created</code>: the resources that it made</td>
 </tr>
 </tbody></table></div>
-<p>Each action is one event at one part of the system: it changes the variable of that part, and the variable <code>network</code> when the part sends or receives a message. For example, the action in which the service sends request <code>t</code> changes the service and the network:</p>
+<p>Each action is one event at one part of the system. It changes the variable of that part, and the variable <code>network</code> when the part sends or receives a message. Let&#39;s say the service sends request <code>t</code>. That action changes the service and the network:</p>
 <pre><code class="language-quint">database&#39; = database,
 service&#39; = { ready: service.ready.exclude(Set(t)) },
 network&#39; = {
@@ -67,8 +71,9 @@ network&#39; = {
 provider&#39; = provider,
 </code></pre>
 <p>The spread <code>...network</code> copies <code>ok</code>. The record <code>service</code> has only one field, so the update writes it completely.</p>
-<p><strong>Where a request is.</strong> The model has one set of tokens for each stage: <code>service.ready</code>, <code>network.inFlight</code> and <code>network.ok</code>.</p>
-<aside class="example"><p class="example-title">Example: Request 1 through the stages</p><p>Request 1 moves through them like this:</p>
+<h3>Where is a request?</h3>
+<p>To know where a request is, we keep one set of tokens for each stage: <code>service.ready</code>, <code>network.inFlight</code> and <code>network.ok</code>.</p>
+<aside class="example"><p class="example-title">Example: Request 1 through the stages</p><p>Here is request 1 on its way through them:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -107,7 +112,7 @@ provider&#39; = provider,
 
 
 
-<p>A token is in at most one set at a time, and exercise 6.1 states this as an invariant. Each set means:</p>
+<p>A token is in at most one set at a time; exercise 6.1 states this as an invariant. The sets mean the following:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -136,15 +141,15 @@ provider&#39; = provider,
 <pre><code class="language-quint">type Msg = CreateRequest(int) | CreateOk(int) | CreateFailed(int)
 var msgs: Set[Msg]
 </code></pre>
-<p>This course splits that set by message type: <code>network.inFlight</code> holds the create requests and <code>network.ok</code> the success replies, and lesson 7 adds <code>network.failed</code> for refusals. The tokens in <code>service.ready</code> are in the memory of the service, and the network does not hold them. The split needs only sets of numbers; types like <code>Msg</code> come in lesson 16. Both forms describe the same states.</p>
-<p>Many published specs keep a message after it is received, which also models duplicate delivery. Here the receiving action usually removes it, so that the model decides each time whether a message can arrive again. Lesson 7 keeps a refusal after it is read, so the same refusal can be delivered twice. <a href="0023-idempotency.html">Lesson 23</a>, section <em>Optional: a network that keeps messages</em>, keeps every message.</p>
+<p>We split that set by message type: <code>network.inFlight</code> holds the create requests and <code>network.ok</code> the success replies, and lesson 7 adds <code>network.failed</code> for refusals. The tokens in <code>service.ready</code> are in the memory of the service, and the network does not hold them. The split needs only sets of numbers; types like <code>Msg</code> come in lesson 16. Both forms describe the same states.</p>
+<p>Many published specs keep a message after it is received, which also models duplicate delivery. In our models the receiving action usually removes it, so that each model decides whether a message can arrive again. Lesson 7 keeps a refusal after it is read, so the same refusal can be delivered twice. <a href="0023-idempotency.html">Lesson 23</a>, section <em>Optional: a network that keeps messages</em>, keeps every message.</p>
 </aside>
 
 
 
 
 
-<aside class="callout"><p class="callout-title">Simplification: each action is one step</p><p>The model takes each action as one atomic step. In the real system, each of these steps consists of several events:</p>
+<aside class="callout"><p class="callout-title">Simplification: each action is one step</p><p>Even the split model takes each action as one atomic step. In the real system, each of these steps consists of several events:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -179,9 +184,11 @@ var msgs: Set[Msg]
 
 
 
+<h3>Steps that no real system can take</h3>
 <p>The provider and the database are separate systems, and no transaction spans both. A step that changes <code>provider</code> together with <code>database</code> or <code>service</code> therefore assumes something that the real system cannot do. The models of lessons 1 and 2 have such a step: their <code>providerCreates</code> sets the phase <code>Created</code> in the resource record and increases <code>created</code> at the provider at once. The model that exercise 6.2 starts from has one too, <code>serviceCallsProvider</code>. The split models of this lesson have none.</p>
-<p><strong>What the service can read.</strong> The value <code>provider.created</code> counts the resources that exist at the provider. The real service cannot read it; it learns about the provider only from replies. So no guard of an action of the service reads <code>provider.created</code>, and only invariants use it (the comment <code>never used in a guard</code> in lesson 4 states the same rule). Lesson 21 adds one exception: an action that stands for an explicit query to the provider may read what that query returns.</p>
-<p><strong>Model assumptions.</strong> The models of this lesson assume:</p>
+<h3>What the service can read</h3>
+<p>The value <code>provider.created</code> counts the resources that exist at the provider. The real service cannot read it; it learns about the provider only from replies. So no guard of an action of the service reads <code>provider.created</code>, and only invariants use it (the comment <code>never used in a guard</code> in lesson 4 states the same rule). Lesson 21 adds one exception: an action that stands for an explicit query to the provider may read what that query returns.</p>
+<p>We make these assumptions in the models of this lesson:</p>
 <ul>
 <li>one resource, so one resource record;</li>
 <li>one service: the variable <code>service</code> holds its memory, and <code>service.ready</code> holds the tokens that it has not sent yet;</li>
@@ -190,7 +197,8 @@ var msgs: Set[Msg]
 <li>every request reaches the provider and every reply arrives (lesson 7 adds the faults);</li>
 <li>the database issues at most 3 tokens in exercise 6.1 and at most 2 in exercise 6.2, so that the model has finitely many states.</li>
 </ul>
-<h2>Exercises</h2>
+<h2>Moving a token from stage to stage</h2>
+<p>Let&#39;s build the stages first, without any faults, and check that a token is never in two places at once.</p>
 <section class="exercise"><h3>Exercise 6.1: Token transitions</h3><p>In <code>exercises/06/soup.qnt</code> the state has the variables <code>database</code>, <code>service</code>, <code>network</code> and <code>provider</code> of the table above.</p>
 <div class="scroll"><table>
 <thead>
@@ -260,15 +268,15 @@ invariant singleUse = and {
   network.inFlight.intersect(network.ok) == Set(),
 }
 </code></pre>
-<p><strong>Idea.</strong> Each action moves token <code>t</code> from one set to the next: the guard requires <code>t</code> in the source set, and the update removes it there and adds it to the target set. Because <code>serviceSends(t)</code> removes <code>t</code> from <code>service.ready</code>, a second <code>serviceSends(t)</code> is disabled, so each token is sent at most once. The action <code>providerCreates(t)</code> requires <code>t</code> in <code>network.inFlight</code>, so the provider creates nothing for a token that was never sent. The update of <code>providerCreates</code> writes the whole <code>network</code> record, because it changes both of its fields. <code>singleUse</code> states that no token is in two sets at once, with one line for each of the three pairs.</p>
+<p><strong>Idea.</strong> Each action moves token <code>t</code> from one set to the next: the guard requires <code>t</code> in the source set, and the update removes it there and adds it to the target set. Because <code>serviceSends(t)</code> removes <code>t</code> from <code>service.ready</code>, a second <code>serviceSends(t)</code> is disabled, so each token is sent at most once. The action <code>providerCreates(t)</code> requires <code>t</code> in <code>network.inFlight</code>, so the provider creates nothing for a token that was never sent. The update of <code>providerCreates</code> writes the whole <code>network</code> record, because it changes both of its fields. The invariant <code>singleUse</code> states that no token is in two sets at once, with one line for each of the three pairs.</p>
 <p><strong>What the check tests.</strong> Four scenario tests for <code>serviceSends</code> and <code>providerCreates</code>, <code>singleUse</code> on the model, and three broken steps. Each broken step puts token 1 into one pair of sets, starting from the initial state where all sets are empty. An invariant that omits one pair passes the broken step for that pair. TLC finds 40 distinct states and reports <code>[ok]</code>.</p>
 </details></section>
 
 
 
-
-
-<section class="exercise"><h3>Exercise 6.2: Find the bug in an atomic model</h3><p>The model in <code>exercises/06/atomic.qnt</code> resets after a timeout and passes its invariant.</p>
+<h2>Is the atomic model safe?</h2>
+<p>Now let&#39;s go back to a model in which the call to the provider is one action, and add a timeout to it. When the timeout fires, the service gives up on the request and resets the resource record, so that a later attempt can start. This model passes its invariant. The question is whether that <code>[ok]</code> means what we would like it to mean.</p>
+<section class="exercise"><h3>Exercise 6.2: Find the bug in an atomic model</h3><p>The model in <code>exercises/06/atomic.qnt</code> resets after a timeout, and it passes its invariant.</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -290,7 +298,7 @@ invariant singleUse = and {
 </tr>
 </tbody></table></div>
 <ol>
-<li><p>Read <code>exercises/06/atomic.qnt</code>. Before running it, decide whether it is safe.</p>
+<li><p>Read <code>exercises/06/atomic.qnt</code>. Before you run it, decide whether you think it is safe.</p>
 </li>
 <li><p>Run random traces of the atomic model:</p>
 <pre><code class="language-bash">quint run exercises/06/atomic.qnt
@@ -364,7 +372,7 @@ action step = {
 }
 </code></pre>
 <p><strong>Why the atomic model passes.</strong> The action <code>serviceCallsProvider</code> increments <code>provider.created</code> and sets <code>database.phase</code> to <code>Created</code> in the same step. No action leaves <code>Created</code>, so <code>provider.created</code> never exceeds 1. TLC reports <code>[ok]</code>.</p>
-<p><strong>Why the split model fails.</strong> The action <code>timeoutFiresAndResets</code> clears only <code>service.ready</code>. A token that was already sent is in <code>network.inFlight</code> or <code>network.ok</code>, and <code>providerCreates</code> for it stays enabled after the reset. TLC prints a counterexample of about 7 steps, for example:</p>
+<p><strong>Why the split model fails.</strong> The action <code>timeoutFiresAndResets</code> clears only <code>service.ready</code>. A token that was already sent is in <code>network.inFlight</code> or <code>network.ok</code>, and <code>providerCreates</code> for it stays enabled after the reset. TLC prints a counterexample of about 7 steps. Here is one of them:</p>
 <ol>
 <li><code>serviceReserves</code></li>
 <li><code>serviceSends(1)</code></li>
@@ -374,9 +382,9 @@ action step = {
 <li><code>serviceSends(2)</code></li>
 <li><code>providerCreates(2)</code>, ending with <code>provider = [created |-&gt; 2]</code></li>
 </ol>
-<p>The order and length differ between runs, but every counterexample ends with two resources.
-The protocol had this bug from the start. The atomic model could not represent it, because in that model no timeout can happen between sending and creating.</p>
-<p><strong>What the check tests.</strong> After <code>serviceReserves</code>, the actions <code>serviceSends(1)</code>, <code>providerCreates(1)</code> and <code>serviceReadsSuccess(1)</code> must be three separate steps with the expected intermediate states. After <code>serviceSends(1)</code>, <code>timeoutFiresAndResets</code> must still leave token 1 in <code>network.inFlight</code>. The command <code>quint run</code> must find a state with <code>provider.created &gt; 1</code>.</p>
+<p>In words: the service sends request 1, the provider creates the resource, and only then does the timeout fire. The service resets, reserves token 2 and sends a second request, and the provider creates a second resource. The order and length differ between runs, but every counterexample ends with two resources.</p>
+<p>The protocol had this bug from the start. The atomic model could not represent it, because in that model no timeout can happen between sending and creating.</p>
+<p><strong>What the check tests.</strong> After the action <code>serviceReserves</code>, the actions <code>serviceSends(1)</code>, <code>providerCreates(1)</code> and <code>serviceReadsSuccess(1)</code> must be three separate steps with the expected intermediate states. After <code>serviceSends(1)</code>, <code>timeoutFiresAndResets</code> must still leave token 1 in <code>network.inFlight</code>. The command <code>quint run</code> must find a state with <code>provider.created &gt; 1</code>.</p>
 </details></section>
 
 
