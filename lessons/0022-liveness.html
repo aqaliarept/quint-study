@@ -63,7 +63,7 @@ State 3: Stuttering
 <li>the action <code>serviceReadsSuccess</code> stands for the whole path of the request: the provider creates the resource and a service instance reads the success reply. It is enabled in <code>Busy</code> and <code>Unknown</code>;</li>
 <li>the provider creates the resource for every request, so after <code>serviceReserves</code> the resource record stays in <code>Busy</code>, <code>Unknown</code> or <code>Created</code>;</li>
 <li>the only fault is the timeout; a lost reply is a trace in which <code>serviceReadsSuccess</code> never runs;</li>
-<li>the action <code>stay</code> changes nothing, so the model may stop changing in any state. TLC allows such a stuttering step in every state of a temporal check anyway, also in a model without <code>stay</code>: with <code>stay</code> removed from <code>step</code>, <code>noAssumptions</code> fails with the same trace. The action <code>stay</code> makes the same behaviour explicit for <code>quint run</code>, which otherwise ends a trace as soon as it reaches <code>Created</code>, where no other action is enabled;</li>
+<li>the action <code>stutter</code> changes nothing, so the model may stop changing in any state. TLC allows such a stuttering step in every state of a temporal check anyway, also in a model without <code>stutter</code>: with <code>stutter</code> removed from <code>step</code>, <code>noAssumptions</code> fails with the same trace. The action <code>stutter</code> makes the same behaviour explicit for <code>quint run</code>, which otherwise ends a trace as soon as it reaches <code>Created</code>, where no other action is enabled;</li>
 <li><strong>fairness</strong>: the action <code>progress</code> groups the steps that the service instances take on their own, <code>serviceReserves</code> and <code>timeoutFires</code>. The properties of exercise 22.1 assume weak fairness of <code>progress</code>, and of nothing else.</li>
 </ul>
 <h2>Which requests settle?</h2>
@@ -109,7 +109,7 @@ temporal createdIsFinal = always(phase == Created implies always(phase == Create
 <li>The trace ends in <code>Stuttering</code>: the system stays in <code>Unknown</code> forever.</li>
 </ol>
 <p>In <code>Unknown</code>, neither <code>serviceReserves</code> nor <code>timeoutFires</code> is enabled, so the fairness assumption requires nothing there. The action <code>serviceReadsSuccess</code> is enabled, but it has no fairness assumption, so it may never happen. If you change <code>progress</code> to <code>any { serviceReserves, serviceReadsSuccess }</code>, TLC reports <code>[ok]</code> for <code>hopeful</code>. That version, however, assumes a reply that the provider does not guarantee, so the <code>[ok]</code> tells us about a different provider.</p>
-<p><strong>The property <code>createdIsFinal</code>.</strong> In plain English: once the phase is <code>Created</code>, it stays <code>Created</code> in all later states. Only <code>stay</code> is enabled in <code>Created</code>, so TLC reports <code>[ok]</code>. This is a safety property written as a temporal formula: a single step out of <code>Created</code> is a counterexample.</p>
+<p><strong>The property <code>createdIsFinal</code>.</strong> In plain English: once the phase is <code>Created</code>, it stays <code>Created</code> in all later states. Only <code>stutter</code> is enabled in <code>Created</code>, so TLC reports <code>[ok]</code>. This is a safety property written as a temporal formula: a single step out of <code>Created</code> is a counterexample.</p>
 </details></section>
 
 

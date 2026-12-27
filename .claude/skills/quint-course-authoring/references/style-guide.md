@@ -45,15 +45,34 @@ full before you write a protocol lesson.
    >
    > After step 4, both service instances act as leader. The rule did exactly what we asked of
    > it, and we still have split-brain.
-7. **The next design**, labelled "Solution 2", presented fairly again, checked again.
+7. **The next design**, under a heading of its own (see "Naming a design"), presented fairly
+   again, checked again.
 8. **"## So what should you do?"** Advice split by purpose, grounded only in what the lesson
    showed:
    > It depends on what the leader is for. If leadership only avoids duplicated work, a lease on
    > its own is fine … If two leaders can corrupt something, you need evidence that the old one
    > has stopped …
 
-Designs are named "Solution 1", "Solution 2", "Solution 3", never "naïve", "proposal",
-"unsafe", "broken" before the reader has tested them.
+### Naming a design
+
+Never number designs ("Solution 1", "Solution 2") and never judge them before the check ("naïve",
+"proposal", "unsafe", "broken", "the fix"). Name the section after the design, as Kleppmann does
+("Protecting a resource with a lock", "Making the lock safe with fencing", "Using time to solve
+consensus"): a gerund phrase that gives the **goal and the means**, in concrete words of the
+domain. Headings name no vendor or product (no "EC2", "Kubernetes"): say "the provider", "the
+cluster"; the vendor belongs in the text.
+
+- Good: "Preventing a second create with a tag lookup", "Letting the provider deduplicate with a
+  client token", "Recording the request in a database before the call", "Waiting for the machine to
+  power off", "Numbering every request with one counter".
+- Bad: "Solution 2", "A naïve approach", "Why the tag fails", "Writing down the intent" (abstract
+  noun instead of the mechanism), "The tag" (no goal).
+- A heading may state the failure only after the reader has seen it, e.g. in the answer or a
+  later section ("Breaking Redlock with bad timings").
+- Exercise titles mirror the heading with "Check …": "2.2 Check the tag lookup". In prose refer
+  to a design by its mechanism ("the tag lookup", "the counter-only design"), not by a number.
+- A short question is fine for a section that is not a design ("Should you retry on a
+  timeout?", "What does the service know after a timeout?").
 
 Headings are short, sentence case (only the first word and names capitalised), and may be
 questions: "Is the old leader really gone?", "Should you retry on a timeout?", "Which key?".

@@ -1,4 +1,4 @@
-// Exercise 2.1: solution 1, the service calls the provider directly.
+// Exercise 2.1: the service calls the provider directly.
 // Do not change the actions. Write the invariant noDuplicateResource. Run: ./check 2.1
 module direct {
   type Memory = Idle | Created

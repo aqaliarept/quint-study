@@ -11,7 +11,7 @@ module gate {
   // Each service instance has its own entry in instances.
   var coordination: { leaseOwner: int, leaseEpoch: int }  // the lease
   var instances: int -> { localEpoch: int, lastSeen: int } // the epoch each service instance was given,
-                                                          // and the counter it read last (solution 2 only)
+                                                          // and the counter it read last (exercise 17.2 only)
   var database: {
     record: ResourceRecord,  // the resource record
     lastGrantEpoch: int,     // epoch of the service instance that got the latest token
@@ -39,6 +39,13 @@ module gate {
 
   // Service instance p requests the lease. A free lease goes to p with the next epoch (at
   // most 3 epochs); the owner renews and nothing changes; any other request is refused.
+  // A step in which nothing changes.
+  action stutter = all {
+    coordination' = coordination,
+    instances' = instances,
+    database' = database,
+  }
+
   action instanceRequestsLease(p) = all {
     if (coordination.leaseOwner == 0) all {
       coordination.leaseEpoch < 3,
@@ -141,11 +148,7 @@ module gate {
       serviceActivates(p),
       serviceRequestsToken(p),
       requestCompletes,
-      all {
-        coordination' = coordination,
-        instances' = instances,
-        database' = database,
-      },
+      stutter,
     }
   }
 
@@ -191,7 +194,7 @@ module gate {
     (p != q and instances.get(p).localEpoch > 0) implies
       instances.get(p).localEpoch != instances.get(q).localEpoch))
 
-  // Solution 1 (exercise 17.1): the database grants with the counter only.
+  // One counter (exercise 17.1): the database grants with the counter only.
   // A service instance that believes it leads asks; the database grants
   // whenever no request is running.
   action serviceRequestsTokenCounterOnly(p) = all {
@@ -212,7 +215,7 @@ module gate {
     }
   }
 
-  // Solution 2 (exercise 17.2): a service instance reads the counter, and asks
+  // Comparison with the last value seen (exercise 17.2): a service instance reads the counter, and asks
   // only if the counter is still the value it read.
   action serviceReadsCounter(p) = all {
     instances.get(p).localEpoch > 0,

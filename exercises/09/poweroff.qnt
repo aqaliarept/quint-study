@@ -1,4 +1,4 @@
-// Exercise 9.3: solution 2. A service instance becomes the new leader only after the
+// Exercise 9.3: the power-off. A service instance becomes the new leader only after the
 // hypervisor confirms that the machine of the old leader is powered off.
 // Complete the guard of serviceBecomesLeaderAfterPowerOff. Run: ./check 9.3
 module poweroff {
@@ -100,7 +100,7 @@ module poweroff {
     }),
   }
 
-  // Solution 2: the hypervisor confirmed that the machine of the last owner is off.
+  // The power-off: the hypervisor confirmed that the machine of the last owner is off.
   action serviceBecomesLeaderAfterPowerOff(p) = all {
     coordination.leaseOwner == 0, coordination.lastOwner != 0, p != coordination.lastOwner,
     false, // TODO

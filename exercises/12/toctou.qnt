@@ -17,6 +17,13 @@ module toctou {
     proxy' = { checked: Set() },
     provider' = { log: List() },
   }
+  // A step in which nothing changes.
+  action stutter = all {
+    coordination' = coordination,
+    proxy' = proxy,
+    provider' = provider,
+  }
+
   action leaderChanges = all {
     coordination.leaseEpoch < 3,
     coordination' = { leaseEpoch: coordination.leaseEpoch + 1 },
@@ -36,11 +43,7 @@ module toctou {
     any {
       leaderChanges,
       proxyChecksAndForwards(e),
-      all {
-        coordination' = coordination,
-        proxy' = proxy,
-        provider' = provider,
-      },
+      stutter,
     }
   }
 

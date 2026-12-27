@@ -240,7 +240,7 @@ observation twoTaken = taken.size() == 2
 <li>The action <code>parkIn1</code>: while the car park is open, spot 1 moves from <code>free</code> to <code>taken</code>, and <code>parked</code> grows by one. Use the spread for the field that stays the same.</li>
 </ul>
 </li>
-<li><p>Check in every reachable state that a car parks at most once:</p>
+<li><p>Check in every reachable state that a car parks at most once. The value of <code>--invariant</code> can be the name of an invariant or an expression, as here:</p>
 <pre><code class="language-bash">quint verify exercises/05/garage.qnt --backend=tlc --invariant=&#39;s.parked &lt;= 1&#39;
 </code></pre>
 <p><strong>Expected:</strong> <code>[ok] No violation found</code>. If it prints <code>[violation] Found an issue</code>, the guard of <code>parkIn1</code> does not require spot 1 in <code>free</code>.</p>

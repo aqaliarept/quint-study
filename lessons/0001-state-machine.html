@@ -162,7 +162,7 @@
 <section class="exercise"><h3>Exercise 1.1: Call the provider</h3><ol>
 <li><p>Open <code>exercises/01/direct.qnt</code> and fill in the action <code>serviceCallsProvider</code>.</p>
 </li>
-<li><p>Run one random trace:</p>
+<li><p>Run random traces. The command prints one of them:</p>
 <pre><code class="language-bash">quint run exercises/01/direct.qnt
 </code></pre>
 <p><strong>Expected:</strong> a trace of two states, <code>{ created: 0, memory: Idle }</code> and <code>{ created: 1, memory: Created }</code>, then <code>[ok] No violation found</code>. If the trace shows only <code>[State 0]</code>, no action is enabled yet: check the guard.</p>
@@ -306,7 +306,7 @@ action step = any { acquire, release }   // fix 2: was `acquire or release`
 </code></pre>
 <p><strong>Expected:</strong> <code>All checks pass.</code></p>
 </li>
-<li><p>Run one random trace:</p>
+<li><p>Run random traces:</p>
 <pre><code class="language-bash">quint run exercises/01/restart.qnt
 </code></pre>
 <p><strong>Expected:</strong> a trace of 21 states, <code>[State 0]</code> to <code>[State 20]</code>, then <code>[ok] No violation found</code>. Look at <code>created</code> along the trace.</p>

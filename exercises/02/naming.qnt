@@ -1,4 +1,4 @@
-// Exercise 2.2: solution 2, the service names the resource and asks the provider.
+// Exercise 2.2: the service names the resource and looks the name up at the provider.
 // Do not change the actions. Write the invariant noDuplicateResource. Run: ./check 2.2
 module naming {
   var created: int  // how many resources named after the task exist at the provider

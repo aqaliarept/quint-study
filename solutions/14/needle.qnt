@@ -1,6 +1,6 @@
 // Exercise 14.1: a needle in a haystack of 3,628,800 orders.
 // The nodes are upgraded one by one, in any order. Exactly one order is broken.
-// The number of nodes is a constant; the modules needle4 and needle10 at the
+// The set of nodes is the constant Nodes; the modules needle4 and needle10 at the
 // end of this file choose 4 and 10 nodes.
 // 1. `quint run exercises/14/needle.qnt --main=needle4`                  -> finds it
 // 2. `quint run exercises/14/needle.qnt --main=needle10`                 -> probably finds nothing

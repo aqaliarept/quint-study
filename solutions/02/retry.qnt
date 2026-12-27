@@ -1,5 +1,5 @@
-// Exercises 2.4 and 2.5: "if the create request times out, retry it".
-// Run: ./check 2.4   then   ./check 2.5
+// Exercises 2.5 and 2.6: "if the create request times out, retry it".
+// Run: ./check 2.5   then   ./check 2.6
 module retry {
   type Phase = Idle | Busy | Unknown | Created
 
@@ -35,6 +35,6 @@ module retry {
 
   action step = any { serviceReserves, providerCreates, providerCreatesReplyLost, timeoutFires }
 
-  // 2.4: the provider must never hold two resources.
+  // 2.5: the provider must never hold two resources.
   invariant noDuplicateResource = created <= 1
 }

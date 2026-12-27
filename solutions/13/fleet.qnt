@@ -42,4 +42,6 @@ module fleet {
 
   invariant everyParcelKept = atDepot.union(onBike).union(onTruck).union(done) == Parcels
   invariant bikeFits = onBike.size() <= 1
+  // Together the four places hold no more parcels than there are: no parcel is in two places.
+  invariant parcelInOnePlace = atDepot.size() + onBike.size() + onTruck.size() + done.size() <= Parcels.size()
 }

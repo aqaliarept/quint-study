@@ -7,11 +7,11 @@ module liveness {
   action serviceReserves = all { phase == Idle, phase' = Busy }
   action serviceReadsSuccess = all { phase.in(Set(Busy, Unknown)), phase' = Created }
   action timeoutFires = all { phase == Busy, phase' = Unknown }
-  action stay = phase' = phase
+  action stutter = phase' = phase
 
   // `progress` is what the service instances do on their own: reserve, and let their timer fire.
   action progress = any { serviceReserves, timeoutFires }
-  action step = any { serviceReserves, serviceReadsSuccess, timeoutFires, stay }
+  action step = any { serviceReserves, serviceReadsSuccess, timeoutFires, stutter }
 
   // Given: the same goal without any fairness assumption.
   temporal noAssumptions = eventually(phase == Created or phase == Unknown)

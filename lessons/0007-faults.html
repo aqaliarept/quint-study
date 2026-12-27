@@ -102,10 +102,11 @@
 <td><code>timeoutFires</code></td>
 </tr>
 <tr>
-<td>The network delivers the same reply a second time</td>
-<td>decided in exercise 7.2</td>
+<td>The network delivers the same refusal a second time</td>
+<td><code>serviceReadsRefusal</code> leaves the refusal in <code>network.failed</code>, so it can be read again (exercise 7.2)</td>
 </tr>
 </tbody></table></div>
+<p>A crash of the service instance that waits for the reply also ends the wait. A restarted or new service instance then finds the resource record in <code>Busy</code>, has no reply, and cannot tell whether the request took effect: it is where a service instance stands after its timer fired. The action <code>timeoutFires</code> stands for both cases, so the service instance that gives up may be the one that sent the request or a new one.</p>
 <p>We call a token in <code>ready</code> a <dfn id="term-grant">grant</dfn>: the database has granted one create request, and the service has not sent it yet. A crash of the service before it sends the request loses the grant: <code>serviceCrashesBeforeSend(t)</code> removes <code>t</code> from <code>ready</code>. Lesson 19 counts the grants, together with the requests in <code>inFlight</code>, in the invariant <code>effectBudget</code>.</p>
 <p>One thing survives all of these faults: the resource record in the database. The protocol relies on this. The phase <code>Busy</code> is <strong>committed before</strong> the request is sent, so it persists after the service instance, its connection or its lease ends.</p>
 <h3>Doesn&#39;t a crash cancel the request?</h3>
@@ -141,7 +142,7 @@
 <td>no, the request may still create the resource</td>
 </tr>
 </tbody></table></div>
-<p>So the only way back to <code>Idle</code> is <code>serviceReadsRefusal</code>. In exercise 2.6 a refusal ended in <code>Failed</code>, a phase that the model never left. Here the resource record returns to <code>Idle</code>, because a refused request can never create the resource, and the service may then try again with a new request. A timeout is not one: it tells the service instance nothing about the request. A reply that arrives after the timeout still counts: <code>serviceReadsSuccess</code> and <code>serviceReadsRefusal</code> both accept the phases <code>Busy</code> and <code>Unknown</code>. Without any reply, a resource record in <code>Unknown</code> stays there. Lessons 21 and 23 show two ways to resolve it.</p>
+<p>So the only way back to <code>Idle</code> is <code>serviceReadsRefusal</code>. In exercise 2.7 a refusal ended in <code>Failed</code>, a phase that the model never left. Here the resource record returns to <code>Idle</code>, because a refused request can never create the resource, and the service may then try again with a new request. A timeout is not a refusal: it tells the service instance nothing about the request. A reply that arrives after the timeout still counts: <code>serviceReadsSuccess</code> and <code>serviceReadsRefusal</code> both accept the phases <code>Busy</code> and <code>Unknown</code>. Without any reply, a resource record in <code>Unknown</code> stays there. Lessons 21 and 23 show two ways to resolve it.</p>
 <h3>Which replies are final?</h3>
 <p>A <code>202 Accepted</code> is a reply, but the provider is still working on the request. It is neither a success nor a refusal, so it confirms nothing. A reply is <dfn id="term-final-reply">final</dfn> only when the request can have no further effect.</p>
 <h3>Old replies</h3>
@@ -259,7 +260,7 @@ action timeoutFires = all {
 </tr>
 <tr>
 <td><code>timeoutFires</code></td>
-<td>nothing; the provider may still work on the request</td>
+<td>nothing; the provider may still work on the request. It also stands for a new service instance that finds <code>Busy</code> after a crash</td>
 <td>sets the phase to <code>Unknown</code>, because the service instances no longer know the outcome</td>
 </tr>
 </tbody></table></div>
@@ -275,23 +276,23 @@ action timeoutFires = all {
 </thead>
 <tbody><tr>
 <td><code>Unknown</code> with one resource</td>
-<td><code>serviceReserves</code>, <code>serviceSends</code>, <code>providerCreates</code>, <code>timeoutFires</code></td>
+<td><code>serviceReserves</code>, <code>serviceSends</code>, <code>providerCreates</code>, <code>replyLost</code>, <code>timeoutFires</code></td>
 </tr>
 <tr>
 <td><code>Unknown</code> with no resource and no request under way</td>
 <td><code>serviceReserves</code>, <code>serviceCrashesBeforeSend</code>, <code>timeoutFires</code></td>
 </tr>
 </tbody></table></div>
-<p>The resource record in the database is the same in both states. With only these actions, neither state has a transition back to <code>Idle</code>, because no refusal can arrive. Exercise 7.2 adds the refusal.</p>
+<p>The resource record in the database is the same in both states. In the first row, <code>replyLost</code> matters: while the success reply is still in <code>network.ok</code>, <code>serviceReadsSuccess</code> can read it, also in <code>Unknown</code>, and the resource record moves to <code>Created</code>. With only these actions, neither state has a transition back to <code>Idle</code>, because no refusal can arrive. Exercise 7.2 adds the refusal.</p>
 <p><strong>The invariant.</strong> TLC reports <code>[ok]</code> for <code>noDuplicateResource</code>. Without a refusal, the resource record never returns to <code>Idle</code>, so <code>serviceReserves</code> runs at most once and only one request is ever sent.</p>
 </details></section>
 
 
 
 <h2>A refusal, and the same refusal again</h2>
-<p>Exercise 7.1 left the resource record stuck in <code>Unknown</code>. The way out is a refusal from the provider. A refusal proves that the request can never create the resource. The network may deliver it twice, so what can a second copy do?</p>
+<p>Exercise 7.1 left the resource record stuck in <code>Unknown</code> when no reply can arrive: after a lost reply, or after a crash before the send. The way out is a refusal from the provider. A refusal proves that the request can never create the resource. The network may deliver it twice, so what can a second copy do?</p>
 <section class="exercise"><h3>Exercise 7.2: Definitive failure</h3><ol>
-<li><p>In the same file, <code>exercises/07/faults.qnt</code>, write <code>providerRefuses</code> and <code>serviceReadsRefusal</code>. For <code>serviceReadsRefusal</code>, decide three things from the rules in &quot;Leaving Busy and Unknown&quot;: which refusals the resource record may accept, in which phases, and what happens to the refusal after a service instance reads it, given that the network can deliver it again.</p>
+<li><p>In the same file, <code>exercises/07/faults.qnt</code>, write <code>providerRefuses</code> and <code>serviceReadsRefusal</code>. For <code>serviceReadsRefusal</code>, decide two things from the rules in &quot;Leaving Busy and Unknown&quot;: which refusals the resource record may accept, and in which phases. The refusal stays in <code>network.failed</code> after a service instance reads it, because the network can deliver it again.</p>
 </li>
 <li><p>Check the invariant in every reachable state:</p>
 <pre><code class="language-bash">quint verify exercises/07/faults.qnt --backend=tlc --invariant=noDuplicateResource

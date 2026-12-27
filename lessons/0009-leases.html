@@ -123,8 +123,8 @@ invariant ownerKnows = coordination.leaseOwner != 0
 <p>Exercise 9.1 left us with an uncomfortable result. A leader whose lease has expired is not told about it, and it can carry on working for as long as it is paused or cut off. If another service instance acquires the lease in the meantime, we have two leaders. In this section we want to find a rule that prevents this, and we want the model checker, not our intuition, to tell us whether the rule works.</p>
 <p>The rule has the form &quot;become the leader only after you have evidence that the old leader has stopped&quot;. The hard part is the word <em>evidence</em>. Let&#39;s try two kinds and see what TLC makes of them. Before each check, write down what you expect, and compare it with what TLC reports.</p>
 <h3>A quick note on pods</h3>
-<p>A service instance runs in a container of a Kubernetes pod (lesson 2). Kubernetes stores a <dfn id="term-pod-object">pod object</dfn> for the pod in its API, with a name and a UID. If the container restarts, the pod object keeps its name and UID, but the copy of the service inside is new, with empty memory. The <a href="https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#PodStatus">status of the pod</a> reports a new container ID for it. If you need to identify one running copy exactly, let the service instance generate a random ID at startup and use that as its owner ID.</p>
-<h2>Solution 1: ask Kubernetes</h2>
+<p>A service instance runs in a container of a Kubernetes pod (lesson 2). Kubernetes stores a <dfn id="term-pod-object">pod object</dfn> for the pod in its API, with a name and a UID. If the container restarts, the pod object keeps its name and UID, but the copy of the service inside is new, with empty memory. The <a href="https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#PodStatus">status of the pod</a> reports a new container ID for it. If you need to identify one running copy exactly, let the service instance generate a random ID at startup and use that as its owner ID. This matters below, because the pod lookup decides from the pod object, and the pod object outlives a restart of its container.</p>
+<h2>Asking the cluster whether the old pod is gone</h2>
 <p>The obvious place to ask is the Kubernetes API. It knows every pod in the cluster, and it is the same API that holds our lease. So here is the rule:</p>
 <blockquote>
 <p>A service instance becomes the new leader only after a direct read of the Kubernetes API returns 404 for the pod object of the old leader.</p>
@@ -173,7 +173,7 @@ invariant ownerKnows = coordination.leaseOwner != 0
 </tr>
 <tr>
 <td><code>serviceBecomesLeaderAfterCheck(p)</code></td>
-<td>a new leader after the check of solution 1</td>
+<td>a new leader after the pod lookup</td>
 </tr>
 </tbody></table></div>
 <p>The <dfn id="term-kubelet">kubelet</dfn> is the Kubernetes agent on each machine that starts and stops the containers. The property we care about is <code>oneActingLeader</code>: no two distinct service instances both have <code>acting</code> set to <code>true</code>. In plain English, at most one service instance acts as leader at any moment.</p>
@@ -183,9 +183,9 @@ invariant ownerKnows = coordination.leaseOwner != 0
 <li>each pod event is one step;</li>
 <li>the old leader does not request the lease again: after its lease expires, it keeps acting until its container stops or restarts;</li>
 <li>an expiry of the lease (<code>leaseExpires</code>) clears <code>coordination.leaseOwner</code> and keeps <code>coordination.lastOwner</code>;</li>
-<li>the model counts only the service instances that act as leader.</li>
+<li>the invariant <code>oneActingLeader</code> reads only the field <code>acting</code> of each service instance.</li>
 </ul>
-<section class="exercise"><h3>Exercise 9.2: Test solution 1</h3><ol>
+<section class="exercise"><h3>Exercise 9.2: Check the pod lookup</h3><ol>
 <li><p>Open <code>exercises/09/podcheck.qnt</code> and complete the guard of <code>serviceBecomesLeaderAfterCheck</code>: the Kubernetes API stores no pod object for the last owner.</p>
 </li>
 <li><p>Predict whether <code>oneActingLeader</code> holds.</p>
@@ -262,12 +262,12 @@ invariant ownerKnows = coordination.leaseOwner != 0
 
 
 
-<h2>Solution 2: turn the machine off</h2>
+<h2>Waiting for the machine to power off</h2>
 <p>If we cannot trust a record about the old leader, we can make sure that the old leader cannot act at all. This is what high-availability clusters have done for decades, and the technique goes by the cheerful name <dfn id="term-stonith">STONITH</dfn>, &quot;shoot the other node in the head&quot;:</p>
 <blockquote>
 <p>A service instance becomes the new leader only after the hypervisor confirms that the machine of the old leader is powered off.</p>
 </blockquote>
-<p>This sounds much stronger, but solution 1 also sounded right. So we check it with TLC as well. The file <code>exercises/09/poweroff.qnt</code> has the actions of exercise 9.2 and, in addition, the hypervisor:</p>
+<p>This sounds much stronger, but the pod lookup also sounded right. So we check it with TLC as well. The file <code>exercises/09/poweroff.qnt</code> has the actions of exercise 9.2 and, in addition, the hypervisor:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -285,7 +285,7 @@ invariant ownerKnows = coordination.leaseOwner != 0
 </tr>
 <tr>
 <td><code>serviceBecomesLeaderAfterPowerOff(p)</code></td>
-<td>a new leader after the check of solution 2</td>
+<td>a new leader after the confirmed power-off</td>
 </tr>
 <tr>
 <td><code>leaderAfterPowerOff</code></td>
@@ -302,7 +302,7 @@ invariant ownerKnows = coordination.leaseOwner != 0
 <li>in <code>step</code>, the power-off and its confirmation are one step (<code>hypervisorPowersOff</code>); in <code>earlyConfirmStep</code>, the confirmation comes first and the machine stops in a later step (<code>machineStops</code>);</li>
 <li>a machine that is powered off stays off: no action starts it again.</li>
 </ul>
-<section class="exercise"><h3>Exercise 9.3: Test solution 2</h3><ol>
+<section class="exercise"><h3>Exercise 9.3: Check the power-off</h3><ol>
 <li><p>Check the starter first, before you change it:</p>
 <pre><code class="language-bash">quint verify exercises/09/poweroff.qnt --backend=tlc --invariant=oneActingLeader
 </code></pre>
@@ -338,7 +338,7 @@ invariant ownerKnows = coordination.leaseOwner != 0
 }
 </code></pre>
 <p><strong>Why the power-off works.</strong> The action <code>hypervisorPowersOff(p)</code> is the only action that adds <code>p</code> to <code>hypervisor.confirmedOff</code>, and it sets <code>acting</code> of <code>p</code> to <code>false</code> in the same step. So when the new leader sees the confirmation, the old leader has already stopped. TLC checks this in every reachable state and reports <code>[ok]</code>.</p>
-<p><strong>Why you ran the starter first.</strong> In the starter, the guard of <code>serviceBecomesLeaderAfterPowerOff</code> is still <code>false</code>, so no new leader ever starts, and no state has two leaders. Step 1 reports <code>[ok] No violation found</code>, and step 2 reports <code>[not observed] No reachable state satisfies leaderAfterPowerOff</code>: the <code>[ok]</code> of step 1 holds only because nothing happens. Without a new leader, no state has two leaders, and TLC reports <code>[ok]</code> for a model in which no service instance ever takes over. The observation shows that a new leader can actually start, and only then does the <code>[ok]</code> of the invariant say something about the rule.</p>
+<p><strong>Why you ran the starter first.</strong> In the starter, the guard of <code>serviceBecomesLeaderAfterPowerOff</code> is still <code>false</code>, so no new leader ever starts, and no state has two leaders. Step 1 reports <code>[ok] No violation found</code>, and step 2 reports <code>[not observed] No reachable state satisfies leaderAfterPowerOff</code>: the <code>[ok]</code> of step 1 holds only because nothing happens, in a model in which no service instance ever takes over. The observation shows that a new leader can actually start, and only then does the <code>[ok]</code> of the invariant say something about the rule.</p>
 <p><strong>The early confirmation.</strong> With the other hypervisor, TLC reports <code>[violation] Found an issue</code> and prints a trace such as this one (other runs can differ):</p>
 <ol>
 <li>Service instance 1 acquires the lease and acts as leader.</li>
@@ -346,14 +346,14 @@ invariant ownerKnows = coordination.leaseOwner != 0
 <li>The hypervisor accepts the power-off request for machine 1 and confirms it. Machine 1 is still running.</li>
 <li>Service instance 2 sees the confirmation and becomes the leader, while service instance 1 is still acting.</li>
 </ol>
-<p>The guard is exactly the one you wrote in step 3 of the exercise; only the meaning of &quot;confirmed&quot; has changed. So solution 2 is safe only with a hypervisor that confirms a power-off after the machine has stopped. If you rely on a fencing agent in production, this is the sentence to look for in its documentation.</p>
-<p><strong>What it costs.</strong> Without a confirmation, nobody becomes the leader again. If the hypervisor is unreachable, the only safe thing to do is to wait. This rule is called <dfn id="term-fail-closed">fail closed</dfn>: when a check cannot be done, the system refuses the action. Solution 1 has the same cost, by the way: while the pod object of a hung old leader exists, nobody takes its place.</p>
+<p>The guard is exactly the one you wrote in step 3 of the exercise; only the meaning of &quot;confirmed&quot; has changed. So the power-off is safe only with a hypervisor that confirms a power-off after the machine has stopped. If you rely on a fencing agent in production, this is the sentence to look for in its documentation.</p>
+<p><strong>What it costs.</strong> Without a confirmation, nobody becomes the leader again. If the hypervisor is unreachable, the only safe thing to do is to wait. This rule is called <dfn id="term-fail-closed">fail closed</dfn>: when a check cannot be done, the system refuses the action. The pod lookup has the same cost, by the way: while the pod object of a hung old leader exists, nobody takes its place.</p>
 </details></section>
 
 
 
 <p>Would another record about the old leader have done better than the pod object in exercise 9.2?</p>
-<div class="quiz"><p><strong>Which evidence survives the trace of exercise 9.2?</strong></p><button type="button" data-ok>A confirmed machine power-off</button><button type="button">The node marked NotReady</button><button type="button">No renewal for minutes</button><p class="why" role="status">The node status and the missed renewals are conclusions that other components draw about the machine. A machine that is cut off from the network can be marked NotReady and miss its renewals while its containers keep running. Only a power-off that the hypervisor confirms says that the machine cannot act.</p></div>
+<div class="quiz"><p><strong>Which evidence survives the trace of exercise 9.2?</strong></p><button type="button" data-ok>A confirmed machine power-off</button><button type="button">The node marked NotReady</button><button type="button">No renewal for minutes</button><p class="why" role="status">The node status and the missed renewals are conclusions that other components draw about the machine. A machine that is cut off from the network can be marked NotReady and miss its renewals while its containers keep running. Only a power-off that the hypervisor confirms after the machine has stopped says that the machine cannot act.</p></div>
 
 
 

@@ -1,11 +1,11 @@
 // Exercises 21.1 and 21.2: releasing an Unknown resource record by hand.
 // An operator looks at the provider: no resource there. Is it safe to unlock?
-// 21.1: `lookStep` is solution 1: the console is empty, so reset. Test it with TLC.
-// 21.2: complete the two guards of solution 2. Run: ./check 21.1, then ./check 21.2
+// 21.1: `lookStep` is the reset after an empty console. Test it with TLC.
+// 21.2: complete the two guards of the reset after evidence. Run: ./check 21.1, then ./check 21.2
 module evidence {
   type Phase = Idle | Busy | Unknown | Created
 
-  var database: { phase: Phase, attempts: int }   // the resource record, and the attempts (only for the bound)
+  var database: { phase: Phase, counter: int }   // the resource record; counter: reservations so far (only for the bound)
   var service: { ready: int }   // permissions held by (possibly paused) service instances
   var provider: {
     inFlight: int,           // requests the provider accepted but has not finished
@@ -19,7 +19,7 @@ module evidence {
   action init = all {
     database' = {
       phase: Idle,
-      attempts: 0,
+      counter: 0,
     },
     service' = { ready: 0 },
     provider' = {
@@ -33,10 +33,10 @@ module evidence {
   }
 
   action serviceReserves = all {
-    database.phase == Idle, database.attempts < 3,
+    database.phase == Idle, database.counter < 3,
     database' = {
       phase: Busy,
-      attempts: database.attempts + 1,
+      counter: database.counter + 1,
     },
     service' = { ready: service.ready + 1 },
     provider' = provider,
@@ -164,5 +164,5 @@ module evidence {
   action lookStep = any { common, operatorResetsAfterLooking }
 
   invariant noDuplicateResource = provider.created <= 1
-  observation recovered = database.phase == Created and database.attempts > 1
+  observation recovered = database.phase == Created and database.counter > 1
 }

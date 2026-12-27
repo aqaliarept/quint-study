@@ -36,25 +36,29 @@ const X = {
     reach('serviceRestarts is part of step: a second resource is reachable', 'created == 2') ] },
   '2.1': { file: '02/direct.qnt', checks: [
     inv('your invariant means: at most one resource', 'noDuplicateResource iff created <= 1', { step: 'probe', code: "action probe = all { created < 4, memory' = memory, created' = created + 1 }" }),
-    tlc('TLC finds the duplicate', ['--invariant=noDuplicateResource'], { expect: 'violation' }) ] },
+    tlc('TLC finds the duplicate', ['--invariant=noDuplicateResource'], { expect: 'violation', afterPass: true }) ] },
   '2.2': { file: '02/naming.qnt', checks: [
     inv('your invariant means: at most one resource', 'noDuplicateResource iff created <= 1', { step: 'probe', code: "action probe = all { created < 4, listed' = listed, created' = created + 1 }" }),
-    tlc('TLC finds the duplicate', ['--invariant=noDuplicateResource'], { expect: 'violation' }) ] },
-  '2.3': { file: '02/lifecycle.qnt', checks: [
+    tlc('TLC finds the duplicate', ['--invariant=noDuplicateResource'], { expect: 'violation', afterPass: true }) ] },
+  '2.3': { file: '02/token.qnt', checks: [
+    inv('your invariant means: at most one resource', 'noDuplicateResource iff created <= 1', { step: 'probe', code: "action probe = all { created < 4, memory' = memory, tokenKnown' = tokenKnown, created' = created + 1 }" }),
+    tlc('TLC: a provider that keeps the token creates one resource', ['--invariant=noDuplicateResource', '--step=tokenKeptStep']),
+    tlc('TLC finds the duplicate', ['--invariant=noDuplicateResource'], { expect: 'violation', afterPass: true }) ] },
+  '2.4': { file: '02/lifecycle.qnt', checks: [
     tests('serviceReserves moves Idle to Busy and creates nothing', 'run aTest = init.then(serviceReserves).expect(phase == Busy and created == 0)'),
     tests('providerCreates is impossible before serviceReserves', 'run aTest = init.then(providerCreates.fail())'),
     tests('providerCreates after serviceReserves makes exactly one resource', 'run aTest = init.then(serviceReserves).then(providerCreates).expect(phase == Created and created == 1)'),
     tests('serviceReserves is impossible once Created', 'run aTest = init.then(serviceReserves).then(providerCreates).then(serviceReserves.fail())'),
     inv('your invariant means: at most one resource', 'noDuplicateResource iff created <= 1', { step: 'probe', code: "action probe = all { created < 4, phase' = phase, created' = created + 1 }" }),
     inv('no duplicates', 'noDuplicateResource') ] },
-  '2.4': { file: '02/retry.qnt', checks: [
-    inv('your invariant means: at most one resource', 'noDuplicateResource iff created <= 1', { step: 'probe', code: 'action probe = all { created < 4, phase\' = phase, waiting\' = waiting, created\' = created + 1 }' }) ] },
   '2.5': { file: '02/retry.qnt', checks: [
+    inv('your invariant means: at most one resource', 'noDuplicateResource iff created <= 1', { step: 'probe', code: 'action probe = all { created < 4, phase\' = phase, waiting\' = waiting, created\' = created + 1 }' }) ] },
+  '2.6': { file: '02/retry.qnt', checks: [
     inv('no duplicates any more', 'created <= 1'),
     reach('success is still possible', 'phase == Created'),
     reach('the timeout still happens, and parks in Unknown', 'phase == Unknown'),
     reach('Unknown can hide a real resource', 'phase == Unknown and created == 1') ] },
-  '2.6': { file: '02/mutants.qnt', checks: [
+  '2.7': { file: '02/mutants.qnt', checks: [
     inv('holds for the correct protocol', 'honest'),
     ...['A', 'B', 'C'].map(m => broken(`catches mutant ${m}`, 'honest', { step: `mutant${m}` })) ] },
   '3.1': { file: '03/dead.qnt', checks: [
@@ -197,7 +201,7 @@ const X = {
   '13.3': { file: '13/fleet.qnt', checks: [
     tests('the bike holds one parcel, the truck three', 'run aTest = init.then(toBike(1)).then(toBike(2).fail())\n run bTest = init.then(toTruck(1)).then(toTruck(2)).then(toTruck(3)).expect(onTruck == Set(1, 2, 3) and onBike == Set() and atDepot == Set())'),
     tests('each vehicle delivers only its own parcels', 'run aTest = init.then(toBike(1)).then(toTruck(2)).then(truckDelivers(1).fail())\n run bTest = init.then(toBike(1)).then(toTruck(2)).then(bikeDelivers(1)).expect(onBike == Set() and onTruck == Set(2) and done == Set(1))'),
-    tlc('every parcel is kept and the bike never holds two', ['--invariant=everyParcelKept and bikeFits']) ] },
+    tlc('every parcel is kept, in one place, and the bike never holds two', ['--invariant=everyParcelKept and bikeFits and parcelInOnePlace']) ] },
   '14.1': { file: '14/needle.qnt', checks: [
     tests('culprit really breaks the cluster of 10 nodes', 'run aTest = init.then(10.reps(i => upgrade(culprit[i]))).expect(not(clusterSurvives))', { imports: 'import needle(Nodes = 1.to(10)).* from "./needle"' }) ] },
   '14.2': { file: '14/bounded.qnt', checks: [
@@ -208,7 +212,7 @@ const X = {
     reach('four epochs are reachable', 'coordination.leaseEpoch == 4', { imports: 'import bounded(MaxEpoch = 4).* from "./bounded"' }) ] },
   '15.1': { file: '15/dblock.qnt', checks: [
     broken('the transaction lock fails when the session dies', 'noDuplicateResource', { step: 'lockStep' }),
-    tlc('TLC finds the second request of solution 1', ['--invariant=noDuplicateResource', '--step=lockStep'], { expect: 'violation' }) ] },
+    tlc('TLC finds the second request of the row lock', ['--invariant=noDuplicateResource', '--step=lockStep'], { expect: 'violation' }) ] },
   '15.2': { file: '15/dblock.qnt', checks: [
     tests('serviceReserves commits Busy and releases the lock', 'run aTest = init.then(serviceBeginsReservation(1)).then(serviceReserves(1)).expect(database.phase == Busy and database.lockedBy == 0 and instances == Map(1 -> { maySend: true }, 2 -> { maySend: false }))'),
     tests('only the open transaction of p can commit', 'run aTest = init.then(serviceBeginsReservation(1)).then(serviceReserves(2).fail())\n run bTest = init.then(serviceBeginsReservation(1)).then(sessionEnds).then(serviceReserves(1).fail())'),
@@ -232,10 +236,10 @@ const X = {
     reach('a second request with the same name is reachable', 'sameNameTwice') ] },
   '17.1': { file: '17/gate.qnt', checks: [
     tests('with the counter only, a leader whose lease expired still gets a token', 'run aTest = init.then(instanceRequestsLease(1)).then(leaseExpires).then(instanceRequestsLease(2)).then(serviceRequestsTokenCounterOnly(1)).expect(database.lastGrantEpoch == 1 and database.record.phase == Busy)'),
-    tlc('TLC checks noStaleGrant for solution 1', ['--invariant=noStaleGrant', '--step=counterOnlyStep'], { expect: 'violation' }) ] },
+    tlc('TLC checks noStaleGrant for the single counter', ['--invariant=noStaleGrant', '--step=counterOnlyStep'], { expect: 'violation' }) ] },
   '17.2': { file: '17/gate.qnt', checks: [
     tests('a service instance asks only with the counter it read', 'run aTest = init.then(instanceRequestsLease(1)).then(serviceReadsCounter(1)).then(serviceRequestsTokenIfUnchanged(1)).then(requestCompletes).then(serviceRequestsTokenIfUnchanged(1).fail())'),
-    tlc('TLC checks noStaleGrant for solution 2', ['--invariant=noStaleGrant', '--step=lastSeenStep'], { expect: 'violation' }) ] },
+    tlc('TLC checks noStaleGrant for the comparison with the last value seen', ['--invariant=noStaleGrant', '--step=lastSeenStep'], { expect: 'violation' }) ] },
   '17.3': { file: '17/gate.qnt', checks: [
     tests('the four answers', 'run aTest = init.expect(and { answer({ epoch: 2, counter: 7, phase: Idle }, 1) == StaleLeader, answer({ epoch: 2, counter: 7, phase: Idle }, 3) == NotActivated, answer({ epoch: 2, counter: 7, phase: Busy }, 2) == RecordBusy, answer({ epoch: 2, counter: 7, phase: Idle }, 2) == Granted(8) })'),
     tests('a stale leader hears StaleLeader even while Busy', 'run aTest = init.expect(answer({ epoch: 2, counter: 7, phase: Busy }, 1) == StaleLeader and answer({ epoch: 2, counter: 7, phase: Busy }, 3) == NotActivated)') ] },
@@ -256,7 +260,7 @@ const X = {
     tlc('draining is safe in every state', ['--invariant=noStaleEffect']),
     tlc('activating after a timeout is not', ['--invariant=noStaleEffect', '--step=impatientStep'], { expect: 'violation' }) ] },
   '19.1': { file: '19/protocol.qnt', checks: [
-    tests('serviceReserves persists Busy and issues one token', 'run aTest = init.then(instanceRequestsLease(1)).then(serviceReserves(1)).expect(database.phase == Busy and database.counter == 1 and service.ready == Set(1))'),
+    tests('serviceReserves persists Busy and issues one token', 'run aTest = init.then(instanceRequestsLease(1)).then(serviceReserves(1)).expect(database.phase == Busy and database.counter == 1 and database.grantEpoch == 1 and service.ready == Set(1))'),
     tests('a service instance that was never leader cannot reserve', 'run aTest = init.then(serviceReserves(1).fail())'),
     tests('a stale leader cannot reserve', 'run aTest = init.then(instanceRequestsLease(1)).then(leaseExpires).then(instanceRequestsLease(2)).then(serviceReserves(1).fail())'),
     tests('a new leader cannot reserve while Busy', 'run aTest = init.then(instanceRequestsLease(1)).then(serviceReserves(1)).then(leaseExpires).then(instanceRequestsLease(2)).then(serviceReserves(2).fail())'),
@@ -267,7 +271,7 @@ const X = {
     tlc('every reachable state is safe', ['--invariant=noDuplicateResource']) ] },
   '19.2': { file: '19/protocol.qnt', checks: [
     tests('effectBudget counts everything that can create', "run aTest = init.then(all { coordination' = coordination, database' = database, instances' = instances, service' = { ready: Set(1) }, network' = { ...network, inFlight: Set(2) }, provider' = provider }).expect(not(effectBudget)).then(all { coordination' = coordination, database' = database, instances' = instances, service' = { ready: Set() }, network' = network, provider' = { created: 1 } }).expect(not(effectBudget)).then(all { coordination' = coordination, database' = database, instances' = instances, service' = service, network' = { ...network, inFlight: Set() }, provider' = provider }).expect(effectBudget)"),
-    tests('blockedAfterFailover is precise', 'run aTest = init.then(instanceRequestsLease(1)).then(serviceReserves(1)).then(timeoutFires).expect(not(blockedAfterFailover)).then(leaseExpires).then(instanceRequestsLease(2)).expect(blockedAfterFailover)'),
+    tests('blockedAfterFailover is precise', 'run aTest = init.then(instanceRequestsLease(1)).then(serviceReserves(1)).then(timeoutFires).expect(not(blockedAfterFailover)).then(leaseExpires).then(instanceRequestsLease(2)).expect(blockedAfterFailover)\n run bTest = init.then(instanceRequestsLease(1)).then(leaseExpires).then(instanceRequestsLease(2)).then(serviceReserves(2)).then(timeoutFires).expect(not(blockedAfterFailover))'),
     tests('operatorResets goes from Unknown to Idle', 'run aTest = init.then(instanceRequestsLease(1)).then(serviceReserves(1)).then(timeoutFires).then(operatorResets).expect(database.phase == Idle and service.ready == Set(1))\n run bTest = init.then(operatorResets.fail())'),
     tlc('effectBudget holds in every reachable state', ['--invariant=effectBudget']),
     tlc('with operatorResets, TLC finds the duplicate', ['--invariant=noDuplicateResource', '--step=resetStep'], { expect: 'violation' }) ] },
@@ -287,12 +291,12 @@ const X = {
     tlc('resuming after a restart is not safe', ['--invariant=effectBudget', '--step=resumeStep'], { expect: 'violation' }) ] },
   '21.1': { file: '21/evidence.qnt', checks: [
     broken('the reset after looking creates a duplicate', 'noDuplicateResource', { step: 'lookStep' }),
-    tlc('TLC finds the duplicate of solution 1', ['--invariant=noDuplicateResource', '--step=lookStep'], { expect: 'violation' }) ] },
+    tlc('TLC finds the duplicate of the reset after an empty console', ['--invariant=noDuplicateResource', '--step=lookStep'], { expect: 'violation' }) ] },
   '21.2': { file: '21/evidence.qnt', checks: [
     tests('a quiet provider means little while a service instance may still send', 'run aTest = init.then(serviceReserves).then(timeoutFires).then(operatorSeesQuietProvider.fail())'),
     tests('the full procedure unlocks the resource record', 'run aTest = init.then(serviceReserves).then(timeoutFires).then(operatorKillsInstance).then(operatorSeesQuietProvider).then(operatorResetsCarefully).expect(database.phase == Idle)'),
     tests('no reset without both pieces of evidence', 'run aTest = init.then(serviceReserves).then(timeoutFires).then(operatorResetsCarefully.fail())\n run bTest = init.then(serviceReserves).then(timeoutFires).then(operatorKillsInstance).then(operatorResetsCarefully.fail())'),
-    reach('recovery leads to a resource', 'database.phase == Created and database.attempts > 1', { steps: 40 }),
+    reach('recovery leads to a resource', 'database.phase == Created and database.counter > 1', { steps: 40 }),
     tlc('the careful procedure is safe in every state', ['--invariant=noDuplicateResource']) ] },
   '22.1': { file: '22/liveness.qnt', checks: [
     tlc('settles holds', ['--no-invariant', '--temporal=settles']),
@@ -300,7 +304,7 @@ const X = {
     tlc('hopeful is refuted', ['--no-invariant', '--temporal=hopeful'], { expect: 'violation' }),
     tlc('hopeful would hold if serviceReadsSuccess were guaranteed', ['--no-invariant', '--temporal=hopeful'], { patch: { 'liveness.qnt': ['any { serviceReserves, timeoutFires }', 'any { serviceReserves, serviceReadsSuccess }'] } }),
     tlc('createdIsFinal holds', ['--no-invariant', '--temporal=createdIsFinal']),
-    tlc('createdIsFinal notices a reset', ['--no-invariant', '--temporal=createdIsFinal'], { expect: 'violation', patch: { 'liveness.qnt': ["action stay = phase' = phase", "action stay = phase' = Idle"] } }) ] },
+    tlc('createdIsFinal notices a reset', ['--no-invariant', '--temporal=createdIsFinal'], { expect: 'violation', patch: { 'liveness.qnt': ["action stutter = phase' = phase", "action stutter = phase' = Idle"] } }) ] },
   '23.1': { file: '23/idempotent.qnt', checks: [
     tests('serviceRetries re-sends and counts', 'run aTest = init.then(serviceSends).then(timeoutFires).then(serviceRetries).expect(database.phase == Busy and database.attempt == 2 and network.inFlight.contains(key))\n run bTest = init.then(serviceSends).then(serviceRetries.fail())'),
     reach('automatic recovery after a timeout', 'database.phase == Created and database.attempt > 1'),
@@ -468,11 +472,15 @@ let failed = 0, skipped = 0
 for (const id of ids) {
   const ex = X[id]
   console.log(`\n${id}  ${base}/${ex.file}`)
+  let entryFailed = false
   for (const c of ex.checks) {
+    // A TLC run on an unfinished model can run until the timeout (an invariant that is still
+    // `true` on an infinite model): such checks run only once the checks above pass.
+    if (c.afterPass && entryFailed) { failed++; console.log(`  ✗ ${c.name}\n      Not run yet: make the checks above pass first.`); continue }
     const r = runCheck(ex, c)
     if (r.skip) { skipped++; console.log(`  - ${c.name} (skipped: needs Java 21, see lesson 14)`); continue }
     console.log(`  ${r.ok ? '✓' : '✗'} ${c.name}`)
-    if (!r.ok) { failed++; if (r.why) console.log(r.why); if (r.fatal) break }
+    if (!r.ok) { failed++; entryFailed = true; if (r.why) console.log(r.why); if (r.fatal) break }
   }
 }
 console.log(failed ? `\n${failed} check(s) not passing yet.` : skipped ? `\nEverything that ran passes; ${skipped} skipped.` : '\nAll checks pass.')

@@ -2,7 +2,7 @@
 // A counter at a service desk: tickets queue, get served, and may be sent back.
 // Run: ./check 5.3   then   ./check 5.4
 module queue {
-  // 5.3: the constant Tickets: the tickets 1 to 3.
+  // 5.3: the named value Tickets: the tickets 1 to 3.
   pure val Tickets: Set[int] = Set() // TODO
 
   type State = {

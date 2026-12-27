@@ -1,7 +1,7 @@
 // Exercises 15.1 and 15.2: two ways to guard the call to the provider.
-// 15.1: `lockStep` is solution 1, a row lock (SELECT ... FOR UPDATE) held during the HTTP call.
+// 15.1: `lockStep` is the row lock (SELECT ... FOR UPDATE) held during the HTTP call.
 //       Test it: quint verify exercises/15/dblock.qnt --backend=tlc --invariant=noDuplicateResource --step=lockStep
-// 15.2: write serviceReserves and serviceCompletes, solution 2, used by `step`.
+// 15.2: write serviceReserves and serviceCompletes, the two short transactions, used by `step`.
 //       serviceBeginsReservation is given: it opens the first short transaction.
 // Run: ./check 15.1, then ./check 15.2
 module dblock {
@@ -33,6 +33,14 @@ module dblock {
   }
 
   // --- the network and the provider, the same for both versions ---
+  // A step in which nothing changes.
+  action stutter = all {
+    database' = database,
+    instances' = instances,
+    network' = network,
+    provider' = provider,
+  }
+
   action serviceSends(p) = all {
     instances.get(p).maySend,
     database' = database,
@@ -67,7 +75,7 @@ module dblock {
     provider' = provider,
   }
 
-  // --- solution 1: one transaction around everything ---
+  // --- the row lock: one transaction around everything ---
   action serviceLocks(p) = all {
     database.lockedBy == 0, database.phase == Idle, database.attempts < 3,
     database' = {
@@ -101,16 +109,11 @@ module dblock {
       serviceSends(p),
       providerCreates(p),
       serviceFinishesAndUnlocks(p),
-      all {
-        database' = database,
-        instances' = instances,
-        network' = network,
-        provider' = provider,
-      },
+      stutter,
     }
   }
 
-  // --- solution 2: two short transactions, nothing held in between ---
+  // --- two short transactions, nothing held in between ---
 
   // First short transaction, part 1 (given): service instance p opens the transaction and
   // runs UPDATE ... SET phase = 'BUSY' WHERE phase = 'IDLE'. The update holds the row lock
@@ -167,12 +170,7 @@ module dblock {
       serviceSends(p),
       providerCreates(p),
       serviceCompletes(p),
-      all {
-        database' = database,
-        instances' = instances,
-        network' = network,
-        provider' = provider,
-      },
+      stutter,
     }
   }
 

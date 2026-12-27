@@ -8,7 +8,8 @@ module protocol {
   type Phase = Idle | Busy | Unknown | Created
 
   var coordination: { leaseOwner: int }                                // the lease (0 means nobody)
-  var database: { phase: Phase, counter: int, epoch: int } // the resource record
+  // The resource record. grantEpoch: the epoch of the service instance that got the current token.
+  var database: { phase: Phase, counter: int, epoch: int, grantEpoch: int }
   var instances: int -> { localEpoch: int }                            // the epoch each service instance acquired the lease with
   // The tokens that the database issued and no service instance has sent yet.
   // The tokens are shared: any service instance can send any of them.
@@ -22,6 +23,7 @@ module protocol {
       phase: Idle,
       counter: 0,
       epoch: 0,
+      grantEpoch: 0,
     },
     instances' = ServiceInstances.mapBy(_ => { localEpoch: 0 }),
     service' = { ready: Set() },
@@ -70,6 +72,7 @@ module protocol {
 
   // Service instance p starts the work in ONE database transaction and receives a new token.
   // Only the current leader may start, and only when no work is under way.
+  // The resource record also stores the epoch of the grant in grantEpoch.
   // Also keep the counter below Tokens.size() so the model stays finite.
   action serviceReserves(p) = all {
     false, // TODO
@@ -199,7 +202,8 @@ module protocol {
   // create one, are together at most 1.
   invariant effectBudget = true // TODO
 
-  // 19.2 (b): a new leader is active while an older service instance's operation is Unknown.
+  // 19.2 (b): the resource record is Unknown with a request that an older leader reserved:
+  //           a newer epoch is registered than the epoch of the grant.
   observation blockedAfterFailover = false // TODO
 
   // 19.2 (c): an operator releases a resource record that is in Unknown,

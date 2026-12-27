@@ -138,7 +138,7 @@ Before the reader runs the check:
      the check of their work (20.2, 21.2, 24.1 step 2);
    - tooling demos whose point is how the tool behaves (lesson 14), and language lessons that
      teach with a given violation (8.2, 13.2).
-   Not an exception: a design under test ("Solution N", including a correct final one) and a
+   Not an exception: a design under test (including a correct final one) and a
    baseline run of an unfinished starter: these stay neutral.
 3. Step questions don't presuppose the answer: "If TLC prints a counterexample, read it from the
    last state backwards: which actions lead to the violation, and which guard let them happen?"
@@ -152,10 +152,11 @@ Before the reader runs the check:
    choose it). A variant tested inside an exercise with `--step` (`impatientStep`,
    `selfPromoteStep`) may stay unlabelled, but its step name must not judge it (`resetStep`, not
    `unsafeStep`).
-7. A flawed design gets a model and an exercise of its own ("Solution 1", "Solution 2"), with a
+7. A flawed design gets a model and an exercise of its own (section heading named after the
+   design, see style guide "Naming a design"), with a
    step in the model (e.g. `counterOnlyStep`), and a grader entry that expects the violation
    (`tlc(name, ['--invariant=X', '--step=S'], { expect: 'violation' })`). Never refute a design in
-   prose only. Lesson 17 (Solutions 1 and 2) and lesson 2 (Solutions 1–3) are references.
+   prose only. Lessons 2 and 17 (several designs checked one by one) are references.
 
 ## Quint model style
 
@@ -172,7 +173,8 @@ record to teach records, and a one-variable model (22) needs no record.
 - Bold paragraph labels may start with inline code ("**`serviceActivates`.**"); sentences may not.
 - Grader helpers in `assets/check.mjs`: `tests(name, runCode)`, `inv(...)`, `broken(name, inv,
   { step })` (random simulation must find a violation), `reach(name, obs)`,
-  `tlc(name, flagsArray, { expect: 'violation' })` (flags are an array).
+  `tlc(name, flagsArray, { expect: 'violation' })` (flags are an array). Add `afterPass: true` to a TLC check that would run until the timeout on an unfinished
+  starter (an invariant still `true` on an infinite model): it then runs only once the checks above it pass.
 
 ## Course framing
 
@@ -195,6 +197,7 @@ one sentence where it changes.
 | the lease in the coordination service | `coordination.leaseOwner`, `coordination.leaseEpoch` | the coordination service is the only issuer of epochs |
 | a receiver's newest accepted epoch | `storage.highest` (12.1), `gateway.active` (18) | |
 | epoch registered in the resource record | `record.epoch` / `database.epoch` | "activation" (lesson 17) |
+| epoch of the running request | `grantEpoch` (lesson 19) | a real resource record stores it with the token |
 | request number | `counter` in the database; the **token** is the counter value granted for one request | an epoch is a fencing token (lesson 12); say "token" alone only for the counter value |
 | reply lost | `replyLost` | |
 | no-op step | `stutter` (lessons 11 on) | |
@@ -211,7 +214,11 @@ one sentence where it changes.
 **What the epoch buys beyond `Busy`.** `Busy` lets at most one request run at a time, but it does
 not say whose request is legitimate. A service instance that lost its lease acts on decisions it
 made from state it read before the handover. The property that needs the epoch is
-`noStaleGrant` (lesson 17): no permission goes to an older leader after a newer leader got one.
+`noStaleGrant` (lesson 17). In plain English: after the new leader has activated and read, no
+permission goes to an older leader. The rule that makes this work is **activate, then read**: a
+new leader registers its epoch first and only then reads the resource records and decides
+(eager activation). A stale read within one leadership is not the epoch's job: that needs a
+version check in the reservation transaction (lesson 24).
 Lessons 17, 24 and 27 state this damage and check `noStaleGrant`; it must fail when the epoch
 check is removed.
 

@@ -81,7 +81,7 @@
 
 
 
-<p>Invariants are evaluated differently. An invariant is a condition on one state, and TLC evaluates its <code>and</code>, <code>or</code> and <code>implies</code> from left to right and stops as soon as the result is known. In an invariant, <code>i + 1 &lt; s.log.length() implies s.log[i] != s.log[i + 1]</code> therefore reads <code>s.log[i + 1]</code> only when that position exists. Inside an action, write the guard as separate conditions in one <code>all</code>, as in <code>repeatLast</code>.</p>
+<p>Invariants are evaluated differently. An invariant is a condition on one state, and TLC evaluates its <code>and</code>, <code>or</code> and <code>implies</code> from left to right and stops as soon as the result is known. In an invariant, <code>s.log.length() &gt; 0 implies s.log[0] == 1</code> therefore reads <code>s.log[0]</code> only when that position exists. Inside an action, write the guard as separate conditions in one <code>all</code>, as in <code>repeatLast</code>.</p>
 <h2>Properties about positions</h2>
 <p>The positions <code>s.log.indices()</code> form a set, so the quantifiers from lesson 8 work on it. To state that the log never decreases, compare every pair of positions:</p>
 <pre><code class="language-quint">invariant neverDecreases =

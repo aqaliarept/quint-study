@@ -12,7 +12,8 @@
 <h1>Building sets: map, filter and tuples</h1>
 <p><em>After this lesson you can build sets of records from smaller sets, select elements, and update one entry of a map by a function.</em></p>
 <h2>Strings as map keys</h2>
-<p>In this lesson we take a break from the protocol and model a small warehouse that stocks apples and pears. The capstone of lesson 27 needs every construct of this lesson: strings as the names of its resources <code>&quot;vm&quot;</code> and <code>&quot;disk&quot;</code>, <code>setBy</code> to change the resource record of one resource, <code>tuples</code> and <code>map</code> to build the set of its tokens, and <code>filter</code> to count the tokens of one resource. Its stock is a map from item to units. A map key can be a string as well as a number. For a stock of 2 apples and 2 pears, both expressions below build the map, of type <code>str -&gt; int</code>:</p>
+<p>In this lesson we take a break from the protocol and model a small warehouse that stocks apples and pears. The capstone of lesson 27 needs every construct of this lesson: strings as the names of its resources <code>&quot;vm&quot;</code> and <code>&quot;disk&quot;</code>, <code>setBy</code> to change the resource record of one resource, <code>tuples</code> and <code>map</code> to build the set of its tokens, and <code>filter</code> to count the tokens of one resource.</p>
+<p>The stock of the warehouse is a map from item to units. A map key can be a string as well as a number. For a stock of 2 apples and 2 pears, both expressions below build the map, of type <code>str -&gt; int</code>:</p>
 <pre><code class="language-quint">Set(&quot;apple&quot;, &quot;pear&quot;).mapBy(_ =&gt; 2)
 Map(&quot;apple&quot; -&gt; 2, &quot;pear&quot; -&gt; 2)
 </code></pre>

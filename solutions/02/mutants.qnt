@@ -1,7 +1,7 @@
-// Exercise 2.6: one invariant, three mutants.
+// Exercise 2.7: one invariant, three mutants.
 // `step` is correct. Each mutant step adds one bug. Write `honest` so that it
 // holds for `step` and is violated by every mutant. Do not edit the actions.
-// Hint: relate `created` to `phase`. `p implies q` is useful. Run: ./check 2.6
+// Hint: relate `created` to `phase`. `p implies q` is useful. Run: ./check 2.7
 module mutants {
   type Phase = Idle | Busy | Created | Failed
 

@@ -1,5 +1,5 @@
 // Exercises 20.1 to 20.3: "did my COMMIT succeed?"
-// 20.1: test solution 1, unsureSendStep. 20.2: write the two recheck actions.
+// 20.1: test the send with the returned number, unsureSendStep. 20.2: write the two recheck actions.
 // 20.3: test resumeStep. Run: ./check 20.1, ./check 20.2, ./check 20.3
 module commit {
   pure val ServiceInstances = Set(1, 2)
@@ -7,7 +7,7 @@ module commit {
   // What a service instance's MEMORY says. A restart erases it.
   type Memory = Nothing | Asked | Unsure | MaySend | Sent | Restarted
 
-  var database: { record: int }          // the resource record: whose request reserved it, 0 = Idle
+  var database: { record: int }          // the resource record: the service instance whose request reserved it, 0 = Idle
   var instances: int -> { memory: Memory }  // the memory of each service instance
   var service: { sent: int }             // requests sent so far, by all service instances (only for the bound)
   var network: { inFlight: int }         // requests on their way to the provider
@@ -52,9 +52,11 @@ module commit {
     network' = network,
     provider' = provider,
   }
-  // The connection breaks before the commit. To service instance p this looks the same.
+  // The UPDATE found the resource record Idle and returned a number, but the connection
+  // breaks before the commit, and the database rolls back. To service instance p this looks
+  // the same as commitAckLost.
   action commitNeverHappened(p) = all {
-    memoryOf(p) == Asked,
+    memoryOf(p) == Asked, database.record == 0,
     database' = database,
     instances' = remember(p, Unsure),
     service' = service,
@@ -134,7 +136,7 @@ module commit {
     }
   }
 
-  // Solution 1: "RETURNING gave me a number, so I can send."
+  // Sending with the returned number: "RETURNING gave me a number, so I can send."
   action serviceSendsWhileUnsure(p) = all {
     memoryOf(p) == Unsure, service.sent < 2,
     database' = database,

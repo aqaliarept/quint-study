@@ -32,6 +32,13 @@ module drain {
   // (a) The gateway admits a request of epoch e and passes it to the provider.
   //     Only the active epoch may send, only while the gateway is open,
   //     and an epoch has at most one request whose outcome is not confirmed.
+  // A step in which nothing changes.
+  action stutter = all {
+    gateway' = gateway,
+    provider' = provider,
+    network' = network,
+  }
+
   action gatewayAdmits(e) = all {
     provider.log.length() < 4,
 //S
@@ -122,11 +129,7 @@ module drain {
     any {
       gatewayAdmits(e), providerExecutes(e), gatewayConfirms(e), replyLost(e),
       gatewayFreezes, gatewayActivates,
-      all {
-        gateway' = gateway,
-        provider' = provider,
-        network' = network,
-      },
+      stutter,
     }
   }
   action impatientStep = any { step, gatewayActivatesAfterTimeout }

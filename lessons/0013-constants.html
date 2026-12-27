@@ -209,8 +209,8 @@ module p2v2 {
 <li>The values <code>onBike</code>, <code>onTruck</code> and <code>done</code>. The value <code>done</code> holds the parcels that either vehicle delivered.</li>
 </ul>
 </li>
-<li><p>Check both invariants in every reachable state:</p>
-<pre><code class="language-bash">quint verify exercises/13/fleet.qnt --backend=tlc --invariant=&#39;everyParcelKept and bikeFits&#39;
+<li><p>The file has three invariants: <code>everyParcelKept</code> (every parcel is at the depot, on a vehicle or delivered), <code>bikeFits</code> (the bike never holds two parcels) and <code>parcelInOnePlace</code>. The last one adds up the sizes of the four places: together they hold no more parcels than there are, so no parcel is in two places at once, for example at the depot and on the bike. Check all three in every reachable state:</p>
+<pre><code class="language-bash">quint verify exercises/13/fleet.qnt --backend=tlc --invariant=&#39;everyParcelKept and bikeFits and parcelInOnePlace&#39;
 </code></pre>
 <p><strong>Expected:</strong> <code>[ok] No violation found</code>.</p>
 </li>
@@ -252,7 +252,7 @@ val done = bike::delivered.union(truck::delivered)
 <ul>
 <li>The bike refuses a second parcel, and the truck takes all three.</li>
 <li>After the bike gets parcel 1 and the truck parcel 2, the truck cannot deliver parcel 1, and the bike can.</li>
-<li>TLC checks both invariants on your model.</details></li>
+<li>TLC checks the three invariants on your model. A <code>toBike</code> that keeps the depot with <code>D::stutter</code> instead of <code>D::hand(p)</code> still satisfies <code>everyParcelKept</code> and <code>bikeFits</code>, because the union hides a parcel that is in two places; <code>parcelInOnePlace</code> catches it.</details></li>
 </ul>
 </section>
 

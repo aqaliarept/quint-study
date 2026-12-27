@@ -1,4 +1,4 @@
-// Exercise 9.2: solution 1. A service instance becomes the new leader only after the
+// Exercise 9.2: the pod lookup. A service instance becomes the new leader only after the
 // Kubernetes API returns 404 for the pod object of the old leader.
 // Complete the guard of serviceBecomesLeaderAfterCheck. Run: ./check 9.2
 module podcheck {
@@ -85,7 +85,7 @@ module podcheck {
     instances' = instances,
   }
 
-  // Solution 1: the Kubernetes API returns 404 for the pod object of the last owner.
+  // The pod lookup: the Kubernetes API returns 404 for the pod object of the last owner.
   action serviceBecomesLeaderAfterCheck(p) = all {
     coordination.leaseOwner == 0, coordination.lastOwner != 0, p != coordination.lastOwner,
 //S

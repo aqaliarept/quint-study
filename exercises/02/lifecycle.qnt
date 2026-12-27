@@ -1,5 +1,5 @@
-// Exercise 2.3: solution 3, the service keeps the phase in the database.
-// Replace each TODO. Run: ./check 2.3
+// Exercise 2.4: the service records the phase in the database before the call.
+// Replace each TODO. Run: ./check 2.4
 module lifecycle {
   type Phase = Idle | Busy | Created
 

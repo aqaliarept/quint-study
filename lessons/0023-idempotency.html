@@ -21,7 +21,7 @@
 <h2>Which key?</h2>
 <p>Before we build the model, make a prediction. A new leader takes over and retries the create, and its key contains the leader epoch. What does the provider do with the retry? Keep your answer: exercise 23.2 checks it.</p>
 <h2>The model</h2>
-<p>In <code>exercises/23/idempotent.qnt</code>, a key is a record of the operation name, the epoch and the attempt number. Each of these fields sounds like a reasonable thing to put in a key, and the starter puts all three in it. Exercise 23.2 asks you to decide which of them belong there. The state has these variables:</p>
+<p>In <code>exercises/23/idempotent.qnt</code>, a key is a record of the operation name, the epoch and the attempt number. Each of these fields sounds like a reasonable thing to put in a key, and the starter puts all three in it. Exercise 23.2 asks you to decide which of them belong there. The attempt number is the <code>counter</code> of lesson 19 under another name: the resource record counts its requests in <code>attempt</code>, and its current value is the token of the current request. We call it <code>attempt</code> here because the question is whether the attempt belongs in the key, and lesson 27 keeps the name. The state has these variables:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -153,7 +153,7 @@
 <pre><code class="language-quint">pure def keyFor(operation: str, epoch: int, attempt: int): Key =
   { operation: operation, epoch: 0, attempt: 0 }
 </code></pre>
-<p><strong>Which fields stay.</strong> The provider deduplicates by comparing keys, so a retry is safe only if it uses <strong>the same key</strong>: if two attempts at the same operation compute different keys, the provider sees two operations and creates two resources. Every retry of one business operation must produce the same key. The field <code>epoch</code> changes on failover and the field <code>attempt</code> changes on each retry, so both are set to 0. The field <code>operation</code> identifies the business operation and stays in the key. Two different operations therefore still get two different keys, which the second check tests. With this key, the keys of several attempts in <code>inFlight</code> are equal, so the provider creates at most one resource no matter how many copies arrive, and TLC reports <code>[ok]</code>.</p>
+<p><strong>Which fields stay.</strong> The provider deduplicates by comparing keys, so a retry is safe only if it uses <strong>the same key</strong>: if two attempts at the same operation compute different keys, the provider sees two operations and creates two resources. Every retry of one business operation must produce the same key. The field <code>epoch</code> changes on failover and the field <code>attempt</code> changes on each retry, so both are set to 0. The field <code>operation</code> identifies the business operation and stays in the key. Two different operations therefore still get two different keys, which the second check tests. A retry here always starts from <code>Unknown</code>, when the outcome of the first request is not known. After a definite refusal the case is different: the resource record returns to <code>Idle</code>, and a new reservation is a new decision. A provider that stores the result of each key would answer the same key with the stored refusal, so a new decision after a refusal needs a new key, for example the operation name with a number that the resource record stores with the decision. With this key, the keys of several attempts in <code>inFlight</code> are equal, so the provider creates at most one resource no matter how many copies arrive, and TLC reports <code>[ok]</code>.</p>
 <p><strong>With <code>epoch</code> in the key.</strong> The epoch looks harmless here, since it identifies the leader that sends the request. TLC nevertheless reports <code>[violation]</code>. One trace that TLC prints (other runs can differ):</p>
 <ol>
 <li>The leader sends the create request with a key that holds epoch 1 (<code>serviceSends</code>).</li>
@@ -214,6 +214,36 @@
 </tbody></table></div>
 <p>An epoch is also a fencing token in the sense of lesson 12. In this course, &quot;token&quot; on its own always means the counter value.</p>
 <p>Here is one create with all four. Service instance 2 holds the lease with epoch 3, registered in the resource record. It chooses the <code>request_id</code> <code>r-17</code> and reserves the resource record of <code>db-1</code>. The database checks epoch 3 against the resource record, writes <code>Busy</code>, <code>r-17</code> and <code>counter</code> 5, and returns token 5. Service instance 2 sends the create to the provider with the key <code>create-db-1</code>. If the commit reply is lost, <code>r-17</code> tells it whether the reservation is its own; if the provider&#39;s reply is lost, a retry with <code>create-db-1</code> cannot create a second database; and when the reply arrives, the confirmation counts only because its token 5 equals <code>counter</code>.</p>
+<p><strong>A user who clicks again.</strong> Lesson 20 left one retry open: a user who sends the same request again after a timeout. The second click does not carry the <code>request_id</code> of the first, because a service instance chose that for one reservation. It carries the business operation, and the service finds the resource record of that operation, here <code>db-1</code>, and answers from its phase:</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>The resource record of the operation</th>
+<th>On the user&#39;s retry</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>none yet</td>
+<td>reserve, as for a first request</td>
+</tr>
+<tr>
+<td><code>Busy</code></td>
+<td>issue no second permission; wait for the outcome</td>
+</tr>
+<tr>
+<td><code>Created</code></td>
+<td>return the stored result</td>
+</tr>
+<tr>
+<td><code>Idle</code> after a definite refusal</td>
+<td>a new attempt is a new decision, with a new key (exercise 23.2)</td>
+</tr>
+<tr>
+<td><code>Unknown</code></td>
+<td>retry with the same key if the provider offers keys; otherwise wait for evidence (lesson 21)</td>
+</tr>
+</tbody></table></div>
+<p>The client may also send an identifier of its own with the request; the service then stores it with the operation and compares it on the retry, in the same way.</p>
 <h2>Optional: a network that keeps messages</h2>
 <p>So far a retry was something the service instance decided to do. The network can also repeat a request on its own. The note in lesson 6 described the message soup that many published specs use: one set <code>msgs</code> holds every message ever sent, and receiving a message does not remove it. Such a network can deliver the same message again at any later step. The model <code>idempotent.qnt</code> above already keeps a key in <code>inFlight</code> after <code>providerCreates</code> for this reason.</p>
 <p>The file <code>exercises/23/msgs.qnt</code> models this network on its own. The whole network is one set, <code>msgs</code> in the variable <code>network</code>. The variable <code>database</code> holds the phase of the resource record, and the variable <code>provider</code> holds <code>keys</code>, <code>created</code> and <code>deliveries</code>:</p>

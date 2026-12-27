@@ -12,7 +12,7 @@
 <h1>Modules and imports</h1>
 <p><em>After this lesson you can split a model into modules, combine components that own variables, and keep tests in their own module.</em></p>
 <p>So far every model in this course was one module in one file. That works well while a model is small. As it grows, one file holds the types, the logic of every component and the tests, and it becomes hard to see which part depends on which.</p>
-<p>Real Quint projects therefore split a model into several modules: a module for shared types, one module per component, separate modules for tests. The Malachite consensus specification, for example, keeps its types, its protocol logic, its state machine and its tests in separate files. From lesson 12 on, we split the course models in the same way.</p>
+<p>Real Quint projects therefore split a model into several modules: a module for shared types, one module per component, separate modules for tests. The Malachite consensus specification, for example, keeps its types, its protocol logic, its state machine and its tests in separate files. Some later course models, in lessons 12, 13 and 17, are split in the same way.</p>
 <p>A <dfn id="term-module">module</dfn> is a named group of definitions. You write it with the keyword <code>module</code>, a name, and the definitions between braces. In the examples we use a small delivery model with three parcels, a depot and a courier with a van.</p>
 <h2>A module per file</h2>
 <p>A file usually holds one module with the same name as the file. The shared values of the delivery model go in the file <code>types.qnt</code>, which holds the module <code>types</code>:</p>
@@ -88,7 +88,7 @@
 </code></pre>
 </li>
 </ul>
-<p>Quint gives each imported copy of <code>depot</code> a prefix made of the import names along the way. The path <code>system</code> → <code>depot</code> gives <code>D_stock</code>, the path <code>system</code> → <code>courier</code> → <code>depot</code> gives <code>C_D_stock</code>, and the translation for TLC adds a third copy, <code>D_C_D_stock</code>, from the same chain of names. In the state that TLC prints with the error, only <code>D_stock</code> has a value; the other two copies are <code>null</code>.</p>
+<p>Quint gives each imported copy of <code>depot</code> a prefix made of the import names along the way. The path <code>system</code> → <code>depot</code> gives <code>D_stock</code>, the path <code>system</code> → <code>courier</code> → <code>depot</code> gives <code>C_D_stock</code>, and the translation for TLC adds a third copy, <code>D_C_D_stock</code>, from the same chain of names. The third name is a by-product of how Quint flattens nested imports for TLC: the translation declares it, but no definition of the model uses it. The action <code>init</code> of <code>system</code> assigns only <code>D_stock</code>. In the state that TLC prints with the error, only <code>D_stock</code> has a value; the other two copies are <code>null</code>.</p>
 </aside>
 
 

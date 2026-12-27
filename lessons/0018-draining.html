@@ -13,13 +13,13 @@
 <p><em>After this lesson you can change leaders without overlap, and state the cost.</em></p>
 <h2>What about requests already sent?</h2>
 <p>Lesson 17 put the check in the database. A service instance gets a permission only if its epoch is the one registered in the resource record, and while the resource record is <code>Busy</code>, every other service instance hears <code>RecordBusy</code> and waits. For one resource record the database already waits for the old request to end before it grants a new one.</p>
-<p>What the database cannot see is the request itself. After the grant, the service instance calls the provider with its own credentials, so the database learns that a request is over only when someone reports its outcome, and a service instance that got its permission before the handover can send the request much later, after a pause. Fencing at the receiver (lesson 12) would reject such a request when it arrives, but our provider cannot compare epochs, and every check that runs before the call, in the database or in the proxy of exercise 12.2, has already been passed. So in this lesson we look at the requests that have already passed every check when leadership changes. The table compares the usual mechanisms. A <dfn id="term-gateway">gateway</dfn> in the table is a program between the service instances and the provider: every request of a service instance to the provider must pass through it.</p>
+<p>What the database cannot see is the request itself. After the grant, the service instance calls the provider with its own credentials, so the database learns that a request is over only when someone reports its outcome, and a service instance that got its permission before the handover can send the request much later, after a pause. Fencing at the receiver (lesson 12) would reject such a request when it arrives, but our provider cannot compare epochs, and every check that runs before the call, in the database or in the proxy of exercise 12.2, has already been passed. So in this lesson we look at the requests that have already passed every check when leadership changes. The table compares the usual mechanisms. A <dfn id="term-gateway">gateway</dfn> in the table is a program between the service instances and the provider: every request of a service instance to the provider must pass through it. It is the proxy of exercise 12.2 with two additions, its own books of the requests it has passed on and a drain, both described below.</p>
 <div class="scroll"><table>
 <thead>
 <tr>
 <th>Mechanism</th>
 <th>Stops new requests</th>
-<th>Stops requests already sent</th>
+<th>Stops requests the provider has already accepted</th>
 </tr>
 </thead>
 <tbody><tr>
@@ -45,10 +45,18 @@
 <tr>
 <td>Epoch check inside the provider&#39;s API</td>
 <td>yes</td>
-<td>yes, rejected on arrival</td>
+<td>yes, it never accepts a stale one</td>
 </tr>
 </tbody></table></div>
+<p>A request counts as already sent once the provider has accepted it. A request that is still in transit when the credentials are revoked is refused when it arrives, so for this table it is a new request; lesson 21 relies on this.</p>
 <p><strong>Where the gateway fits.</strong> The gateway moves the call itself behind a check. It holds the only credentials for the provider&#39;s API, so every request passes through it, and it keeps its own books: the requests that it has passed to the provider and whose reply it has not seen yet. It admits the requests of one epoch, <code>gateway.active</code>. That epoch comes from the coordination service: it is the <code>leaseEpoch</code> of the current lease, the same epoch that the new leader registers in the resource record in lesson 17. When a new lease is issued, the gateway itself freezes and drains, not the leader: the old leader may be paused or dead, and the new leader cannot see which requests are still at the provider. The database gate of lesson 17 stays in front of it and decides who may ask; the gateway decides when a request of an epoch may still reach the provider.</p>
+<p><strong>What the gateway adds to <code>Busy</code>.</strong> For one resource record, lesson 17 already waits: the record stays <code>Busy</code> until the outcome of the old request is recorded, and nobody gets a permission for that record before then. A gateway is needed where this wait of one record does not reach:</p>
+<ul>
+<li>effects on different resource records that must not cross a leader change, for example a request of the old leader on one record and a request of the new leader on another record that depends on it. The <code>Busy</code> of one record does not hold back a request on another;</li>
+<li>a <code>Busy</code> that is released without a confirmed outcome, by a timeout or by an operator, while the old request may still be on its way;</li>
+<li>a late request that outlives the protection of its resource record, for example one that arrives after the provider has forgotten its idempotency key (lesson 23).</li>
+</ul>
+<p>In each case the damage is the one of lesson 17, a decision made from state read before another leader&#39;s request: a request that is still on its way is invisible in any state that the new leader reads. The drain makes sure that every such request has a final outcome before a request of the new epoch reaches the provider.</p>
 <h2>Freeze, drain, activate</h2>
 <p>The proxy of exercise 12.2 checked the epoch and then called the provider, and a new leader could start between the two steps. A gateway closes this gap in another way, and it does not need the provider to compare epochs. Instead, it changes leaders only when no request of the old leader is pending. Waiting until the pending requests have finished is called <dfn id="term-draining">draining</dfn>. When the gateway learns of a new lease, it changes leaders in this order:</p>
 <ol>
@@ -90,7 +98,7 @@
 <ul>
 <li>the model keeps only the gateway, the requests at the provider, the replies and the log of effects. The coordination service and the database of lesson 17 are outside the model, and the action <code>gatewayFreezes</code> stands for the moment when the gateway learns that a new lease was issued;</li>
 <li>the service instances are modelled together. A request is named by the epoch of the leader that sent it, and each epoch has at most one request that waits for the gateway to confirm its outcome;</li>
-<li>the gateway admits a request and passes it to the provider in one step;</li>
+<li>the gateway admits a request and passes it to the provider in one step. The proxy of exercise 12.2 could not do this, because it compared with the epoch of the coordination service, which changes without the proxy. The check of the gateway reads only <code>gateway.mode</code> and <code>gateway.active</code>, which only the gateway itself changes, so nothing can change them between the check and the passing on;</li>
 <li>the gateway keeps running and keeps its books in every trace;</li>
 <li>the provider carries out every request, and every request reaches it: a request in <code>atApi</code> stays there until it takes effect. Replies are the only messages that the network can lose (<code>replyLost</code>);</li>
 <li>the gateway may freeze at any time while it is open, so any event can start a change of leader;</li>
@@ -199,7 +207,7 @@ observation stuck = and {
 <li>The provider executes the request (<code>providerExecutes(1)</code>).</li>
 <li>The network loses the reply (<code>replyLost(1)</code>).</li>
 </ol>
-<p>The gateway is frozen, the request is still in <code>pending</code>, and no reply is on its way. From there no action is enabled except the step that keeps every variable unchanged:</p>
+<p>The gateway is frozen, the request is still in <code>pending</code>, and no reply is on its way. From there no action is enabled except <code>stutter</code>, the step that keeps every variable unchanged:</p>
 <ul>
 <li>The action <code>gatewayAdmits</code> needs <code>Open</code>.</li>
 <li>The action <code>gatewayActivates</code> needs an empty <code>pending</code>.</li>
@@ -283,11 +291,12 @@ observation stuck = and {
 </tr>
 </tbody></table></div>
 <h2>So what should you do?</h2>
-<p>If the provider cannot compare epochs, put a gateway in front of it that holds the only credentials, and change leaders by freezing, draining and activating. Make sure that nothing can bypass the gateway. Then decide what happens when a reply is lost, because the drain then waits forever. It helps to keep two uses of a timeout separate:</p>
+<p>If every effect belongs to one resource record that stays <code>Busy</code> or <code>Unknown</code> until its outcome is known, the record already drains, and the protocol of lesson 19 relies on that. If effects on several records must not cross a leader change, if a <code>Busy</code> can be released without a confirmed outcome, or if a request can arrive after its record&#39;s protection ends, and the provider cannot compare epochs, put a gateway in front of the provider that holds the only credentials, and change leaders by freezing, draining and activating. Make sure that nothing can bypass the gateway. Then decide what happens when a reply is lost, because the drain then waits forever. It helps to keep two uses of a timeout separate:</p>
 <ul>
 <li><strong>Timeout to detect</strong>: mark the resource record <code>Unknown</code>, alert, block conflicting work, start recovery. It never causes a duplicate.</li>
 <li><strong>Timeout to release</strong>: treat the request as finished. Use it only when you accept the risk that the old request still takes effect.</li>
 </ul>
+<p>Recovery is what releases a stuck gateway: someone finds out the outcome of the lost request, for example by asking the provider (lesson 21), and the gateway records it as a confirmation. The confirmation removes the request from <code>pending</code>, and the drain can finish. The model of this lesson has no such step, which is why <code>stuck</code> has no way out there.</p>
 <div class="quiz"><p><strong>A service instance gets a read timeout from the gateway. The provider has:</strong></p><button type="button">Dropped that request</button><button type="button">Finished that request</button><button type="button" data-ok>Perhaps either one</button><p class="why" role="status">The request may also be queued or running. No outcome can be excluded.</p></div>
 
 
