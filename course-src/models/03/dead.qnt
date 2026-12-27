@@ -1,7 +1,7 @@
-// Exercise 3.1: every invariant passes, and the protocol is useless.
+// Exercise 3.1: does the model provision?
 // (a) Write the observation `provisioned`: phase is Created.
-// (b) Run `quint run exercises/03/dead.qnt` and read the Observations lines.
-// (c) Fix the one guard that can never be true. Run: ./check 3.1
+// (b) Run `quint run` and `quint verify --observation=provisioned`, and read the results.
+// (c) If `provisioned` is not reached, find the guard that is never true and fix it. Run: ./check 3.1
 module dead {
   type Phase = Idle | Busy | Created
 
