@@ -11,15 +11,17 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 22 of 27</p>
 <h1>Liveness properties and fairness</h1>
 <p><em>After this lesson you can state liveness properties, and the fairness assumptions under which they hold.</em></p>
-<h2>Temporal properties</h2>
-<p><strong>Safety and liveness.</strong> A <dfn id="term-temporal-property">temporal property</dfn> is a condition on a whole execution, written with operators such as <code>always</code> and <code>eventually</code>. All properties so far were safety properties: nothing bad ever happens. Users also need <dfn id="term-liveness-property">liveness</dfn> properties: something good eventually happens. A counterexample to safety is a finite trace that ends in a bad state. A counterexample to liveness is an infinite execution in which the good thing never happens.</p>
+<h2>Something good eventually happens</h2>
+<p>Every property we have checked so far was a safety property: nothing bad ever happens. Two resources never exist, an epoch never decreases. These matter, but a user of the service also asks a different question: will the request they sent eventually settle?</p>
+<p>That second kind of statement is a <dfn id="term-liveness-property">liveness</dfn> property: something good eventually happens. Both kinds are a <dfn id="term-temporal-property">temporal property</dfn>, a condition on a whole execution, written with operators such as <code>always</code> and <code>eventually</code>. Let&#39;s say we want to state that at most one resource is ever created, and that the resource record eventually reaches <code>Created</code>. You write:</p>
 <pre><code class="language-quint">temporal safe = always(created &lt;= 1)
 temporal live = eventually(phase == Created)
 </code></pre>
-<p><strong>How to check them.</strong> In this course, only <code>quint verify</code> with the TLC backend checks temporal properties. Pass <code>--temporal=name</code>. Add <code>--no-invariant</code> to skip the invariants in the file.</p>
-<h2>Fairness assumptions</h2>
-<p><strong>Problem.</strong> A model is allowed to take no useful step forever, so most liveness properties fail without further assumptions.</p>
-<aside class="example"><p class="example-title">Example: A run that stops after one reserve</p><p>The file <code>exercises/22/liveness.qnt</code> contains one such property, <code>noAssumptions</code>: eventually the phase is <code>Created</code> or <code>Unknown</code>. Run it:</p>
+<p>The two kinds also fail differently. A counterexample to safety is a finite trace that ends in a bad state. A counterexample to liveness is an infinite execution in which the good thing never happens.</p>
+<p><strong>How to check them.</strong> In this course, only <code>quint verify</code> with the TLC backend checks temporal properties. You pass <code>--temporal=name</code>, and you add <code>--no-invariant</code> to skip the invariants in the file.</p>
+<h2>Why doesn&#39;t anything happen?</h2>
+<p>You might expect a liveness property of a working protocol to hold straight away. Unfortunately, a model is allowed to take no useful step forever, so most liveness properties fail without further assumptions.</p>
+<aside class="example"><p class="example-title">Example: A run that stops after one reserve</p><p>The file <code>exercises/22/liveness.qnt</code> contains one such property, <code>noAssumptions</code>: eventually the phase is <code>Created</code> or <code>Unknown</code>. In plain English, the request eventually ends either in success or in the phase <code>Unknown</code>. Let&#39;s run it:</p>
 <pre><code class="language-bash">quint verify exercises/22/liveness.qnt --backend=tlc --temporal=noAssumptions --no-invariant   # expect [violation]
 </code></pre>
 <pre><code class="language-text">Error: Temporal property q_temporalProps was violated.
@@ -28,16 +30,18 @@ State 2: &lt;serviceReserves line 44, col 20 to line 44, col 49 of module livene
 State 3: Stuttering
 [violation] Found an issue (1742ms).
 </code></pre>
-<p>The system takes one step <code>serviceReserves</code> and then does nothing forever. The word <code>Stuttering</code> means that the state never changes again: the system takes only <dfn id="term-stuttering-step">stuttering steps</dfn>, steps that change no variable. Nothing in the model forbids this execution, so the property fails.</p>
+<p>The system takes one step, <code>serviceReserves</code>, and then does nothing forever. The word <code>Stuttering</code> means that the state never changes again: the system takes only <dfn id="term-stuttering-step">stuttering steps</dfn>, steps that change no variable. Nothing in the model forbids this execution, so the property fails.</p>
 </aside>
 
 
 
-<p>To exclude such executions, state a <dfn id="term-fairness-assumption">fairness assumption</dfn> explicitly, an assumption that some enabled step eventually happens:</p>
+<p>This execution is not a bug in the protocol. A real service instance whose timer is set will not sit still forever. But the model does not know that, and we have to tell it. To exclude such executions, you state a <dfn id="term-fairness-assumption">fairness assumption</dfn> explicitly, an assumption that some enabled step eventually happens:</p>
 <pre><code class="language-quint">temporal goal = work.weakFair(x) implies eventually(done)
 </code></pre>
-<p><strong>Weak fairness.</strong> <dfn id="term-weak-fairness">Weak fairness</dfn> of <code>work</code> (<a href="https://quint.sh/docs/lang#fairness">Quint manual</a>) means: if <code>work</code> stays enabled forever, it eventually happens. The argument <code>x</code> names the state variables that <code>work</code> must change for a step to count as progress. With one variable <code>phase</code>, write <code>work.weakFair(phase)</code>. With several variables the argument is a <dfn id="term-tuple">tuple</dfn>, a group of a fixed number of values (lesson 26); this course needs only one. Fairness is an assumption about the environment, and Quint does not check it. Assume it only for steps that the service instances control. A service instance&#39;s own timer firing is such a step. A reply from the provider is not.</p>
-<p><strong>Model assumptions.</strong> The model of this lesson keeps only the phase of the resource record, and it assumes:</p>
+<p><strong>Weak fairness.</strong> <dfn id="term-weak-fairness">Weak fairness</dfn> of <code>work</code> (<a href="https://quint.sh/docs/lang#fairness">Quint manual</a>) means: if <code>work</code> stays enabled forever, it eventually happens. The argument <code>x</code> names the state variables that <code>work</code> must change for a step to count as progress. With one variable <code>phase</code>, write <code>work.weakFair(phase)</code>. With several variables the argument is a <dfn id="term-tuple">tuple</dfn>, a group of a fixed number of values (lesson 26); this course needs only one.</p>
+<p><strong>Which steps deserve fairness?</strong> This is the part that needs care. Fairness is an assumption about the environment, and Quint does not check it. If you assume too much, TLC will happily prove a liveness property that the real system does not have. So assume it only for steps that the service instances control. A service instance&#39;s own timer firing is such a step. A reply from the provider is not.</p>
+<h2>The model</h2>
+<p>The model of this lesson keeps only the phase of the resource record. We make these assumptions:</p>
 <ul>
 <li>one resource, so one resource record;</li>
 <li>the action <code>serviceReadsSuccess</code> stands for the whole path of the request: the provider creates the resource and a service instance reads the success reply. It is enabled in <code>Busy</code> and <code>Unknown</code>;</li>
@@ -46,7 +50,8 @@ State 3: Stuttering
 <li><code>stay</code> is a stuttering step, so the model may stop changing in any state;</li>
 <li><strong>fairness</strong>: which steps eventually happen is also an assumption of the model; exercise 22.1 asks you to decide it.</li>
 </ul>
-<h2>Exercise</h2>
+<h2>Which requests settle?</h2>
+<p>Now let&#39;s write three properties and let TLC tell us which of them the protocol has. Before you run each check, decide whether you expect it to hold.</p>
 <section class="exercise"><h3>Exercise 22.1: Two liveness properties and one that fails</h3><ol>
 <li><p>Open <code>exercises/22/liveness.qnt</code> and write the temporal properties <code>settles</code>, <code>hopeful</code> and <code>createdIsFinal</code>. One of them must be false.</p>
 </li>
@@ -69,23 +74,23 @@ State 3: Stuttering
 temporal hopeful = progress.weakFair(phase) implies eventually(phase == Created)
 temporal createdIsFinal = always(phase == Created implies always(phase == Created))
 </code></pre>
-<p><strong>Idea.</strong> The assumption <code>progress.weakFair(phase)</code> assumes that the steps of the service instances, <code>serviceReserves</code> and <code>timeoutFires</code>, eventually happen while they stay enabled. Nothing is assumed about <code>serviceReadsSuccess</code>, because the provider&#39;s reply can be lost.</p>
+<p><strong>What we assume.</strong> The assumption <code>progress.weakFair(phase)</code> says that the steps of the service instances, <code>serviceReserves</code> and <code>timeoutFires</code>, eventually happen while they stay enabled. Nothing is assumed about <code>serviceReadsSuccess</code>, because the provider&#39;s reply can be lost.</p>
 <p><strong>Why <code>settles</code> holds.</strong> In <code>Idle</code>, <code>serviceReserves</code> stays enabled until it happens, so the phase becomes <code>Busy</code>. In <code>Busy</code>, <code>timeoutFires</code> stays enabled until either <code>timeoutFires</code> happens (<code>Unknown</code>) or <code>serviceReadsSuccess</code> happens (<code>Created</code>). Both end states satisfy the property.</p>
-<p><strong>Why <code>hopeful</code> fails.</strong> TLC reports these states:</p>
+<p><strong>Why <code>hopeful</code> fails.</strong> You might think that a request which has been sent will succeed sooner or later. TLC disagrees, and reports these states:</p>
 <ol>
 <li><code>Idle</code></li>
 <li><code>Busy</code></li>
 <li><code>Unknown</code></li>
 <li><code>Stuttering</code>: the system stays in <code>Unknown</code> forever</li>
 </ol>
-<p>In <code>Unknown</code>, neither <code>serviceReserves</code> nor <code>timeoutFires</code> is enabled, so the fairness assumption requires nothing there. The action <code>serviceReadsSuccess</code> is enabled, but it has no fairness assumption, so it may never happen. If you change <code>progress</code> to <code>any { serviceReserves, serviceReadsSuccess }</code>, TLC reports [ok] for <code>hopeful</code>. That version assumes a reply that the provider does not guarantee.</p>
-<p><strong><code>createdIsFinal</code>.</strong> In every state where the phase is <code>Created</code>, it stays <code>Created</code> in all later states. Only <code>stay</code> is enabled in <code>Created</code>, so TLC reports [ok]. This is a safety property written as a temporal formula: a single step out of <code>Created</code> is a counterexample.</p>
+<p>In <code>Unknown</code>, neither <code>serviceReserves</code> nor <code>timeoutFires</code> is enabled, so the fairness assumption requires nothing there. The action <code>serviceReadsSuccess</code> is enabled, but it has no fairness assumption, so it may never happen. If you change <code>progress</code> to <code>any { serviceReserves, serviceReadsSuccess }</code>, TLC reports [ok] for <code>hopeful</code>. Unfortunately that version assumes a reply that the provider does not guarantee, so the [ok] tells us about a different provider.</p>
+<p><strong><code>createdIsFinal</code>.</strong> In plain English: once the phase is <code>Created</code>, it stays <code>Created</code> in all later states. Only <code>stay</code> is enabled in <code>Created</code>, so TLC reports [ok]. This is a safety property written as a temporal formula: a single step out of <code>Created</code> is a counterexample.</p>
 </details></section>
 
 
 
-<h2>The trade-off</h2>
-<p>You can now check the claim from lesson 18. If the provider offers no recovery support, the protocol always <strong>settles</strong>, but it may settle in <code>Unknown</code>. Automatic recovery by timeout would make the liveness property hold but would break safety, as shown in 19.2.</p>
+<h2>So what does the protocol promise?</h2>
+<p>We can now check the claim from lesson 18. If the provider offers no recovery support, the protocol always <strong>settles</strong>, but it may settle in <code>Unknown</code>. You might be tempted to recover automatically by timeout. That would make the liveness property hold, and it would break safety, as shown in 19.2.</p>
 <div class="quiz"><p><strong>Which is a liveness property?</strong></p><button type="button">Never two resources</button><button type="button" data-ok>Each request settles</button><button type="button">Epochs never decrease</button><p class="why" role="status">No finite trace can refute &quot;eventually&quot;. The other two are violated at a specific state.</p></div>
 
 
