@@ -221,7 +221,7 @@ permission goes to an older leader. The rule that makes this work is **activate,
 new leader registers its epoch first and only then reads the resource records and decides
 (eager activation). A stale read within one leadership is not the epoch's job: that needs a
 version check in the reservation transaction (lesson 24).
-Lessons 17, 24 and 27 state this damage and check `noStaleGrant`; it must fail when the epoch
+Lessons 17, 24 and 27 state this damage; lessons 17 and 27 check `noStaleGrant`; it must fail when the epoch
 check is removed. `noStaleGrant` means the damage only together with "activate, then read".
 The damage itself is `noGrantOnStaleRead` (no permission to a service instance if another one
 was granted one after its last read), checked in lesson 17 with a separate read action:

@@ -82,6 +82,17 @@
 
 
 <p>Invariants are evaluated differently. An invariant is a condition on one state, and TLC evaluates its <code>and</code>, <code>or</code> and <code>implies</code> from left to right and stops as soon as the result is known. In an invariant, <code>s.log.length() &gt; 0 implies s.log[0] == 1</code> therefore reads <code>s.log[0]</code> only when that position exists. Inside an action, write the guard as separate conditions in one <code>all</code>, as in <code>repeatLast</code>.</p>
+<p>The guard of <code>appendUnlessSeven</code> has two cases, so it does not split into conditions of one <code>all</code>. You can split the cases into two actions under <code>any</code>, one for the empty log and one for the rest, as <code>start</code> and <code>reply</code> in exercise 10.1. Or you write the guard with <code>if</code>, which TLC evaluates only in the branch that applies:</p>
+<pre><code class="language-quint">action appendUnlessSeven = {
+  val n = s.log.length()
+  all {
+    if (n == 0) true else s.log[n - 1] != 7,
+    n &lt; 4,
+    s&#39; = { log: s.log.append(1) },
+  }
+}
+</code></pre>
+<p>With this guard TLC checks the action without the error.</p>
 <h2>Properties about positions</h2>
 <p>The positions <code>s.log.indices()</code> form a set, so the quantifiers from lesson 8 work on it. To state that the log never decreases, compare every pair of positions:</p>
 <pre><code class="language-quint">invariant neverDecreases =

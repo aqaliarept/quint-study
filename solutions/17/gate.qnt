@@ -171,7 +171,7 @@ module gate {
   }
 
   // The running request finishes. One resource record serves up to three requests here, so
-  // it returns to Idle; a real one would hold the outcome, Created or Failed.
+  // it returns to Idle; a real one would hold the outcome, Created, or Idle with a moved counter.
   action requestCompletes = all {
     database.record.phase == Busy,
     coordination' = coordination,

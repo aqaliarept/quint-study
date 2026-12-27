@@ -158,6 +158,7 @@ module commit {
   }
   action resumeStep = { nondet p = ServiceInstances.oneOf() any { step, serviceResumesAfterRestart(p) } }
 
-  // Resources that exist plus requests in flight: never more than one.
-  invariant effectBudget = provider.created + network.inFlight <= 1
+  // Permissions not yet used (MaySend), requests in flight and resources that exist: never more than one.
+  def grants = ServiceInstances.filter(p => memoryOf(p) == MaySend).size()
+  invariant effectBudget = provider.created + grants + network.inFlight <= 1
 }

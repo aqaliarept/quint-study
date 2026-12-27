@@ -110,7 +110,7 @@ service.ready.filter(t =&gt; t.resource == &quot;vm&quot;)       // the ready to
 <tr>
 <td>R1</td>
 <td><code>instanceRequestsLease(p)</code></td>
-<td>Lease free and <code>leaseEpoch &lt; MaxEpoch</code>: <code>p</code> owns the lease, <code>leaseEpoch</code> grows by one, <code>p</code> remembers it in <code>localEpoch</code>. <code>p</code> owns the lease: nothing changes. Another owner: refused, <code>localEpoch</code> of <code>p</code> becomes 0. The database is <strong>not</strong> touched.</td>
+<td>Lease free and <code>leaseEpoch &lt; MaxEpoch</code>: <code>p</code> owns the lease, <code>leaseEpoch</code> grows by one, <code>p</code> remembers it in <code>localEpoch</code>. Lease free and <code>leaseEpoch == MaxEpoch</code>: not enabled. <code>p</code> owns the lease: nothing changes. Another owner: refused, <code>localEpoch</code> of <code>p</code> becomes 0. The database is <strong>not</strong> touched.</td>
 </tr>
 <tr>
 <td></td>
@@ -555,7 +555,7 @@ invariant leavesUnknownOnlyOnFailure = P::Resources.forall(r =&gt;
 
 
 <h2>What have we shown?</h2>
-<p>It is tempting to summarise the capstone as &quot;the protocol is correct&quot;. What TLC has actually checked is narrower, and we should say exactly what it is. <em>For the configuration <code>p2r2</code>, with two service instances, two epochs, two resources and two attempts, every reachable state is safe: no duplicate resource, at most one effect per resource, and no permission to a replaced leader after its successor got one. This holds provided that the database never loses a commit, each permission is used at most once, and nobody bypasses the protocol.</em> The result of a specification is this kind of statement, including its bounds and assumptions.</p>
+<p>It is tempting to summarise the capstone as &quot;the protocol is correct&quot;. What TLC has actually checked is narrower, and we should say exactly what it is. <em>For the configuration <code>p2r2</code>, with two service instances, two epochs, two resources and two attempts, every reachable state is safe: no duplicate resource, at most one effect per resource, and no permission to a replaced leader after its successor got one. This holds provided that the database never loses a commit, the answer to every commit arrives, each permission is used at most once, a new leader reads only after it has activated, and nobody bypasses the protocol.</em> The result of a specification is this kind of statement, including its bounds and assumptions.</p>
 <div class="quiz"><p><strong>During the activation gap, who can reserve?</strong></p><button type="button">Only the new leader</button><button type="button" data-ok>Only the old leader</button><button type="button">Neither of the leaders</button><p class="why" role="status">The database still holds the old epoch. This is acceptable because the <code>Busy</code> resource record protects each resource, and because the new leader activates before it reads, so it sees every grant of the gap.</p></div>
 
 
@@ -568,7 +568,7 @@ invariant leavesUnknownOnlyOnFailure = P::Resources.forall(r =&gt;
 <li><strong>Lost commit replies</strong> (lesson 20): split <code>serviceReserves</code> into committing and hearing about it.</li>
 <li><strong>Manual recovery</strong> (lesson 21): add the evidence steps for each resource.</li>
 <li><strong>Liveness</strong> (lesson 22): state that every resource record settles, and find the fairness assumptions under which it holds.</li>
-<li><strong>An idempotent provider</strong> (lesson 23): let <code>Unknown</code> retry with the same key, and keep the TLC check passing.</li>
+<li><strong>An idempotent provider</strong> (lesson 23): let <code>Unknown</code> retry with the same key, keep <code>noDuplicateResource</code> passing, and restate <code>effectBudget</code> per key.</li>
 <li><strong>Failover of the database</strong> (lesson 25): which of your invariants breaks first?</li>
 <li><strong>Your real provider</strong>: model the contract it actually offers.</li>
 </ul>

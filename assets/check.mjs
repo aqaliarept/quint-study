@@ -288,7 +288,7 @@ const X = {
     tlc('both transition rules hold in every step', ['--invariant=epochNeverDecreases and leavesUnknownOnlyOnFailure']),
     tlc('with resetStep, TLC finds a reset without evidence', ['--invariant=leavesUnknownOnlyOnFailure', '--step=resetStep'], { expect: 'violation' }) ] },
   '20.1': { file: '20/commit.qnt', checks: [
-    tests('effectBudget counts requests in flight', "run aTest = init.then(all { database' = database, instances' = instances, service' = service, network' = { inFlight: 1 }, provider' = { created: 1 } }).expect(not(effectBudget)).then(all { database' = database, instances' = instances, service' = service, network' = { inFlight: 0 }, provider' = provider }).expect(effectBudget)"),
+    tests('effectBudget counts requests in flight and permissions', "run aTest = init.then(all { database' = database, instances' = instances, service' = service, network' = { inFlight: 1 }, provider' = { created: 1 } }).expect(not(effectBudget)).then(all { database' = database, instances' = instances, service' = service, network' = { inFlight: 0 }, provider' = provider }).expect(effectBudget).then(all { database' = database, instances' = remember(2, MaySend), service' = service, network' = network, provider' = provider }).expect(not(effectBudget))"),
     tlc('sending while unsure is not safe', ['--invariant=effectBudget', '--step=unsureSendStep'], { expect: 'violation' }) ] },
   '20.2': { file: '20/commit.qnt', checks: [
     tests('re-reading recovers a lost acknowledgement', 'run aTest = init.then(serviceCommits(1)).then(commitAckLost(1)).then(serviceFindsOwnRecord(1)).then(serviceSends(1)).expect(network.inFlight == 1)'),
@@ -332,6 +332,7 @@ const X = {
     inv('the provider never goes back', 'neverGoesBack'),
     tests('an old version is rejected', 'run aTest = init.then(workerReadsDesired(1)).then(userEdits).then(workerReadsDesired(2)).then(workerApplies(2)).then(workerApplies(1).fail())'),
     tests('repeating the same version is still allowed', 'run aTest = init.then(workerReadsDesired(1)).then(workerApplies(1)).then(workerApplies(1)).expect(provider.applied == 1)'),
+    tests('a version read before an edit is still accepted', 'run aTest = init.then(workerReadsDesired(1)).then(userEdits).then(workerApplies(1)).expect(provider.applied == 1)'),
     reach('new versions still arrive', 'provider.applied == 4', { steps: 40 }) ] },
   '24.2': { file: '24/leaderless.qnt', checks: [
     tests('only one worker wins the resource record', 'run aTest = init.then(workerReserves(1)).expect(database.phase == Busy and database.worker == 1 and service.ready == Set(1)).then(workerReserves(2).fail())'),

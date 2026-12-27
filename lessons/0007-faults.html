@@ -94,7 +94,7 @@
 <td><code>serviceCrashesBeforeSend</code></td>
 </tr>
 <tr>
-<td>The reply is lost in the network, or the service instance that waits for it crashes</td>
+<td>The reply is lost in the network, the service instance that waits for it crashes, or the provider crashes after it created the resource and before it replied</td>
 <td><code>replyLost</code></td>
 </tr>
 <tr>
@@ -144,7 +144,7 @@
 </tbody></table></div>
 <p>So the only way back to <code>Idle</code> is <code>serviceReadsRefusal</code>. In exercise 2.7 a refusal ended in <code>Failed</code>, a phase that the model never left. Here the resource record returns to <code>Idle</code>, because a refused request can never create the resource, and the service may then try again with a new request. A timeout is not a refusal: it tells the service instance nothing about the request. A reply that arrives after the timeout still counts: <code>serviceReadsSuccess</code> and <code>serviceReadsRefusal</code> both accept the phases <code>Busy</code> and <code>Unknown</code>. Without any reply, a resource record in <code>Unknown</code> stays there. Lessons 21 and 23 show two ways to resolve it.</p>
 <h3>Which replies are final?</h3>
-<p>A <code>202 Accepted</code> is a reply, but the provider is still working on the request. It is neither a success nor a refusal, so it confirms nothing. A reply is <dfn id="term-final-reply">final</dfn> only when the request can have no further effect.</p>
+<p>A <code>202 Accepted</code> is a reply, but the provider is still working on the request. It is neither a success nor a refusal, so it confirms nothing. A reply is <dfn id="term-final-reply">final</dfn> only when the request can have no further effect. A 4xx client error is a definitive refusal; a 5xx server error is not: the request may have run, so treat it like a timeout. The <a href="https://docs.aws.amazon.com/ec2/latest/devguide/ec2-api-idempotency.html#recommended-actions">EC2 retry recommendations</a> say the same for idempotent requests: do not retry a 400-series response, because &quot;there is a problem with the request&quot;, while a 500-series response &quot;is caused by an AWS server-side issue and is generally transient&quot;.</p>
 <h3>Old replies</h3>
 <p>A reply carries the token of the request that it answers. The resource record waits for one request at a time: <code>serviceReserves</code> needs the phase <code>Idle</code>, and the phase returns to <code>Idle</code> only after a definitive refusal. While the phase is <code>Busy</code> or <code>Unknown</code>, the resource record waits for the request of the last token issued, and <code>counter</code> holds that token.</p>
 <p>A reply with an older token answers a request that has already finished. The resource record accepts a reply only when its token equals <code>counter</code>. Exercise 7.2 shows what the model allows without this check.</p>
@@ -239,7 +239,7 @@ action timeoutFires = all {
   provider&#39; = provider,
 }
 </code></pre>
-<p><strong>Idea.</strong> Each fault removes the state kept in the place that it destroys and leaves the other variables unchanged:</p>
+<p><strong>Idea.</strong> Each fault removes the state kept in the place that it destroys and leaves the other variables unchanged. A refusal is a reply too, so <code>replyLost</code> also removes <code>t</code> from <code>failed</code>. A version that removes only from <code>ok</code> passes the checks; it models a network that never loses a refusal.</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -377,7 +377,7 @@ action serviceReadsRefusal(t) = all {
 
 
 <h2>So what should you do?</h2>
-<p>Commit <code>Busy</code> to the resource record before you send the request, because the resource record is the one thing that survives a crash. Treat a timeout, a closed connection or a crash as &quot;outcome unknown&quot;: none of them cancels the request at the provider, so the resource record moves to <code>Unknown</code> and no new request is sent. Let the resource record leave <code>Busy</code> or <code>Unknown</code> only on a final reply: a success leads to <code>Created</code>, and a definitive refusal leads to <code>Idle</code>. A <code>202 Accepted</code> is not final. Accept a reply only when its token equals <code>counter</code> and the phase is <code>Busy</code> or <code>Unknown</code>, so that a second copy of an old refusal unlocks nothing.</p>
+<p>Commit <code>Busy</code> to the resource record before you send the request, because the resource record is the one thing that survives a crash. Treat a timeout, a closed connection or a crash as &quot;outcome unknown&quot;: none of them cancels the request at the provider, so the resource record moves to <code>Unknown</code> and no new request is sent. Let the resource record leave <code>Busy</code> or <code>Unknown</code> for <code>Idle</code> or <code>Created</code> only on a final reply: a success leads to <code>Created</code>, and a definitive refusal leads to <code>Idle</code>. A <code>202 Accepted</code> is not final. Accept a reply only when its token equals <code>counter</code> and the phase is <code>Busy</code> or <code>Unknown</code>, so that a second copy of an old refusal unlocks nothing.</p>
 <div class="quiz"><p><strong>The reply is lost. What happens to <code>created</code>?</strong></p><button type="button">It drops back to zero</button><button type="button" data-ok>It keeps its old value</button><button type="button">It becomes unknown as well</button><p class="why" role="status">The variable <code>created</code> represents the outside world. Losing the reply message does not undo the effect.</p></div>
 
 

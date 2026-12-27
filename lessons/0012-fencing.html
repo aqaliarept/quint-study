@@ -42,7 +42,7 @@
 <tr>
 <td>Lease&#39;s <code>leaseTransitions</code></td>
 <td>risky</td>
-<td>starts again if the Lease is recreated</td>
+<td>the <a href="https://kubernetes.io/docs/reference/kubernetes-api/cluster-resources/lease-v1/">Lease API</a> only stores it; client-go&#39;s leader election increments it in the same update that changes the holder, but it starts again if the Lease is recreated, so it is usable under the same condition as an annotation (below)</td>
 </tr>
 <tr>
 <td>Your own persistent epoch: a counter that the coordination service stores durably and increments with each new lease, for example a key in etcd next to the lease key, or a row in the database if the lease is a row in the same database</td>
@@ -280,13 +280,13 @@ action step = {
 <p><strong>The split.</strong> The action <code>proxyChecks</code> is the <code>lease.isValid(epoch)</code> call and <code>proxyForwards</code> is <code>api.execute(request)</code>. Between the two steps, any other action can run. The action <code>proxyForwards</code> does not check <code>e == coordination.leaseEpoch</code> again: a check inside it would put the check and the call in one atomic step once more, which a real proxy cannot do, because <code>lease.isValid</code> and <code>api.execute</code> are two calls to two different systems.</p>
 <p><strong>What TLC finds.</strong> Before the split, TLC reports <code>[ok]</code>. After the split it reports <code>[violation]</code>. If TLC still reports <code>[ok]</code> after your split, the action <code>proxyForwards</code> checks the epoch again, or <code>step</code> still uses <code>proxyChecksAndForwards</code>. One failing sequence that TLC prints is this:</p>
 <ol>
-<li>The proxy checks a request from epoch 1 (<code>proxyChecks(1)</code>). Epoch 1 is active, so the check passes.</li>
-<li>A new leader starts (<code>leaderChanges</code>). Epoch 2 is now active.</li>
+<li>The proxy checks a request from epoch 1 (<code>proxyChecks(1)</code>). Epoch 1 is current, so the check passes.</li>
+<li>A new leader starts (<code>leaderChanges</code>). Epoch 2 is now current.</li>
 <li>The proxy checks a request from epoch 2 (<code>proxyChecks(2)</code>), which passes.</li>
 <li>The proxy forwards the request from epoch 2 (<code>proxyForwards(2)</code>).</li>
 <li>The proxy forwards the request from epoch 1 (<code>proxyForwards(1)</code>).</li>
 </ol>
-<p>The request from epoch 1 passed its check while epoch 1 was active and reaches the provider after a request from epoch 2. The log is <code>[2, 1]</code>. Other runs print a similar sequence with a second <code>leaderChanges</code>, for example with the log <code>[3, 1]</code>.</p>
+<p>The request from epoch 1 passed its check while epoch 1 was current and reaches the provider after a request from epoch 2. The log is <code>[2, 1]</code>. Other runs print a similar sequence with a second <code>leaderChanges</code>, for example with the log <code>[3, 1]</code>.</p>
 <p><strong>What happens between the check and the call.</strong> Leadership changes. The check was true when it ran and is false when the call runs. This is a <dfn id="term-time-of-check-to-time-of-use">time of check to time of use</dfn> (TOCTOU) race. In the atomic model of step 1 nothing can happen between them, so the race is hidden, as the atomic network call was in lesson 6.</p>
 <p><strong>The condition of fencing.</strong> The receiver accepts an operation only if its epoch is not older than the newest epoch that the receiver has accepted, and the comparison and the effect happen <strong>in one atomic step</strong>. The storage of exercise 12.1 meets this condition. The split proxy does not: its comparison and the effect happen in two different systems, at two different moments.</p>
 <p><strong>A second check.</strong> Checking again just before the call does not help: the second <code>proxyChecks</code> is also a separate step, so <code>leaderChanges</code> can still run between it and <code>proxyForwards</code>. The race is removed only if the receiver checks the epoch in the same step as the effect, as in 12.1, or if no new epoch can start while a checked request is still pending.</p>

@@ -118,7 +118,7 @@ action reopen = s&#39; = opened
 </code></pre>
 <p>You might think that an <code>if</code> works like a guard. The difference shows when the condition is false. The action <code>voteTwoForOne</code> above has the guard <code>ballot.get(2) == 0</code>: once voter 2 has voted, the action cannot run. The action <code>voteOneOrSkip(v)</code> can run in every state, and its condition only chooses what it does. Each branch must assign every variable, because either branch can be the one that runs.</p>
 <h2>The step that changes nothing</h2>
-<p>The action <code>s&#39; = s</code> changes nothing. As a branch of <code>step</code> it lets the system stay in any state, so a <code>quint run</code> trace does not stop when no other action is enabled. In exercises 8.1 and 8.2 this happens after the vote closes: without the branch, every trace would end there. From exercise 8.3 on, <code>reopen</code> is enabled in a closed vote, and the branch only adds steps that change nothing. TLC, as used here, does not treat a state without an enabled action as an error, so the checks give the same results with or without this branch.</p>
+<p>The action <code>s&#39; = s</code> changes nothing. As a branch of <code>step</code> it lets the system stay in any state, which is what a real system does while nothing happens to it, so a <code>quint run</code> trace does not stop when no other action is enabled. In exercises 8.1 and 8.2 this happens after the vote closes: without the branch, every trace would end there. From exercise 8.3 on, <code>reopen</code> is enabled in a closed vote, and the branch only adds steps that change nothing. TLC, as used here, does not treat a state without an enabled action as an error, so the checks give the same results with or without this branch.</p>
 <h2>Casting a vote</h2>
 <p>Now let&#39;s put the pieces together. In <code>exercises/08/votes.qnt</code> the state has two fields: <code>ballot</code>, the map from voter to option, and <code>open</code>, which is true while the vote accepts ballots. The action <code>step</code> picks a voter and an option with two <code>nondet</code> lines and also contains <code>close</code>, <code>reopen</code> and <code>s&#39; = s</code>.</p>
 <section class="exercise"><h3>Exercise 8.1: Cast a vote</h3><ol>
@@ -181,7 +181,7 @@ action castVote(v, o) = all {
 <li><p>Check that a unanimous vote is reachable:</p>
 <pre><code class="language-bash">quint verify exercises/08/votes.qnt --backend=tlc --observation=unanimous
 </code></pre>
-<p><strong>Expected:</strong> <code>[observed]</code> and a trace in which all three voters choose the same option. TLC also prints <code>Error: Invariant q_noObservation0 is violated</code>, as in lesson 3. If it prints <code>[not observed]</code>, check the order of the two quantifiers.</p>
+<p><strong>Expected:</strong> <code>[observed]</code> and a trace in which all three voters choose the same option. TLC also prints <code>Error: Invariant q_noObservation0 is violated</code>, as in lesson 3. If it prints <code>[not observed]</code>, the condition can never be true, for example with a <code>forall</code> over the options. The TLC trace can end in a unanimous vote even when the two quantifiers are in the wrong order. To see the order at work, run <code>quint run exercises/08/votes.qnt --observation=unanimous</code>: if its random trace ends in a split vote such as <code>Map(1 -&gt; 1, 2 -&gt; 2, 3 -&gt; 1)</code>, the quantifiers are in the wrong order.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 8.2

@@ -106,6 +106,7 @@ error: Observation not reached
 
 
 
+<p>Before you go on, undo the change of experiment 2: remove <code>retries == 0</code> from <code>attemptWorks</code>. The outputs below are for the original model.</p>
 <p>When <code>quint run</code> reports <strong>0.00%</strong>, try <code>--max-steps=100</code>, or run <code>quint verify</code> for a definite answer. Do this before you change the model. If you want to see one random trace that reaches <code>recovered</code>, run <code>quint run attempts.qnt --observation=recovered</code>.</p>
 <h2>What happens to the invariants during the search?</h2>
 <p>The command <code>quint verify attempts.qnt --backend=tlc --observation=recovered</code> checks more than the observation. In every state it visits, TLC also checks the invariants of the file. It stops at the first state that either breaks an invariant or satisfies <code>recovered</code>:</p>
@@ -311,6 +312,7 @@ observation createdWhileBusy = phase == Busy and created == 1
 </code></pre>
 <p><strong>Idea.</strong> Each sentence states two facts: what the resource record records (<code>phase</code>) and what exists at the provider (<code>created</code>). Each fact becomes one condition. &quot;Gave up waiting&quot; and &quot;gave up&quot; both describe <code>Unknown</code>, the phase after <code>timeoutFires</code>. &quot;Still Busy&quot; is <code>Busy</code>. The third sentence needs no condition on <code>waiting</code>: once the provider has created the resource, <code>waiting</code> is false in this model, so <code>waiting</code> in the observation would make it unreachable.</p>
 <p><strong>Results.</strong> The command <code>quint run</code> reaches each observation in about a third of the traces. The orphan trace has 4 states: <code>init</code>, <code>serviceReserves</code>, <code>providerCreatesReplyLost</code>, <code>timeoutFires</code>. The provider created the resource, the reply was lost, and the timeout moved the resource record to <code>Unknown</code>. The command <code>quint verify --observation=orphan</code> reports <code>[observed]</code> with the same trace.</p>
+<p>The observation <code>orphan</code> describes the state that our second requirement of lesson 2 must not leave as an end state: the resource exists, and the record does not say <code>Created</code>. The record does say <code>Unknown</code>, which is what lets lesson 21 find the resource; until then the model can end here.</p>
 <p><strong>What the check tests.</strong> Each observation must be true in exactly the reachable states that the sentence describes, and each must be reachable.</p>
 </details></section>
 

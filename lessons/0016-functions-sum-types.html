@@ -52,7 +52,7 @@
 }
 </code></pre>
 <p>The first case that fits is used. In the case <code>Ticket(n)</code> the name <code>n</code> is bound to the value inside, so it can be used after <code>=&gt;</code>.</p>
-<p>The case <code>_</code> fits every value. A <code>match</code> must cover every case, so either list them all or end with <code>_</code>. If you forget a case, the typechecker reports a type error, and the message is not very helpful: <code>Couldn&#39;t unify record and empty</code>.</p>
+<p>The case <code>_</code> fits every value. A <code>match</code> must cover every case, so either list them all or end with <code>_</code>. If you forget a case, the typechecker reports a type error, and the message is not very helpful: <code>Couldn&#39;t unify row and empty</code>.</p>
 <p>So far each case had a number as its result. The result of each case can also be an action. Then the <code>match</code> is an action, and the case that fits decides what the step does:</p>
 <pre><code class="language-quint">type Light = Off | Dim(int)
 
