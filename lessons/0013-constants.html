@@ -29,7 +29,7 @@
   }
 }
 </code></pre>
-<p>The constant <code>VanSize</code> has a type and no value. The guard of <code>take</code> uses it like any other integer. The catch is that a module whose constants have no value cannot run.</p>
+<p>The constant <code>VanSize</code> has a type and no value. The guard of <code>take</code> uses it like any other integer. A module whose constants have no value cannot run.</p>
 <aside class="example"><p class="example-title">Example: A constant without a value</p><p>The module <code>system</code> of exercise 13.1 has the constant <code>Parcels</code>, and the command <code>quint run system.qnt</code> stops with this error:</p>
 <pre><code>Error [QNT500]: Uninitialized const Parcels. Use: import &lt;moduleName&gt;(Parcels=&lt;value&gt;).*
 </code></pre>
@@ -186,7 +186,7 @@ module p2v2 {
   import system(Parcels = Set(1, 2), VanSize = 2).* from &quot;./system&quot;
 }
 </code></pre>
-<p><strong>Why the results differ.</strong> With four parcels, a van for two can never hold all of them, so the invariant holds. With two parcels the van can take both, and TLC prints a trace with two <code>load</code> steps. We did not change the model between the two runs; only the configuration differs.</p>
+<p><strong>Why the results differ.</strong> With four parcels, a van for two can never hold all of them, so the invariant holds. With two parcels the van can take both, and TLC prints a trace with two <code>load</code> steps. Only the configuration differs between the two runs.</p>
 <p><strong>What the check tests.</strong></p>
 <ul>
 <li>In each module, TLC checks that <code>Parcels</code> and <code>VanSize</code> have the values asked for.</li>
