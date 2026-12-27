@@ -88,17 +88,6 @@
 
 
 
-<h2>Recall</h2>
-<div class="quiz"><p><strong>The lock is <code>Held</code>. What happens if <code>acquire</code> is tried?</strong> <button type="button" class="qcode" data-code="lock" data-title="lesson 1" aria-expanded="false">Show code</button></p><button type="button">It overwrites the phase</button><button type="button" data-ok>It simply cannot happen</button><button type="button">It raises an exception</button><p class="why" role="status">The guard is false, so the action is disabled. For the same reason, a rejected request that changes no state does not need its own action.</p></div>
-
-
-
-
-
-<div class="quiz"><p><strong>You delete the line <code>uses&#39; = uses</code> from <code>release</code>. What does <code>quint typecheck</code> report?</strong> <button type="button" class="qcode" data-code="lock" data-title="lesson 1" aria-expanded="false">Show code</button></p><button type="button">No error; <code>uses</code> stays unchanged</button><button type="button">No error; <code>uses</code> becomes zero</button><button type="button" data-ok>Error: actions update different variables</button><p class="why" role="status">Quint never assumes that a variable keeps its value. The action <code>acquire</code> updates <code>phase</code> and <code>uses</code>, while <code>release</code> now updates only <code>phase</code>, so <code>any { acquire, release }</code> fails to typecheck with <code>Expected [phase,uses] and [phase] to be the same</code>. Fix: every action assigns every variable, including <code>uses&#39; = uses</code> for one that does not change.</p></div>
-
-
-
 <h2>The running example: provisioning</h2>
 <p>Throughout the course we model a service that creates cloud resources such as VMs, disks and databases. Creating resources on request is called <dfn id="term-provisioning">provisioning</dfn>. Creating a resource costs money and has side effects, so a duplicate create is a real bug. The model of this lesson creates one resource, and each lesson extends it. In lesson 27 it becomes a complete provisioning protocol.</p>
 <p>We start with the simplest design we can think of. The service gets the task to provision a resource, for example from a queue or from a Kubernetes object that describes what should exist. It calls the provider, and when the call succeeds, it remembers in its own memory that the resource exists. If it gets the same task again, it finds the note and does nothing. There is no extra component to run, and the code fits on one screen.</p>
@@ -168,7 +157,7 @@
 <td>a ✗ before each failing check with the reason, then <code>N check(s) not passing yet.</code></td>
 </tr>
 </tbody></table></div>
-<p>The result <code>[ok]</code> only means that no property was broken. An unfinished model can also print <code>[ok]</code>, so every exercise has a <code>./check</code> step. The first <code>quint run</code> on a new machine also downloads the Rust evaluator and prints a few lines about it.</p>
+<p>The result <code>[ok]</code> only means that no property was broken. An unfinished model can also print <code>[ok]</code>, so almost every exercise has a <code>./check</code> step (only the REPL exercise of lesson 4 has none). The first <code>quint run</code> on a new machine also downloads the Rust evaluator and prints a few lines about it.</p>
 <h2>Writing the model</h2>
 <section class="exercise"><h3>Exercise 1.1: Call the provider</h3><ol>
 <li><p>Open <code>exercises/01/direct.qnt</code> and fill in the action <code>serviceCallsProvider</code>.</p>
@@ -337,6 +326,17 @@ action step = any { acquire, release }   // fix 2: was `acquire or release`
 <p><strong>What the trace shows.</strong> Traces differ between runs, but they all follow the same pattern. The service instance calls the provider, restarts and forgets the call, gets the task again, finds <code>memory == Idle</code> and calls again. Every restart allows one more call, so <code>created</code> keeps growing. So the provider holds several resources for one task, although every call passed the guard <code>memory == Idle</code>.</p>
 <p><strong>Why not <code>quint verify</code>.</strong> Every call adds a state with a larger <code>created</code>, so the model has infinitely many reachable states, and TLC would never finish. With nothing to check, TLC can only count states, and it cannot count to infinity. Lesson 2 gives it something to check: the rule &quot;the resource is never created twice&quot;, written as an invariant. TLC then stops at the first state that breaks the rule and prints a trace that leads there.</p>
 </details></section>
+
+
+
+<h2>Recall</h2>
+<div class="quiz"><p><strong>The lock is <code>Held</code>. What happens if <code>acquire</code> is tried?</strong> <button type="button" class="qcode" data-code="lock" data-title="lesson 1" aria-expanded="false">Show code</button></p><button type="button">It overwrites the phase</button><button type="button" data-ok>It simply cannot happen</button><button type="button">It raises an exception</button><p class="why" role="status">The guard is false, so the action is disabled. For the same reason, a rejected request that changes no state does not need its own action.</p></div>
+
+
+
+
+
+<div class="quiz"><p><strong>You delete the line <code>uses&#39; = uses</code> from <code>release</code>. What does <code>quint typecheck</code> report?</strong> <button type="button" class="qcode" data-code="lock" data-title="lesson 1" aria-expanded="false">Show code</button></p><button type="button">No error; <code>uses</code> stays unchanged</button><button type="button">No error; <code>uses</code> becomes zero</button><button type="button" data-ok>Error: actions update different variables</button><p class="why" role="status">Quint never assumes that a variable keeps its value. The action <code>acquire</code> updates <code>phase</code> and <code>uses</code>, while <code>release</code> now updates only <code>phase</code>, so <code>any { acquire, release }</code> fails to typecheck with <code>Expected [phase,uses] and [phase] to be the same</code>. Fix: every action assigns every variable, including <code>uses&#39; = uses</code> for one that does not change.</p></div>
 
 
 

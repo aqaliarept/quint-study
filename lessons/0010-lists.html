@@ -66,14 +66,22 @@
 }
 </code></pre>
 <p>The <code>all</code> stops at the first condition that is false, so <code>s.log[n - 1]</code> is read only when <code>n &gt; 0</code>.</p>
-<p>You might be tempted to write such a guard with <code>or</code>. Unfortunately that does not work inside an action:</p>
-<aside class="example"><p class="example-title">Example: The guard written with or</p><pre><code class="language-quint">n == 0 or s.log[n - 1] != 7
+<p>You might be tempted to write such a guard with <code>or</code>. Unfortunately that does not work inside an action. Take an action <code>appendUnlessSeven</code> that appends a message unless the last one is 7, with its guard written as one <code>or</code>:</p>
+<aside class="example"><p class="example-title">Example: The guard written with or</p><pre><code class="language-quint">action appendUnlessSeven = {
+  val n = s.log.length()
+  all {
+    n == 0 or s.log[n - 1] != 7,
+    n &lt; 4,
+    s&#39; = { log: s.log.append(1) },
+  }
+}
 </code></pre>
-<p>TLC treats each side of an <code>or</code> in an action as a separate case. It reads <code>s.log[-1]</code> on the empty list and stops with an error. The command <code>quint run</code> does not show this problem, so you find out only when you run TLC.</p>
+<p>TLC treats each side of an <code>or</code> in an action as a separate case, so it also evaluates the right-hand side when the left-hand side is true. On the empty list it reads <code>s.log[-1]</code> and stops with an error. The command <code>quint run</code> does not show this problem, so you find out only when you run TLC.</p>
 </aside>
 
 
 
+<p>Invariants are evaluated differently. An invariant is a condition on one state, and TLC evaluates its <code>and</code>, <code>or</code> and <code>implies</code> from left to right and stops as soon as the result is known. In an invariant, <code>i + 1 &lt; s.log.length() implies s.log[i] != s.log[i + 1]</code> therefore reads <code>s.log[i + 1]</code> only when that position exists. Inside an action, write the guard as separate conditions in one <code>all</code>, as in <code>repeatLast</code>.</p>
 <h2>Properties about positions</h2>
 <p>The positions <code>s.log.indices()</code> form a set, so the quantifiers from lesson 8 work on it. To state that the log never decreases, compare every pair of positions:</p>
 <pre><code class="language-quint">invariant neverDecreases =

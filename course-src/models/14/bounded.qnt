@@ -9,13 +9,13 @@ module bounded {
   pure val ServiceInstances = Set(1, 2)
   const MaxEpoch: int
 
-  var coordination: { owner: int, epoch: int }  // the lease (0 = nobody) and the newest epoch
+  var coordination: { leaseOwner: int, leaseEpoch: int }  // the lease (0 = nobody) and the newest epoch
   var instances: int -> { localEpoch: int }     // the epoch each service instance believes it holds
 
   action init = all {
     coordination' = {
-      owner: 0,
-      epoch: 0,
+      leaseOwner: 0,
+      leaseEpoch: 0,
     },
     instances' = ServiceInstances.mapBy(_ => { localEpoch: 0 }),
   }
@@ -23,17 +23,17 @@ module bounded {
   // Service instance p requests the lease. A free lease goes to p with the next epoch;
   // the owner renews and nothing changes; any other request is refused.
   action instanceRequestsLease(p) =
-    if (coordination.owner == 0) all {
+    if (coordination.leaseOwner == 0) all {
 //S
-      coordination.epoch < MaxEpoch,
+      coordination.leaseEpoch < MaxEpoch,
 //T
 //E
       coordination' = {
-        owner: p,
-        epoch: coordination.epoch + 1,
+        leaseOwner: p,
+        leaseEpoch: coordination.leaseEpoch + 1,
       },
-      instances' = instances.set(p, { localEpoch: coordination.epoch + 1 }),
-    } else if (coordination.owner == p) all {
+      instances' = instances.set(p, { localEpoch: coordination.leaseEpoch + 1 }),
+    } else if (coordination.leaseOwner == p) all {
       coordination' = coordination,
       instances' = instances,
     } else all {
@@ -42,26 +42,26 @@ module bounded {
     }
 
   action leaseExpires = all {
-    coordination.owner != 0,
+    coordination.leaseOwner != 0,
     coordination' = {
       ...coordination,
-      owner: 0,
+      leaseOwner: 0,
     },
     instances' = instances,
   }
 
-  // `stay` changes nothing: the model may remain in any state (see lesson 9).
-  action stay = all {
+  // `stutter` changes nothing: the model may remain in any state (see lesson 8).
+  action stutter = all {
     coordination' = coordination,
     instances' = instances,
   }
 
   action step = {
     nondet p = ServiceInstances.oneOf()
-    any { instanceRequestsLease(p), leaseExpires, stay }
+    any { instanceRequestsLease(p), leaseExpires, stutter }
   }
 
-  invariant neverAhead = ServiceInstances.forall(p => instances.get(p).localEpoch <= coordination.epoch)
+  invariant neverAhead = ServiceInstances.forall(p => instances.get(p).localEpoch <= coordination.leaseEpoch)
 }
 
 module bounded3 {

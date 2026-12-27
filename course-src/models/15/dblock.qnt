@@ -2,14 +2,15 @@
 // 15.1: `lockStep` is solution 1, a row lock (SELECT ... FOR UPDATE) held during the HTTP call.
 //       Test it: quint verify exercises/15/dblock.qnt --backend=tlc --invariant=noDuplicateResource --step=lockStep
 // 15.2: write serviceReserves and serviceCompletes, solution 2, used by `step`.
+//       serviceBeginsReservation is given: it opens the first short transaction.
 // Run: ./check 15.1, then ./check 15.2
 module dblock {
   pure val ServiceInstances = Set(1, 2)
-  type ResourceRecord = Idle | Busy | Done
+  type Phase = Idle | Busy | Created
 
   // Each service instance has its own entry in instances.
   var database: {
-    record: ResourceRecord,  // committed state of the resource record
+    phase: Phase,            // committed phase of the resource record
     lockedBy: int,           // who holds the row lock, 0 = nobody
     attempts: int,           // claims of the resource record so far (only for the bound)
   }
@@ -19,7 +20,7 @@ module dblock {
 
   action init = all {
     database' = {
-      record: Idle,
+      phase: Idle,
       lockedBy: 0,
       attempts: 0,
     },
@@ -53,7 +54,8 @@ module dblock {
     provider' = { created: provider.created + 1 },
   }
 
-  // The session dies: PostgreSQL rolls back and frees the lock. Nobody tells p.
+  // The session that holds the row lock dies: PostgreSQL rolls back the open
+  // transaction and frees the lock. Nobody tells the service instance.
   action sessionEnds = all {
     database.lockedBy != 0,
     database' = {
@@ -67,7 +69,7 @@ module dblock {
 
   // --- solution 1: one transaction around everything ---
   action serviceLocks(p) = all {
-    database.lockedBy == 0, database.record == Idle, database.attempts < 3,
+    database.lockedBy == 0, database.phase == Idle, database.attempts < 3,
     database' = {
       ...database,
       lockedBy: p,
@@ -81,7 +83,7 @@ module dblock {
     database.lockedBy == p, network.ok.contains(p),
     database' = {
       ...database,
-      record: Done,
+      phase: Created,
       lockedBy: 0,
     },
     instances' = instances,
@@ -110,16 +112,31 @@ module dblock {
 
   // --- solution 2: two short transactions, nothing held in between ---
 
-  // First short transaction: service instance p claims the resource record for its request and commits.
-  // The transaction ends here, so no lock is held while p sends its request.
-  // Count each claim in database.attempts: the model allows at most 3.
-  action serviceReserves(p) = all {
-//S
-    database.lockedBy == 0, database.record == Idle, database.attempts < 3,
+  // First short transaction, part 1 (given): service instance p opens the transaction and
+  // runs UPDATE ... SET phase = 'BUSY' WHERE phase = 'IDLE'. The update holds the row lock
+  // until COMMIT; nothing is committed yet. Each claim counts in database.attempts (at most 3).
+  action serviceBeginsReservation(p) = all {
+    database.lockedBy == 0, database.phase == Idle, database.attempts < 3,
     database' = {
       ...database,
-      record: Busy,
+      lockedBy: p,
       attempts: database.attempts + 1,
+    },
+    instances' = instances,
+    network' = network,
+    provider' = provider,
+  }
+
+  // First short transaction, part 2: service instance p commits. Busy is now a committed
+  // value, the row lock is released, and p learns that it may send its request.
+  // A transaction whose session has ended cannot commit.
+  action serviceReserves(p) = all {
+//S
+    database.lockedBy == p,
+    database' = {
+      ...database,
+      phase: Busy,
+      lockedBy: 0,
     },
     instances' = instances.set(p, { maySend: true }),
     network' = network,
@@ -137,10 +154,10 @@ module dblock {
   // that the work is done.
   action serviceCompletes(p) = all {
 //S
-    database.record == Busy, network.ok.contains(p),
+    database.phase == Busy, network.ok.contains(p),
     database' = {
       ...database,
-      record: Done,
+      phase: Created,
     },
     instances' = instances,
     network' = {
@@ -160,6 +177,7 @@ module dblock {
   action step = {
     nondet p = ServiceInstances.oneOf()
     any {
+      serviceBeginsReservation(p),
       serviceReserves(p),
       sessionEnds,
       serviceSends(p),
@@ -175,5 +193,5 @@ module dblock {
   }
 
   invariant noDuplicateResource = provider.created <= 1
-  observation provisioned = database.record == Done   // the work can be done
+  observation provisioned = database.phase == Created   // the work can be done
 }

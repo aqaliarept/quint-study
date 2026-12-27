@@ -157,5 +157,5 @@ module commit {
   action resumeStep = { nondet p = ServiceInstances.oneOf() any { step, serviceResumesAfterRestart(p) } }
 
   // Resources that exist plus requests in flight: never more than one.
-  invariant oneEffect = provider.created + network.inFlight <= 1
+  invariant effectBudget = provider.created + network.inFlight <= 1
 }

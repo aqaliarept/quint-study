@@ -69,14 +69,14 @@
 <li><strong>several requests at a time.</strong> A retry starts while the earlier request may still be on the network, so <code>inFlight</code> can hold the keys of several attempts;</li>
 <li>a request stays on the network after the provider handles it. The provider can handle the same key any number of times, which also stands for a request that the network duplicates;</li>
 <li>the provider accepts every request and creates a resource for a new key;</li>
-<li>the step <code>serviceReadsSuccess</code> reads <code>resources</code> directly and stands for the reply; a lost reply is represented by <code>timeoutFires</code>;</li>
+<li>the step <code>serviceReadsSuccess</code> reads <code>resources</code> directly and stands for the reply. As in lesson 19, it accepts a late success in <code>Unknown</code> as well as in <code>Busy</code>. A lost reply is represented by <code>timeoutFires</code>;</li>
 <li>at most 3 attempts, so that the model has finitely many states.</li>
 </ul>
 <section class="exercise"><h3>Exercise 23.1: Retry from Unknown</h3><p>The observation <code>recovered</code> is the evidence for automatic recovery: a state in which the resource record is <code>Created</code> after more than one attempt.</p>
 <ol>
 <li><p>Open <code>exercises/23/idempotent.qnt</code> and write the action <code>serviceRetries</code>: from <code>Unknown</code>, with fewer than 3 attempts, the resource record goes back to <code>Busy</code> with the next attempt number, and the request with the key of that attempt joins <code>inFlight</code>. Leave <code>keyFor</code> as it is in the starter.</p>
 </li>
-<li><p>Check that a retry can end in <code>Created</code>. With <code>--no-invariant</code> (lesson 22), TLC looks only for the observation:</p>
+<li><p>Check that a retry can end in <code>Created</code>. With <code>--no-invariant</code> (lesson 3), TLC looks only for the observation:</p>
 <pre><code class="language-bash">quint verify exercises/23/idempotent.qnt --backend=tlc --no-invariant --observation=recovered
 </code></pre>
 <p><strong>Expected:</strong> <code>[observed]</code> and a trace in which a retry ends in <code>Created</code>. TLC also prints <code>Error: Invariant q_noObservation0 is violated</code>; this line is how Quint checks an observation (lesson 3). If it prints <code>[not observed]</code>, check the guard of <code>serviceRetries</code>.</p>
@@ -172,6 +172,48 @@
 
 
 
+<h2>Back to the trade-off of lesson 18</h2>
+<p>Lesson 18 listed three properties that, with a black-box API, we know of no design to provide together: no conflicting effects, automatic takeover within a bounded time, and tolerance of arbitrary delays and crashes. It kept the first and the third and gave up the second: a new leader waits until the old request has an outcome, and with <code>Unknown</code> that wait has no bound.</p>
+<p>The idempotency key gives back most of the second property. A new leader that finds the resource record in <code>Unknown</code> does not wait for evidence. It retries at once with the same key, and the provider turns the old request and the retry into one effect, however late the old request arrives. Exercise 23.2 checked exactly this case: in its model a new leader takes over (<code>leaderChanges</code>) and retries, and TLC reports <code>[ok]</code> for <code>noDuplicateResource</code>. Only most of it, because the guarantee has the limits of the provider&#39;s contract, listed in &quot;What the key does not cover&quot; below.</p>
+<p>The key also changes what a permission means. Since lesson 6, a permission was single-use: one token, one send, and <code>effectBudget</code> counted every request that could still create a resource. A retry is a second send for the same operation while the first request may still arrive, so by the rule of lesson 6 it is forbidden, and the budget of lesson 19 would count two requests. With the key the rule moves to the provider: any number of requests with the same key have one effect. The property that matters is therefore <code>noDuplicateResource</code>, and the model of this lesson checks that one.</p>
+<h2>The identifiers of the protocol</h2>
+<p>The key is the fourth identifier in the protocol, and each of them has its own job. This table collects them:</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Identifier</th>
+<th>Who generates it</th>
+<th>Where it is stored</th>
+<th>Who compares it, with what</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>epoch (lessons 12, 17)</td>
+<td>the coordination service, on each new lease</td>
+<td>in the lease; registered in the resource record</td>
+<td>the database and other receivers: they reject an older epoch</td>
+</tr>
+<tr>
+<td>token, the <code>counter</code> value (lessons 6, 19)</td>
+<td>the database, when it grants a request</td>
+<td>the resource record</td>
+<td>the database: a reply counts only if its token equals <code>counter</code></td>
+</tr>
+<tr>
+<td><code>request_id</code> (lesson 20)</td>
+<td>the service instance, before it commits</td>
+<td>the resource record, next to <code>counter</code></td>
+<td>the service instance: it re-reads its own reservation after a lost commit reply</td>
+</tr>
+<tr>
+<td>idempotency key (this lesson)</td>
+<td>derived from the business operation: the resource, not the attempt or the epoch</td>
+<td>sent to the provider</td>
+<td>the provider: same key, same operation, one effect</td>
+</tr>
+</tbody></table></div>
+<p>An epoch is also a fencing token in the sense of lesson 12. In this course, &quot;token&quot; on its own always means the counter value.</p>
+<p>Here is one create with all four. Service instance 2 holds the lease with epoch 3, registered in the resource record. It chooses the <code>request_id</code> <code>r-17</code> and reserves the resource record of <code>db-1</code>. The database checks epoch 3 against the resource record, writes <code>Busy</code>, <code>r-17</code> and <code>counter</code> 5, and returns token 5. Service instance 2 sends the create to the provider with the key <code>create-db-1</code>. If the commit reply is lost, <code>r-17</code> tells it whether the reservation is its own; if the provider&#39;s reply is lost, a retry with <code>create-db-1</code> cannot create a second database; and when the reply arrives, the confirmation counts only because its token 5 equals <code>counter</code>.</p>
 <h2>Optional: a network that keeps messages</h2>
 <p>So far a retry was something the service instance decided to do. The network can also repeat a request on its own. The note in lesson 6 described the message soup that many published specs use: one set <code>msgs</code> holds every message ever sent, and receiving a message does not remove it. Such a network can deliver the same message again at any later step. The model <code>idempotent.qnt</code> above already keeps a key in <code>inFlight</code> after <code>providerCreates</code> for this reason.</p>
 <p>The file <code>exercises/23/msgs.qnt</code> models this network on its own. The whole network is one set, <code>msgs</code> in the variable <code>network</code>. The variable <code>database</code> holds the phase of the resource record, and the variable <code>provider</code> holds <code>keys</code>, <code>created</code> and <code>deliveries</code>:</p>
@@ -267,8 +309,8 @@ action step = any {
 <td>look it up, verify it is yours, adopt it</td>
 </tr>
 <tr>
-<td>ETag, <code>If-Match</code></td>
-<td>re-read, then recompute the change</td>
+<td>ETag, <code>If-Match</code>: the provider applies a change only if the object is still at the version that the request names (lesson 24)</td>
+<td>re-read the object and its ETag, recompute the change, send it with the new ETag</td>
 </tr>
 <tr>
 <td>operation ID with a status</td>
@@ -279,8 +321,8 @@ action step = any {
 <td>cancel, confirm, then retry</td>
 </tr>
 <tr>
-<td>native fencing token</td>
-<td>activate the new epoch</td>
+<td>native fencing token: the provider itself compares epochs, as the storage of lesson 12 does</td>
+<td>activate the new epoch at the provider, which then refuses the requests of older epochs, and retry</td>
 </tr>
 <tr>
 <td>nothing</td>

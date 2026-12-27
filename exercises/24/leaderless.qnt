@@ -100,11 +100,18 @@ module leaderless {
     },
     provider' = provider,
   }
-  // A token in ready or a reply is lost.
-  action tokenOrReplyLost(t) = all {
-    service.ready.union(network.ok).union(network.failed).contains(t),
+  // A service instance crashes and loses a token that it has not sent.
+  action serviceCrashesBeforeSend(t) = all {
+    service.ready.contains(t),
     database' = database,
     service' = { ready: service.ready.exclude(Set(t)) },
+    network' = network,
+    provider' = provider,
+  }
+  action replyLost(t) = all {
+    network.ok.contains(t) or network.failed.contains(t),
+    database' = database,
+    service' = service,
     network' = {
       ...network,
       ok: network.ok.exclude(Set(t)),
@@ -128,7 +135,8 @@ module leaderless {
     nondet t = Tokens.oneOf()
     any {
       workerReserves(w), serviceSends(t), providerCreates(t), providerRefuses(t),
-      serviceReadsSuccess(t), serviceReadsRefusal(t), tokenOrReplyLost(t), timeoutFires,
+      serviceReadsSuccess(t), serviceReadsRefusal(t), serviceCrashesBeforeSend(t), replyLost(t),
+      timeoutFires,
       all {
         database' = database,
         service' = service,

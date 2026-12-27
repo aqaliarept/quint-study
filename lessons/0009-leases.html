@@ -111,7 +111,7 @@ observation zombieExists = ServiceInstances.exists(p =&gt; and {
 invariant ownerKnows = coordination.leaseOwner != 0
   implies instances.get(coordination.leaseOwner).believesLeader
 </code></pre>
-<p><strong>Who finds out.</strong> Nobody. The action <code>leaseExpires</code> changes only <code>coordination.leaseOwner</code>, because the lease lives in the coordination service and the expiry is a change there. Nothing sends a message to the old leader, so <code>instances</code> keeps its old value. Right after <code>instanceRequestsLease(1)</code>, <code>leaseExpires</code>, service instance 1 still believes that it is the leader, and <code>zombieExists</code> holds. After a further <code>instanceRequestsLease(2)</code>, both service instances believe that they are the leader. That is split-brain, in four steps.</p>
+<p><strong>Who finds out.</strong> Nobody. The action <code>leaseExpires</code> changes only <code>coordination.leaseOwner</code>, because the lease lives in the coordination service and the expiry is a change there. Nothing sends a message to the old leader, so <code>instances</code> keeps its old value. Right after <code>instanceRequestsLease(1)</code>, <code>leaseExpires</code>, service instance 1 still believes that it is the leader, and <code>zombieExists</code> holds. After a further <code>instanceRequestsLease(2)</code>, both service instances believe that they are the leader. That is split-brain, in three steps.</p>
 <p><strong>Doesn&#39;t the refusal fix it?</strong> You might think so: the zombie asks again, is refused, and stops. Unfortunately the zombie only learns that it lost when it asks, and a paused or disconnected service instance does not ask anything. It acts on its old belief for as long as it is paused or cut off. Worse, a write it sent just before the refusal can arrive after it. Asking again shortens the time in which the zombie acts, but it can still write during that time.</p>
 <p><strong>A tempting mistake.</strong> It is easy to let <code>leaseExpires</code> also set <code>believesLeader</code> of the old owner to <code>false</code>. That model is tidier, and it is wrong: it delivers a message that a paused or disconnected service instance never receives. The observation <code>zombieExists</code> then never holds, and we have modelled away exactly the case we care about.</p>
 <p><strong>The invariant.</strong> The invariant <code>ownerKnows</code> says that the service instance that holds the lease knows it. The condition <code>coordination.leaseOwner != 0</code> comes first, because 0 is not a key of <code>instances</code>. The reverse does not hold: a service instance that believes it is the leader may not hold the lease. That is the zombie.</p>
@@ -123,7 +123,7 @@ invariant ownerKnows = coordination.leaseOwner != 0
 <p>Exercise 9.1 left us with an uncomfortable result. A leader whose lease has expired is not told about it, and it can carry on working for as long as it is paused or cut off. If another service instance acquires the lease in the meantime, we have two leaders. In this section we want to find a rule that prevents this, and we want the model checker, not our intuition, to tell us whether the rule works.</p>
 <p>The rule has the form &quot;become the leader only after you have evidence that the old leader has stopped&quot;. The hard part is the word <em>evidence</em>. Let&#39;s try two kinds and see what TLC makes of them. Before each check, write down what you expect, and compare it with what TLC reports.</p>
 <h3>A quick note on pods</h3>
-<p>A service instance runs in a container of a Kubernetes pod (lesson 2). Kubernetes stores a <dfn id="term-pod-object">pod object</dfn> for the pod in its API, with a name and a UID. If the container restarts, the pod object keeps its name and UID, but the copy of the service inside is new, with empty memory. If you need to identify one running copy exactly, let the service instance generate a random ID at startup and use that as its owner ID.</p>
+<p>A service instance runs in a container of a Kubernetes pod (lesson 2). Kubernetes stores a <dfn id="term-pod-object">pod object</dfn> for the pod in its API, with a name and a UID. If the container restarts, the pod object keeps its name and UID, but the copy of the service inside is new, with empty memory. The <a href="https://kubernetes.io/docs/reference/kubernetes-api/workload-resources/pod-v1/#PodStatus">status of the pod</a> reports a new container ID for it. If you need to identify one running copy exactly, let the service instance generate a random ID at startup and use that as its owner ID.</p>
 <h2>Solution 1: ask Kubernetes</h2>
 <p>The obvious place to ask is the Kubernetes API. It knows every pod in the cluster, and it is the same API that holds our lease. So here is the rule:</p>
 <blockquote>
@@ -131,6 +131,7 @@ invariant ownerKnows = coordination.leaseOwner != 0
 </blockquote>
 <p>A 404 means that the API stores no such pod object. We like this rule: it is cheap, it uses a system we already depend on, and it sounds right: a pod that does not exist cannot be running.</p>
 <p>We model it in <code>exercises/09/podcheck.qnt</code>, which keeps the lease next to two views of the service instances: what the Kubernetes API stores, and what is really running. Pods are not static, so the model also includes three things that happen to pods in any cluster.</p>
+<p>This model is not the one of exercise 9.1, and three things change. There is no <code>instanceRequestsLease</code>: the first leader takes the free lease with <code>instanceAcquiresLeaseFirst</code>, and every later leader comes in only through the rule under test. The coordination service also keeps the last owner of the lease, because the rule asks about the pod of the old leader. And instead of <code>believesLeader</code>, each service instance has <code>acting</code>, whether it really works as leader, and <code>running</code>, whether its container runs. The question is now what the old leader does, not what it believes.</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -139,7 +140,7 @@ invariant ownerKnows = coordination.leaseOwner != 0
 </tr>
 </thead>
 <tbody><tr>
-<td><code>coordination.owner</code>, <code>coordination.last</code></td>
+<td><code>coordination.leaseOwner</code>, <code>coordination.lastOwner</code></td>
 <td>the lease in the coordination service: the current owner, and the last owner</td>
 </tr>
 <tr>
@@ -180,6 +181,8 @@ invariant ownerKnows = coordination.leaseOwner != 0
 <ul>
 <li>two service instances, 1 and 2, each on a machine of its own;</li>
 <li>each pod event is one step;</li>
+<li>the old leader does not request the lease again: after its lease expires, it keeps acting until its container stops or restarts;</li>
+<li>an expiry of the lease (<code>leaseExpires</code>) clears <code>coordination.leaseOwner</code> and keeps <code>coordination.lastOwner</code>;</li>
 <li>the model counts only the service instances that act as leader.</li>
 </ul>
 <section class="exercise"><h3>Exercise 9.2: Test solution 1</h3><ol>
@@ -205,8 +208,8 @@ invariant ownerKnows = coordination.leaseOwner != 0
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action serviceBecomesLeaderAfterCheck(p) = all {
-  coordination.owner == 0, coordination.last != 0, p != coordination.last,
-  not(kubernetes.objects.contains(coordination.last)),  // the Kubernetes API returns 404 for the last owner
+  coordination.leaseOwner == 0, coordination.lastOwner != 0, p != coordination.lastOwner,
+  not(kubernetes.objects.contains(coordination.lastOwner)),  // the Kubernetes API returns 404 for the last owner
   becomeLeader(p),
 }
 </code></pre>
@@ -259,11 +262,6 @@ invariant ownerKnows = coordination.leaseOwner != 0
 
 
 
-<p>Before we move on, it is worth checking whether some other record would have done better.</p>
-<div class="quiz"><p><strong>Which evidence survives the trace of exercise 9.2?</strong></p><button type="button" data-ok>A confirmed machine power-off</button><button type="button">The node marked NotReady</button><button type="button">No renewal for minutes</button><p class="why" role="status">The node status and the missed renewals are conclusions that other components draw about the machine. A machine that is cut off from the network can be marked NotReady and miss its renewals while its containers keep running. Only a power-off that the hypervisor confirms says that the machine cannot act.</p></div>
-
-
-
 <h2>Solution 2: turn the machine off</h2>
 <p>If we cannot trust a record about the old leader, we can make sure that the old leader cannot act at all. This is what high-availability clusters have done for decades, and the technique goes by the cheerful name <dfn id="term-stonith">STONITH</dfn>, &quot;shoot the other node in the head&quot;:</p>
 <blockquote>
@@ -298,6 +296,12 @@ invariant ownerKnows = coordination.leaseOwner != 0
 <td>the same model with a different hypervisor, which confirms the power-off when it accepts the request and stops the machine later (<code>hypervisorConfirmsEarly</code>, <code>machineStops</code>)</td>
 </tr>
 </tbody></table></div>
+<p>We make these assumptions, in addition to those of exercise 9.2:</p>
+<ul>
+<li>the hypervisor powers off only the machine of the last leader, and it confirms each power-off once;</li>
+<li>in <code>step</code>, the power-off and its confirmation are one step (<code>hypervisorPowersOff</code>); in <code>earlyConfirmStep</code>, the confirmation comes first and the machine stops in a later step (<code>machineStops</code>);</li>
+<li>a machine that is powered off stays off: no action starts it again.</li>
+</ul>
 <section class="exercise"><h3>Exercise 9.3: Test solution 2</h3><ol>
 <li><p>Check the starter first, before you change it:</p>
 <pre><code class="language-bash">quint verify exercises/09/poweroff.qnt --backend=tlc --invariant=oneActingLeader
@@ -328,8 +332,8 @@ invariant ownerKnows = coordination.leaseOwner != 0
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action serviceBecomesLeaderAfterPowerOff(p) = all {
-  coordination.owner == 0, coordination.last != 0, p != coordination.last,
-  hypervisor.confirmedOff.contains(coordination.last),  // the hypervisor confirmed the power-off
+  coordination.leaseOwner == 0, coordination.lastOwner != 0, p != coordination.lastOwner,
+  hypervisor.confirmedOff.contains(coordination.lastOwner),  // the hypervisor confirmed the power-off
   becomeLeader(p),
 }
 </code></pre>
@@ -342,16 +346,21 @@ invariant ownerKnows = coordination.leaseOwner != 0
 <li>The hypervisor accepts the power-off request for machine 1 and confirms it. Machine 1 is still running.</li>
 <li>Service instance 2 sees the confirmation and becomes the leader, while service instance 1 is still acting.</li>
 </ol>
-<p>The guard is exactly the one from step 4; only the meaning of &quot;confirmed&quot; has changed. So solution 2 is safe only with a hypervisor that confirms a power-off after the machine has stopped. If you rely on a fencing agent in production, this is the sentence to look for in its documentation.</p>
+<p>The guard is exactly the one you wrote in step 3 of the exercise; only the meaning of &quot;confirmed&quot; has changed. So solution 2 is safe only with a hypervisor that confirms a power-off after the machine has stopped. If you rely on a fencing agent in production, this is the sentence to look for in its documentation.</p>
 <p><strong>What it costs.</strong> Without a confirmation, nobody becomes the leader again. If the hypervisor is unreachable, the only safe thing to do is to wait. This rule is called <dfn id="term-fail-closed">fail closed</dfn>: when a check cannot be done, the system refuses the action. Solution 1 has the same cost, by the way: while the pod object of a hung old leader exists, nobody takes its place.</p>
 </details></section>
+
+
+
+<p>Would another record about the old leader have done better than the pod object in exercise 9.2?</p>
+<div class="quiz"><p><strong>Which evidence survives the trace of exercise 9.2?</strong></p><button type="button" data-ok>A confirmed machine power-off</button><button type="button">The node marked NotReady</button><button type="button">No renewal for minutes</button><p class="why" role="status">The node status and the missed renewals are conclusions that other components draw about the machine. A machine that is cut off from the network can be marked NotReady and miss its renewals while its containers keep running. Only a power-off that the hypervisor confirms says that the machine cannot act.</p></div>
 
 
 
 <h2>So what should you do?</h2>
 <p>It depends on what the leader is for. If leadership only avoids duplicated work, a lease on its own is fine: an occasional second leader wastes some effort and nothing worse. If two leaders can corrupt something, you need evidence that the old one has stopped, and that evidence must come from the machine. A pod object can be deleted while its container keeps running, so a read of the API cannot prove that the old leader has stopped.</p>
 <p>Even a confirmed power-off is not the end of the story. The confirmation takes time, and the old leader may have sent a request just before it was switched off; that request can still arrive later. Lesson 12 deals with that case by making the receiver of a request reject requests from an old leader.</p>
-<div class="quiz"><p><strong>A container restarts inside the same pod. Which ID changes?</strong></p><button type="button">The pod name</button><button type="button">The pod UID</button><button type="button" data-ok>The process ID</button><p class="why" role="status">The pod object, its name and its UID stay the same. The new copy of the service runs as a new process. To identify an owner exactly, add a random ID that the service instance generates at startup.</p></div>
+<div class="quiz"><p><strong>A container restarts inside the same pod. Which ID changes?</strong></p><button type="button">The pod name</button><button type="button">The pod UID</button><button type="button" data-ok>The container ID</button><p class="why" role="status">The pod object, its name and its UID stay the same. The new copy of the service runs in a new container, and the pod status reports its new container ID. To identify an owner exactly, add a random ID that the service instance generates at startup.</p></div>
 
 
 

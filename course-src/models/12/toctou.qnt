@@ -2,31 +2,31 @@
 // A proxy in front of the provider's API, which knows nothing about epochs.
 // `proxyChecksAndForwards` checks the epoch and calls the provider in ONE step.
 // Split it into proxyChecks(e) and proxyForwards(e):
-//   proxyChecks(e):   e is the active epoch; e enters `proxy.checked`
+//   proxyChecks(e):   e is the current epoch (coordination.leaseEpoch); e enters `proxy.checked`
 //   proxyForwards(e): e leaves `proxy.checked`; e is appended to `provider.log`
 // Use both in `step` instead of proxyChecksAndForwards. Run: ./check 12.2
 module toctou {
-  var coordination: { active: int }  // the current epoch
+  var coordination: { leaseEpoch: int }  // the current epoch
   var proxy: { checked: Set[int] }   // requests that passed the check, by epoch
   var provider: { log: List[int] }   // effects at the provider, in order
 
   pure val Epochs = 1.to(3)
 
   action init = all {
-    coordination' = { active: 1 },
+    coordination' = { leaseEpoch: 1 },
     proxy' = { checked: Set() },
     provider' = { log: List() },
   }
   action leaderChanges = all {
-    coordination.active < 3,
-    coordination' = { active: coordination.active + 1 },
+    coordination.leaseEpoch < 3,
+    coordination' = { leaseEpoch: coordination.leaseEpoch + 1 },
     proxy' = proxy,
     provider' = provider,
   }
 
 //S
   action proxyChecks(e) = all {
-    e == coordination.active, provider.log.length() < 4,
+    e == coordination.leaseEpoch, provider.log.length() < 4,
     coordination' = coordination,
     proxy' = { checked: proxy.checked.union(Set(e)) },
     provider' = provider,
@@ -53,7 +53,7 @@ module toctou {
   }
 //T
   action proxyChecksAndForwards(e) = all {
-    e == coordination.active, provider.log.length() < 4,
+    e == coordination.leaseEpoch, provider.log.length() < 4,
     coordination' = coordination,
     proxy' = proxy,
     provider' = { log: provider.log.append(e) },

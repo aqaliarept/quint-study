@@ -5,15 +5,15 @@ module poweroff {
   pure val ServiceInstances = Set(1, 2)
 
   // Each service instance has its own entry in instances.
-  var coordination: { owner: int, last: int }             // the lease: owner (0 = nobody), last owner (0 = nobody yet)
+  var coordination: { leaseOwner: int, lastOwner: int }   // the lease: owner (0 = nobody), last owner (0 = nobody yet)
   var kubernetes: { objects: Set[int] }                   // pod objects in the Kubernetes API
   var hypervisor: { confirmedOff: Set[int] }              // machines whose power-off the hypervisor confirmed
   var instances: int -> { running: bool, acting: bool }   // reality: does the container run, does it act as leader
 
   action init = all {
     coordination' = {
-      owner: 0,
-      last: 0,
+      leaseOwner: 0,
+      lastOwner: 0,
     },
     kubernetes' = { objects: ServiceInstances },
     hypervisor' = { confirmedOff: Set() },
@@ -27,8 +27,8 @@ module poweroff {
   action becomeLeader(p) = all {
     instances.get(p).running,
     coordination' = {
-      owner: p,
-      last: p,
+      leaseOwner: p,
+      lastOwner: p,
     },
     kubernetes' = kubernetes,
     hypervisor' = hypervisor,
@@ -40,15 +40,15 @@ module poweroff {
 
   // A service instance acquires the lease for the first time.
   action instanceAcquiresLeaseFirst(p) = all {
-    coordination.last == 0,
+    coordination.lastOwner == 0,
     becomeLeader(p),
   }
 
   action leaseExpires = all {
-    coordination.owner != 0,
+    coordination.leaseOwner != 0,
     coordination' = {
       ...coordination,
-      owner: 0,
+      leaseOwner: 0,
     },
     kubernetes' = kubernetes,
     hypervisor' = hypervisor,
@@ -89,7 +89,7 @@ module poweroff {
   // The hypervisor powers off the machine of the last leader p, which stops p,
   // and then confirms the power-off.
   action hypervisorPowersOff(p) = all {
-    p == coordination.last,
+    p == coordination.lastOwner,
     not(hypervisor.confirmedOff.contains(p)),
     coordination' = coordination,
     kubernetes' = kubernetes,
@@ -102,7 +102,7 @@ module poweroff {
 
   // Solution 2: the hypervisor confirmed that the machine of the last owner is off.
   action serviceBecomesLeaderAfterPowerOff(p) = all {
-    coordination.owner == 0, coordination.last != 0, p != coordination.last,
+    coordination.leaseOwner == 0, coordination.lastOwner != 0, p != coordination.lastOwner,
     false, // TODO
     becomeLeader(p),
   }
@@ -128,7 +128,7 @@ module poweroff {
   // A different hypervisor: it confirms the power-off when it accepts the request,
   // and the machine stops later.
   action hypervisorConfirmsEarly(p) = all {
-    p == coordination.last,
+    p == coordination.lastOwner,
     not(hypervisor.confirmedOff.contains(p)),
     coordination' = coordination,
     kubernetes' = kubernetes,
@@ -162,8 +162,8 @@ module poweroff {
   // A new leader acts after the machine of an earlier leader was powered off.
   observation leaderAfterPowerOff = ServiceInstances.exists(p => and {
     hypervisor.confirmedOff.contains(p),
-    coordination.owner != 0,
-    coordination.owner != p,
+    coordination.leaseOwner != 0,
+    coordination.leaseOwner != p,
   })
 
   // At most one service instance acts as leader.

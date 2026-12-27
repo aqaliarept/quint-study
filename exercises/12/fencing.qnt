@@ -1,5 +1,5 @@
 // Exercise 12.1: fencing at the storage (Kleppmann's fencing token).
-// 1. Run `quint run exercises/12/fencing.qnt` and watch a stale write land.
+// 1. Check noStaleWrite with TLC (the command is in the lesson) and read the result.
 // 2. Repair `storageAccepts` in storage.qnt. Run: ./check 12.1
 module fencing {
   import types.* from "./types"

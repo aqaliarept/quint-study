@@ -16,7 +16,7 @@ module stories {
 
   invariant noDuplicateResource = created <= 1
 
-  // "The resource exists, but the resource record does not record the outcome."
+  // "The resource exists, but a service instance gave up waiting before it learned the outcome."
 //S
   observation orphan = phase == Unknown and created == 1
 //T
@@ -30,7 +30,7 @@ module stories {
   observation gaveUpEmpty = false // TODO
 //E
 
-  // "The resource exists while the resource record is still Busy and a service instance waits for the reply."
+  // "The resource exists, while the resource record is still Busy: no service instance has read the reply or given up."
 //S
   observation createdWhileBusy = phase == Busy and created == 1
 //T

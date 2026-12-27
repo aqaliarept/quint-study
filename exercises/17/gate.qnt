@@ -14,9 +14,9 @@ module gate {
                                                           // and the counter it read last (solution 2 only)
   var database: {
     record: ResourceRecord,  // the resource record
-    grantedTo: int,          // service instance that got the latest token (only for grantInGap)
-    lastGrantEpoch: int,     // epoch of the service instance that got the latest token (only for noStaleGrant)
-    highestGrantEpoch: int,  // highest such epoch so far (only for noStaleGrant)
+    lastGrantEpoch: int,     // epoch of the service instance that got the latest token
+    grantLeaseEpoch: int,    // newest epoch of the coordination service when that token was granted (only for grantInGap)
+    highestGrantEpoch: int,  // highest epoch that got a token so far (only for noStaleGrant)
   }
 
   action init = all {
@@ -31,8 +31,8 @@ module gate {
         counter: 0,
         phase: Idle,
       },
-      grantedTo: 0,
       lastGrantEpoch: 0,
+      grantLeaseEpoch: 0,
       highestGrantEpoch: 0,
     },
   }
@@ -84,8 +84,8 @@ module gate {
       counter: n,
       phase: Busy,
     },
-    grantedTo: p,
     lastGrantEpoch: instances.get(p).localEpoch,
+    grantLeaseEpoch: coordination.leaseEpoch,
     highestGrantEpoch: if (instances.get(p).localEpoch > database.highestGrantEpoch) instances.get(p).localEpoch
                        else database.highestGrantEpoch,
   }
@@ -136,8 +136,8 @@ module gate {
     }
   }
 
-  // 17.4 (b): a leader that was already replaced holds the latest token,
-  // and its request is still running.
+  // 17.4 (b): the latest token went to a service instance whose epoch was already
+  // older than the newest epoch of the coordination service when the token was granted.
   observation grantInGap = false // TODO
 
   // 17.4 (c): the database never holds an epoch that the coordination service did not issue.
@@ -164,6 +164,11 @@ module gate {
 
   // No permission goes to an older leader after a newer leader got one.
   invariant noStaleGrant = database.lastGrantEpoch >= database.highestGrantEpoch
+
+  // No two service instances hold the same epoch (17.4 step 6).
+  invariant epochHasOneHolder = ServiceInstances.forall(p => ServiceInstances.forall(q =>
+    (p != q and instances.get(p).localEpoch > 0) implies
+      instances.get(p).localEpoch != instances.get(q).localEpoch))
 
   // Solution 1 (exercise 17.1): the database grants with the counter only.
   // A service instance that believes it leads asks; the database grants

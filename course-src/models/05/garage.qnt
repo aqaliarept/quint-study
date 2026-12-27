@@ -32,5 +32,6 @@ module garage {
 
   action close = all { s.open, s' = { ...s, open: false } }
 
+  // s' = s is a step that changes nothing: a trace can go on after the car park closes (lesson 8).
   action step = any { parkIn1, close, s' = s }
 }

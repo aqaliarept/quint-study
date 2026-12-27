@@ -12,8 +12,8 @@
 <h1>Model checking: from random traces to all states</h1>
 <p><em>After this lesson you can bound a model so that TLC can check every reachable state, and check it in a second configuration.</em></p>
 <p>Quint gives you two ways to look for a violation. The command <code>quint run</code> samples random traces. The command <code>quint verify --backend=tlc</code> uses the TLC model checker to visit <strong>every reachable state</strong>. If TLC finishes without a violation, the invariant holds in that finite model. In this lesson we look at what that difference means in practice, and at what you have to do to a model before TLC can finish.</p>
-<h2>Before the first run</h2>
-<p>TLC needs Java 21, which the course dev container installs. The first <code>verify</code> may download the checker. Runs also create an <code>_apalache-out</code> folder, which you can delete. <dfn id="term-apalache">Apalache</dfn> is the other model checker that <code>quint verify</code> supports, and the folder name comes from it.</p>
+<h2>What runs behind <code>quint verify</code></h2>
+<p>TLC needs Java 21, which the course dev container installs. The first <code>verify</code> on a new machine downloads the checker, so it takes longer than later runs. Runs also create an <code>_apalache-out</code> folder, which you can delete. <dfn id="term-apalache">Apalache</dfn> is the other model checker that <code>quint verify</code> supports, and the folder name comes from it.</p>
 <h2>Reading the output</h2>
 <p>Lesson 1 went through the output of <code>quint verify</code> line by line, for a model with two states. Here we read it for a larger model, the protocol with faults from lesson 7:</p>
 <pre><code class="language-bash">quint verify exercises/07/faults.qnt --backend=tlc
@@ -22,6 +22,7 @@
 <p><strong>Why do counterexamples differ between runs?</strong> You may have noticed that two runs on the same model sometimes print different traces. TLC explores states in order of their distance from the initial state, so it finds short counterexamples. It does this with several <dfn id="term-tlc-worker">workers</dfn>, threads that explore states in parallel; the output line <code>with 8 workers on 8 cores</code> shows how many. The workers reach states in a different order on each run. The counterexample is therefore short, but not always the shortest, and two runs can print different traces for the same violation. The result, <code>[ok]</code> or <code>[violation]</code>, is the same on every run. After an <code>[ok]</code>, the number of distinct states is the same as well.</p>
 <h2>The model must be finite</h2>
 <p>The set of all reachable states of a model is its <dfn id="term-state-space">state space</dfn>. TLC only terminates if the state space is finite. This is why the exercises have <dfn id="term-bound">bounds</dfn>, limits such as <code>database.counter &lt; 3</code> and <code>MaxEpoch = 3</code> that stop a value from growing forever.</p>
+<p>Once every variable has finitely many values, the number of states has an upper bound: the product of the numbers of values of the variables. In the delivery model of lesson 13 the state says where each parcel is, at the depot, in the van or delivered, so with three parcels there are at most 3 × 3 × 3 = 27 states. TLC finds 26 for <code>p3v2</code>: the state with all three parcels in a van for two is not reachable. With four parcels the bound is 81 and TLC finds 72. The bound grows by a factor for every value a variable can take, which is why one more parcel roughly triples the count.</p>
 <p>A bound becomes part of the result, so state it with the result, for example: safe for up to three attempts. In practice most design bugs already appear in small models. Still, a check of a small model does not prove that a larger configuration is safe.</p>
 <p>The three ways of checking a model cover different ground:</p>
 <div class="scroll"><table>
@@ -69,7 +70,7 @@
 <li><p>Run TLC on the configuration with 10 nodes:</p>
 <pre><code class="language-bash">quint verify exercises/14/needle.qnt --main=needle10 --backend=tlc
 </code></pre>
-<p><strong>Expected:</strong> <code>[violation] Found an issue</code> and a counterexample: a numbered list of states with the action of each step. TLC finds 5,129 distinct states.</p>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code> and a counterexample: a numbered list of states with the action of each step. TLC also prints the line <code>5129 distinct states found, 0 states left on queue</code>.</p>
 </li>
 <li><p>Open <code>exercises/14/needle.qnt</code> and record the order for 10 nodes from the trace in the value <code>culprit</code>.</p>
 </li>
@@ -91,7 +92,7 @@
 </ul>
 <p>The invariant <code>clusterSurvives</code> fails only when all nodes are upgraded and <code>fragile</code> is still <code>true</code>, which happens for exactly this one order.</p>
 <p><strong>Simulation.</strong> With <code>needle4</code>, the command <code>quint run</code> finds the order quickly: one sample in 24 hits it. With <code>needle10</code> it samples 10,000 traces by default. If every step picks uniformly among the remaining nodes, one sample hits this order with a probability of 1 in 3,628,800, and a run of 10,000 samples with a probability of about 0.3%. In our runs on <code>needle10</code>, <code>quint run --invariant=clusterSurvives</code> reported <code>[ok]</code> every time. That <code>[ok]</code> says only that 10,000 samples missed the bug.</p>
-<p><strong>TLC.</strong> For <code>needle10</code>, the command <code>quint verify --backend=tlc</code> reports <code>[violation]</code> and prints the trace <code>upgrade(10)</code>, <code>upgrade(9)</code> and so on, down to <code>upgrade(1)</code>. It finds 5,129 distinct states. You might expect it to need millions, one for each order. It does not, because a state is the set of remaining nodes, the last node and the flag. Different orders that upgrade the same set of nodes and end with the same node reach the same state, and TLC explores each state only once.</p>
+<p><strong>TLC.</strong> For <code>needle10</code>, the command <code>quint verify --backend=tlc</code> reports <code>[violation]</code> and prints the trace <code>upgrade(10)</code>, <code>upgrade(9)</code> and so on, down to <code>upgrade(1)</code>. It reports 5,129 distinct states and 0 states left on the queue: the failing state is one of the last states that the search reaches, so this run visits every reachable state. For a run that stops at the violation earlier, the count can be lower. You might expect it to need millions, one for each order. It does not, because a state is the set of remaining nodes, the last node and the flag. Different orders that upgrade the same set of nodes and end with the same node reach the same state, and TLC explores each state only once.</p>
 </details></section>
 
 
@@ -99,13 +100,14 @@
 
 
 <section class="exercise"><h3>Exercise 14.2: Bound the state space</h3><p>The model in <code>exercises/14/bounded.qnt</code> has infinitely many states. One guard that uses the constant <code>MaxEpoch</code> fixes this. The module <code>bounded3</code> at the end of the file sets <code>MaxEpoch</code> to 3.</p>
-<p>The model is the lease with the epoch of lesson 12, without its bound, with the variables <code>coordination</code> and <code>instances</code> and the actions <code>instanceRequestsLease(p)</code>, <code>leaseExpires</code> and <code>stay</code>, the step that changes nothing. It makes these assumptions:</p>
+<p>The model is the lease with the epoch of lesson 12, without its bound, with the variables <code>coordination</code> (the fields <code>leaseOwner</code> and <code>leaseEpoch</code>) and <code>instances</code>, and the actions <code>instanceRequestsLease(p)</code>, <code>leaseExpires</code> and <code>stutter</code>, the step that changes nothing. It makes these assumptions:</p>
 <ul>
 <li>two service instances, and the coordination service: a request for the free lease gets it with the next epoch, the owner renews, and any other request is refused and sets <code>localEpoch</code> to 0;</li>
 <li>an expiry changes only the coordination service, and the old leader keeps its <code>localEpoch</code>;</li>
 <li>the model keeps only the coordination service and the epoch of each service instance;</li>
 <li>the starter allows any number of acquisitions; after the fix at most <code>MaxEpoch</code> acquisitions: 3 in <code>bounded3</code>, and 4 in <code>bounded4</code> of exercise 14.3.</li>
 </ul>
+<p>The invariant is <code>neverAhead</code>: for every service instance <code>p</code>, <code>instances.get(p).localEpoch &lt;= coordination.leaseEpoch</code>. In plain English, no service instance believes that it holds an epoch that the coordination service has not issued yet.</p>
 <ol>
 <li><p>Run TLC on the starter, before the fix:</p>
 <pre><code class="language-bash">quint verify exercises/14/bounded.qnt --main=bounded3 --backend=tlc --invariant=neverAhead
@@ -117,7 +119,7 @@
 <li><p>Run TLC again and count the distinct states:</p>
 <pre><code class="language-bash">quint verify exercises/14/bounded.qnt --main=bounded3 --backend=tlc --invariant=neverAhead
 </code></pre>
-<p><strong>Expected:</strong> <code>25 distinct states found</code>, then <code>[ok] No violation found</code>. If the run still does not finish, the guard does not stop <code>coordination.epoch</code> from growing.</p>
+<p><strong>Expected:</strong> <code>25 distinct states found</code>, then <code>[ok] No violation found</code>. If the run still does not finish, the guard does not stop <code>coordination.leaseEpoch</code> from growing.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 14.2
@@ -128,14 +130,14 @@
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action instanceRequestsLease(p) =
-  if (coordination.owner == 0) all {
-    coordination.epoch &lt; MaxEpoch,
+  if (coordination.leaseOwner == 0) all {
+    coordination.leaseEpoch &lt; MaxEpoch,
     coordination&#39; = {
-      owner: p,
-      epoch: coordination.epoch + 1,
+      leaseOwner: p,
+      leaseEpoch: coordination.leaseEpoch + 1,
     },
-    instances&#39; = instances.set(p, { localEpoch: coordination.epoch + 1 }),
-  } else if (coordination.owner == p) all {
+    instances&#39; = instances.set(p, { localEpoch: coordination.leaseEpoch + 1 }),
+  } else if (coordination.leaseOwner == p) all {
     coordination&#39; = coordination,
     instances&#39; = instances,
   } else all {
@@ -143,12 +145,12 @@
     instances&#39; = instances.set(p, { localEpoch: 0 }),
   }
 </code></pre>
-<p><strong>Where the guard goes.</strong> The action <code>instanceRequestsLease</code> is the only action that increases <code>coordination.epoch</code>, and only in its first branch, so the guard goes there. A guard in front of the whole <code>if</code> also bounds the epoch, but it stops the refusals once the bound is reached. The actions <code>leaseExpires</code> and <code>stay</code> copy the epoch unchanged.</p>
+<p><strong>Where the guard goes.</strong> The action <code>instanceRequestsLease</code> is the only action that increases <code>coordination.leaseEpoch</code>, and only in its first branch, so the guard goes there. A guard in front of the whole <code>if</code> also bounds the epoch, but it stops the refusals once the bound is reached. The actions <code>leaseExpires</code> and <code>stutter</code> copy the epoch unchanged.</p>
 <ul>
-<li>Without the guard, <code>instanceRequestsLease</code> and <code>leaseExpires</code> can alternate forever. Every round produces states with a new <code>epoch</code> value, so TLC never runs out of new states.</li>
-<li>With the guard, <code>epoch</code> stays in 0..3, <code>owner</code> in 0..2 and each <code>localEpoch</code> value in 0..3, so the number of states is finite.</li>
+<li>Without the guard, <code>instanceRequestsLease</code> and <code>leaseExpires</code> can alternate forever. Every round produces states with a new <code>leaseEpoch</code> value, so TLC never runs out of new states.</li>
+<li>With the guard, <code>leaseEpoch</code> stays in 0..3, <code>leaseOwner</code> in 0..2 and each <code>localEpoch</code> value in 0..3, so the number of states is finite: at most 4 × 3 × 4 × 4 = 192.</li>
 </ul>
-<p><strong>State count.</strong> TLC reports <code>[ok]</code> for <code>neverAhead</code> with 25 distinct states and a search depth of 7. The checker also confirms that <code>coordination.epoch == 3</code> is still reachable, so the guard limits the model without removing the third acquisition.</p>
+<p><strong>State count.</strong> TLC reports <code>[ok]</code> for <code>neverAhead</code> with 25 distinct states and a search depth of 8. Most of the 192 combinations are not reachable: for example, a service instance never holds an epoch above <code>leaseEpoch</code>. The checker also confirms that <code>coordination.leaseEpoch == 3</code> is still reachable, so the guard limits the model without removing the third acquisition.</p>
 <p><strong>The bound is part of the result.</strong> The statement that TLC proves is &quot;<code>neverAhead</code> holds for two service instances and up to three acquisitions of the lease&quot;. Exercise 14.3 checks a larger bound.</p>
 </details></section>
 
@@ -178,11 +180,11 @@
   import bounded(MaxEpoch = 4).*
 }
 </code></pre>
-<p><strong>What the numbers say.</strong> We changed only the configuration. TLC finds 41 distinct states for <code>bounded4</code>, against 25 for <code>bounded3</code>. With <code>MaxEpoch = 6</code> it finds 85. Each result holds only for its own bound, so when you report a result, name the configuration that was checked.</p>
+<p><strong>What the numbers say.</strong> We changed only the configuration. TLC finds 41 distinct states for <code>bounded4</code>, against 25 for <code>bounded3</code>. With <code>MaxEpoch</code> set to 5 and 6 it finds 61 and 85. These counts fit 2n² + 2n + 1 for <code>MaxEpoch</code> = n: the count grows with the square of the bound, while the upper bound of the previous exercise grows with its cube. Each result holds only for its own bound, so when you report a result, name the configuration that was checked.</p>
 <p><strong>What the check tests.</strong></p>
 <ul>
 <li>TLC runs <code>bounded4</code> and checks that <code>MaxEpoch</code> is 4 there and that <code>neverAhead</code> holds.</li>
-<li>The command <code>quint run</code> must reach <code>coordination.epoch == 4</code> with <code>MaxEpoch</code> set to 4. A guard written as <code>coordination.epoch &lt; 3</code> instead of <code>coordination.epoch &lt; MaxEpoch</code> fails this check.</details></li>
+<li>The command <code>quint run</code> must reach <code>coordination.leaseEpoch == 4</code> with <code>MaxEpoch</code> set to 4. A guard written as <code>coordination.leaseEpoch &lt; 3</code> instead of <code>coordination.leaseEpoch &lt; MaxEpoch</code> fails this check.</details></li>
 </ul>
 </section>
 
@@ -196,7 +198,7 @@
 
 
 
-<div class="quiz"><p><strong>Recall: what is a zombie leader?</strong></p><button type="button" data-ok>A service instance with outdated epoch</button><button type="button">A service instance that just crashed</button><button type="button">A service instance without a lease</button><p class="why" role="status">It is running and acts on an outdated epoch. A crashed service instance sends no new requests.</p></div>
+<div class="quiz"><p><strong>Recall: what is a zombie leader?</strong></p><button type="button" data-ok>A former leader that still acts</button><button type="button">A service instance that just crashed</button><button type="button">A follower waiting for the lease</button><p class="why" role="status">A zombie believes it is the leader and can still act, but it no longer holds the lease (lesson 9). A crashed service instance sends no new requests.</p></div>
 
 
 

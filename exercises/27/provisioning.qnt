@@ -18,13 +18,21 @@ module provisioning {
 
   var coordination: { leaseOwner: int, leaseEpoch: int }       // the coordination service (Kubernetes)
   var instances: int -> { localEpoch: int }                    // one entry per service instance
-  var database: { dbEpoch: int, records: str -> ResourceRecord }   // the database (PostgreSQL)
+  // The database (PostgreSQL). The fields lastGrantEpoch and highestGrantEpoch are history
+  // for the invariant noStaleGrant only, as in lesson 17: the epoch of the service instance
+  // that got the latest token, and the highest such epoch so far.
+  var database: {
+    dbEpoch: int,
+    records: str -> ResourceRecord,
+    lastGrantEpoch: int,
+    highestGrantEpoch: int,
+  }
   var service: { ready: Set[Token] }   // tokens not sent yet; any service instance can send them
   var network: { inFlight: Set[Token], ok: Set[Token], failed: Set[Token] }
   var provider: { created: str -> int }
 
   // TODO: init, the actions, step, operatorResets(r),
-  //       resetStep, two invariants and two observations.
+  //       resetStep, three invariants and two observations.
   // Start with init and instanceRequestsLease, typecheck, then grow one action at a time.
   action init = all {
     coordination' = coordination,

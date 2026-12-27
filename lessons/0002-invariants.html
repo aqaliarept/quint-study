@@ -32,7 +32,7 @@
 <li>What does a timeout or a lost reply tell the service about the create (lessons 6, 7 and 21)?</li>
 <li>A request can still take effect after the service instance that sent it stops waiting for it (lesson 18).</li>
 <li>A create request can succeed while its reply is lost. Is it safe to retry such a request (lessons 2 and 23)?</li>
-<li>Reads are <dfn id="term-eventual-consistency">eventually consistent</dfn> (<a href="https://docs.aws.amazon.com/ec2/latest/devguide/eventual-consistency.html">AWS documentation</a>): a read can return old data for some time after a write. A describe call right after a create can return <code>NotFound</code> for a resource that exists. AWS recommends retrying such reads, with a longer wait after each attempt (lessons 21 and 22).</li>
+<li>Reads are <dfn id="term-eventual-consistency">eventually consistent</dfn> (<a href="https://docs.aws.amazon.com/ec2/latest/devguide/eventual-consistency.html">AWS documentation</a>): a read can return old data for some time after a write. A describe call right after a create can return <code>NotFound</code> for a resource that exists, and AWS recommends retrying such reads, with a longer wait after each attempt. Can the service decide from such a read that the resource does not exist yet (lesson 2)?</li>
 </ul>
 <p><strong>What we require.</strong> A robust provisioning protocol must stay correct when any of these failures happens, in any order, together with the others. Some real systems accept a duplicate resource and remove it later, for example when drift detection finds a resource that no record describes. The protocol we build does not allow that: it must never create a resource twice, and never lose track of one it created.</p>
 <p>The number of combinations is too large to check by hand or by testing. So the model represents each failure as an action, and model checking checks the invariants against all orders in which the actions can happen.</p>
@@ -62,6 +62,35 @@ invariant rememberedIfCreated = (created &gt; 0) implies (memory == Created)
 
 <h2>Solution 1: remember the create in memory</h2>
 <p>The design of lesson 1 is our first solution: the service calls the provider and remembers the create in its own memory. Exercise 1.3 added the restart, and one random trace is all we have seen of it. Now we can state the requirement and let TLC check every state.</p>
+<h3>Reading a counterexample of quint verify</h3>
+<p>When an invariant fails, <code>quint verify</code> prints the counterexample in the notation of TLA+, because that is what TLC reads and writes. It looks different from the output of <code>quint run</code>, so let&#39;s go through it once before you meet it in exercise 2.1. As in lesson 1, skip the lines of the translation and of the TLC start. The interesting part begins with two lines:</p>
+<pre><code class="language-text">Error: Invariant q_inv is violated.
+Error: The behavior up to this point is:
+</code></pre>
+<p>The name <code>q_inv</code> is the name that Quint gave the checked invariant in the translation, whatever you called it. Then come the states, one block each. For <code>exercises/02/direct.qnt</code> the first block is the initial state:</p>
+<pre><code class="language-text">State 1: &lt;Initial predicate&gt;
+/\ memory = [Idle |-&gt; [tag |-&gt; &quot;UNIT&quot;]]
+/\ created = 0
+</code></pre>
+<ul>
+<li><strong><code>State 1</code>.</strong> TLC numbers the states from 1. State 1 is the initial state, and State k is the state after step k − 1. The command <code>quint run</code> numbers from 0, so its <code>[State 0]</code> is TLC&#39;s State 1.</li>
+<li><strong><code>&lt;Initial predicate&gt;</code>.</strong> The header names what produced the state: <code>init</code> for State 1, and from State 2 on the action of that step, for example <code>&lt;serviceCallsProvider line 41, col 3 to line 41, col 64 of module direct&gt;</code>. The line and column point into the TLA+ translation, not into your <code>.qnt</code> file. For an action with a parameter, the header shows the value, as in <code>serviceSends(1)</code>.</li>
+<li><strong><code>/\ memory = ...</code>.</strong> One line for each state variable, with its value in this state. The sign <code>/\</code> is the TLA+ notation for &quot;and&quot;: the state is all of these lines together. The order of the lines is TLC&#39;s, not the order of the <code>var</code> declarations.</li>
+<li><strong><code>[Idle |-&gt; [tag |-&gt; &quot;UNIT&quot;]]</code>.</strong> This is how TLC prints a value of a type such as <code>type Memory = Idle | Created</code>: the name of the value, followed by an empty payload. Read it as <code>Idle</code>.</li>
+</ul>
+<p>Later models have records, sets and maps. TLC prints a record as <code>[field |-&gt; value, ...]</code>, a set as <code>{1, 2}</code>, the booleans as <code>TRUE</code> and <code>FALSE</code>, and a map whose keys are 1, 2, … as a list of its values in <code>&lt;&lt; &gt;&gt;</code>, the value of key 1 first. Two lines from the models of lessons 6 and 9:</p>
+<pre><code class="language-text">/\ database = [phase |-&gt; [Busy |-&gt; [tag |-&gt; &quot;UNIT&quot;]], counter |-&gt; 1]
+/\ instances = &lt;&lt;[running |-&gt; TRUE, acting |-&gt; FALSE], [running |-&gt; TRUE, acting |-&gt; FALSE]&gt;&gt;
+</code></pre>
+<p>The first says that <code>database.phase</code> is <code>Busy</code> and <code>database.counter</code> is 1. The second says that <code>instances.get(1)</code> and <code>instances.get(2)</code> are both <code>{ running: true, acting: false }</code>.</p>
+<p>After the last state, TLC prints its counts, as in lesson 1, and then Quint prints the result, <code>[violation] Found an issue</code>. The last state is the first state that TLC found in which the invariant is false.</p>
+<p><strong>Working backwards.</strong> A counterexample ends in a state where the invariant is false. The quickest way to find the cause is to work backwards from the end:</p>
+<ol>
+<li><strong>Find the variable that is wrong in the last state.</strong></li>
+<li><strong>Find the steps that changed it.</strong> Some of them are normal behaviour.</li>
+<li><strong>Find the step that made the wrong change possible.</strong> That is the step to fix.</li>
+</ol>
+<p>The answer of exercise 2.1 shows a complete counterexample with these notes.</p>
 <section class="exercise"><h3>Exercise 2.1: Solution 1: check it</h3><ol>
 <li><p>Open <code>exercises/02/direct.qnt</code>. It holds the model of exercise 1.3. Do not change the actions. Replace <code>true</code> in <code>noDuplicateResource</code> with the real invariant.</p>
 </li>
@@ -83,15 +112,40 @@ invariant rememberedIfCreated = (created &gt; 0) implies (memory == Created)
 <pre><code class="language-quint">invariant noDuplicateResource = created &lt;= 1
 </code></pre>
 <p><strong>The invariant.</strong> The requirement is about the provider: it never holds two resources. The variable <code>created</code> counts the resources at the provider, so the invariant reads only <code>created</code>. It does not mention <code>memory</code>, because the requirement holds whatever the service instance remembers.</p>
-<p><strong>What TLC finds.</strong> TLC reports <code>[violation] Found an issue</code>. It numbers states from 1. One counterexample that it prints (other runs can differ):</p>
+<p><strong>What TLC finds.</strong> TLC reports <code>[violation] Found an issue</code>. Here is its output from the first <code>Error</code> line on (in this small model, repeated runs print the same trace):</p>
+<pre><code class="language-text">Error: Invariant q_inv is violated.
+Error: The behavior up to this point is:
+State 1: &lt;Initial predicate&gt;
+/\ memory = [Idle |-&gt; [tag |-&gt; &quot;UNIT&quot;]]
+/\ created = 0
+
+State 2: &lt;serviceCallsProvider line 41, col 3 to line 41, col 64 of module direct&gt;
+/\ memory = [Created |-&gt; [tag |-&gt; &quot;UNIT&quot;]]
+/\ created = 1
+
+State 3: &lt;serviceRestarts line 46, col 20 to line 46, col 57 of module direct&gt;
+/\ memory = [Idle |-&gt; [tag |-&gt; &quot;UNIT&quot;]]
+/\ created = 1
+
+State 4: &lt;serviceCallsProvider line 41, col 3 to line 41, col 64 of module direct&gt;
+/\ memory = [Created |-&gt; [tag |-&gt; &quot;UNIT&quot;]]
+/\ created = 2
+
+5 states generated, 4 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 4.
+...
+[violation] Found an issue (495ms).
+error: found a counterexample
+</code></pre>
+<p>Read from the end, as in &quot;Working backwards&quot;:</p>
 <ol>
-<li>The service instance calls the provider, the provider creates the resource, and the memory says <code>Created</code> (<code>serviceCallsProvider</code>).</li>
-<li>The service instance restarts and loses its memory (<code>serviceRestarts</code>). The resource still exists at the provider.</li>
-<li>The new service instance gets the task, finds <code>memory == Idle</code> and calls the provider again (<code>serviceCallsProvider</code>).</li>
+<li><strong>The wrong variable.</strong> In State 4, <code>created = 2</code>: the provider holds two resources.</li>
+<li><strong>The steps that changed it.</strong> The variable <code>created</code> went from 0 to 1 in step 1 (State 2) and from 1 to 2 in step 3 (State 4). Both steps are <code>serviceCallsProvider</code>, a normal call to the provider.</li>
+<li><strong>The step that made the second call possible.</strong> The guard of <code>serviceCallsProvider</code> is <code>memory == Idle</code>. In step 2 (State 3), <code>serviceRestarts</code> set <code>memory</code> back to <code>Idle</code> while <code>created</code> stayed 1.</li>
 </ol>
-<p>Now <code>created</code> is 2, and the invariant fails. In exercise 1.3, <code>quint run</code> showed a longer trace of the same kind. No trace with fewer steps reaches <code>created == 2</code>.</p>
+<p>In words: the service instance calls the provider and remembers <code>Created</code>; it restarts and loses its memory, while the resource still exists; the new service instance gets the task, finds <code>memory == Idle</code> and calls the provider again. In exercise 1.3, <code>quint run</code> showed a longer trace of the same kind. No trace with fewer steps reaches <code>created == 2</code>.</p>
 <p><strong>Why the guard does not help.</strong> Each step did what its guard allowed. The fact that the resource exists was kept in memory, and a restart erases memory. The fact has to be stored somewhere that outlives the service instance.</p>
-<p><strong>What the check tests.</strong> The checker adds a step that increments <code>created</code> up to 4 and checks that your invariant is true exactly when <code>created &lt;= 1</code>. The invariant <code>created &lt; 2</code> passes. The invariant <code>created != 2</code> fails, because it is true for <code>created == 3</code>. TLC must then find a violation.</p>
+<p><strong>What the check tests.</strong> The checker adds a step that increments <code>created</code> up to 4 and checks that your invariant is true exactly when <code>created &lt;= 1</code>. The invariant <code>created &lt; 2</code> passes. The invariant <code>created != 2</code> fails, because it is true for <code>created == 3</code>. Then it runs TLC on the file with your invariant and expects the violation above.</p>
 </details></section>
 
 
@@ -158,7 +212,10 @@ invariant rememberedIfCreated = (created &gt; 0) implies (memory == Created)
 </code></pre>
 <p><strong>Expected:</strong> either <code>[ok] No violation found</code>, or <code>[violation] Found an issue</code> with a counterexample.</p>
 </li>
-<li><p>Read the result as in exercise 2.1. Then run <code>quint run exercises/02/naming.qnt</code> a few times. Does it always agree with TLC, and why?</p>
+<li><p>Read the result as in exercise 2.1. Then sample one random trace at a time, and run this command a few times:</p>
+<pre><code class="language-bash">quint run exercises/02/naming.qnt --max-samples=1
+</code></pre>
+<p>Does every run agree with TLC, and why? Then run <code>quint run exercises/02/naming.qnt</code> without the option, which samples 10,000 traces, and compare.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 2.2
@@ -174,17 +231,17 @@ invariant rememberedIfCreated = (created &gt; 0) implies (memory == Created)
 <li>The service looks again, after a restart or on its next pass over the task. The lookup still returns nothing, so the service creates a second resource under the same name (<code>serviceCreatesIfAbsent</code>).</li>
 </ol>
 <p>The provider now holds two resources named <code>vm-order-42</code>, and the invariant fails.</p>
-<p><strong>Why some runs pass.</strong> The command <code>quint run</code> picks actions at random. If <code>lookupCatchesUp</code> happens before the service looks again, the trace ends with one resource, and no action is enabled any more. The duplicate needs one particular order of events, which is why a test that runs the service a few times can easily miss it. TLC does not depend on luck: it visits every order.</p>
-<p><strong>What the name does not fix.</strong> The name identifies the task well. The weak point is where the service checks it: a lookup that answers &quot;does a resource with this tag exist?&quot; and lags behind the creates. The name would be enough if the provider itself refused a second resource with it, because then the check would happen inside the create, against the provider&#39;s own durable record. RunInstances does not do that with a tag. It does with a <code>ClientToken</code>, but only within the window in which EC2 remembers the token. Solution 3 keeps that knowledge in a place that we control.</p>
-<p><strong>And the client token?</strong> EC2 also offers a different mechanism: RunInstances accepts a <code>ClientToken</code>, and EC2 itself remembers the token and does not launch a second instance for a retry that carries it (<a href="https://docs.aws.amazon.com/ec2/latest/devguide/ec2-api-idempotency.html">idempotency in the EC2 API</a>). Here EC2 itself remembers the token, and the service looks nothing up. EC2 does not remember it forever, though. EC2 does not keep tokens forever: for instances, the <a href="https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/">Amazon Builders&#39; Library</a> describes the window as &quot;the lifetime of the resource, plus an interval&quot;, because &quot;it&#39;s impractical to retain that knowledge indefinitely&quot;. The length of the interval is not published. A request that arrives after the window, for example from a service instance that was paused for a long time, or a task that is replayed after the instance was terminated, carries a token that EC2 no longer knows, and EC2 launches a new instance. So even a client token works only together with something on our side that remembers, durably, that the task has been done. Lesson 23 comes back to the token.</p>
-<p><strong>What the check tests.</strong> The checker adds a step that increments <code>created</code> up to 4 and checks that your invariant is true exactly when <code>created &lt;= 1</code>. TLC must then find a violation.</p>
+<p><strong>Why some runs pass.</strong> With <code>--max-samples=1</code>, <code>quint run</code> follows one trace and picks the actions at random. If <code>lookupCatchesUp</code> happens before the service looks again, the trace ends with one resource, <code>[State 2] { created: 1, listed: 1 }</code>, no action is enabled any more, and the run reports <code>[ok]</code>. In our runs most single traces found the duplicate, and about one in six ended with <code>[ok]</code>. With the default 10,000 traces, every run finds it. The duplicate needs one particular order of events, which is why a test that runs the service a few times can easily miss it. TLC does not depend on luck: it visits every order.</p>
+<p><strong>What the name does not fix.</strong> The name identifies the task well. The weak point is where the service checks it: a lookup that answers &quot;does a resource with this tag exist?&quot; and lags behind the creates. The name would be enough if the provider itself refused a second resource with it, because then the check would happen inside the create, against the provider&#39;s own durable record. RunInstances does not do that with a tag. Solution 3 keeps that knowledge in a place that we control.</p>
+<p><strong>And the client token?</strong> EC2 also offers a different mechanism: RunInstances accepts a <code>ClientToken</code>, and EC2 itself remembers the token and does not launch a second instance for a retry that carries it (<a href="https://docs.aws.amazon.com/ec2/latest/devguide/ec2-api-idempotency.html">idempotency in the EC2 API</a>). Here the check does happen inside the create, and the service looks nothing up. EC2 does not keep tokens forever, though: for instances, the <a href="https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/">Amazon Builders&#39; Library</a> describes the window as &quot;the lifetime of the resource, plus an interval&quot;, because &quot;it&#39;s impractical to retain that knowledge indefinitely&quot;. The length of the interval is not published. A request that arrives after the window, for example from a service instance that was paused for a long time, or a task that is replayed after the instance was terminated, carries a token that EC2 no longer knows, and EC2 launches a new instance. So even a client token works only together with something on our side that remembers, durably, that the task has been done. Lesson 23 comes back to the token.</p>
+<p><strong>What the check tests.</strong> The checker adds a step that increments <code>created</code> up to 4 and checks that your invariant is true exactly when <code>created &lt;= 1</code>. Then it runs TLC on the file with your invariant and expects a violation.</p>
 </details></section>
 
 
 
 <h2>Solution 3: keep the record in our own database</h2>
 <p>Both solutions kept the fact that the resource exists in a place that could not be trusted with it: memory forgets it on a restart, and the lookup does not know it yet. We need a place that survives a restart and returns the latest write when the service reads it. That is a database. The service still identifies the resource by its name. What changes is where it records the work: in a resource record in its own database, and a new service instance reads the record before it does anything.</p>
-<p>The order matters. The service first <strong>reserves</strong> the record, setting its phase to <code>Busy</code>, and only then calls the provider. A restart while the phase is <code>Busy</code> leaves an open question: did the call happen or not? Lesson 7 answers it.</p>
+<p>The order matters. The service first <strong>reserves</strong> the record, setting its phase to <code>Busy</code>, and only then calls the provider. A restart while the phase is <code>Busy</code> leaves an open question: did the call happen or not? A new service instance that reads <code>Busy</code> cannot tell. Lesson 7 models the crash and asks what that new service instance may do.</p>
 <p><strong>The parts of the system.</strong></p>
 <div class="scroll"><table>
 <thead>
@@ -246,9 +303,8 @@ invariant rememberedIfCreated = (created &gt; 0) implies (memory == Created)
 <p><strong>Model assumptions.</strong> The conclusions hold only under these assumptions. The model of exercise 2.3 assumes:</p>
 <ul>
 <li>one resource, so one resource record;</li>
-<li>one service, which keeps running in every trace;</li>
+<li>one service. It can restart at any time, but a restart erases only the memory of a service instance, and this service keeps nothing there that it needs: everything is in the database. So a restart changes no variable, and the model needs no action for it;</li>
 <li>one create request, and the step <code>providerCreates</code> covers the request, the creation at the provider and the reply. These three happen together in one step, and each of them succeeds. Lesson 6 splits this step, and lesson 7 adds the faults.</li>
-<li>a restart erases only the memory of a service instance, and the service keeps nothing there that it needs: everything is in the database. So a restart changes no variable, and the model has no action for it.</li>
 </ul>
 <section class="exercise"><h3>Exercise 2.3: Solution 3: reserve, then create</h3><ol>
 <li><p>Open <code>exercises/02/lifecycle.qnt</code>, fill in the actions <code>serviceReserves</code> and <code>providerCreates</code>, and write <code>noDuplicateResource</code> as in exercise 2.1.</p>
@@ -297,12 +353,55 @@ action providerCreates = all {
 <p>If the create request times out, retry it.</p>
 </blockquote>
 <p>It is a reasonable rule. Networks do lose requests, and a retry turns a transient failure into a success without bothering anyone. But a timeout tells the service instance only that no reply arrived. Is the rule safe? We check it against the same invariant.</p>
-<p><strong>Reading a counterexample.</strong> A counterexample is a sequence of states that ends in a state where the invariant is false. The quickest way to find the cause is to work backwards from the end:</p>
-<ol>
-<li><strong>Find the variable that is wrong in the last state.</strong></li>
-<li><strong>Find the steps that changed it.</strong> Some of them are normal behaviour.</li>
-<li><strong>Find the step that made the wrong change possible.</strong> That is the step to fix.</li>
-</ol>
+<p><strong>The model.</strong> The file <code>exercises/02/retry.qnt</code> adds the network to the model of exercise 2.3, as one flag:</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Variable</th>
+<th>Part of the real system</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>phase</code></td>
+<td>the resource record in the database</td>
+<td><code>Idle</code>, <code>Busy</code>, <code>Unknown</code> or <code>Created</code>, the values of the type <code>Phase</code> in the file</td>
+</tr>
+<tr>
+<td><code>waiting</code></td>
+<td>the network</td>
+<td>whether a create request is on its way to the provider, so that the provider can still act on it</td>
+</tr>
+<tr>
+<td><code>created</code></td>
+<td>the provider</td>
+<td>how many resources really exist</td>
+</tr>
+</tbody></table></div>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Action</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>serviceReserves</code></td>
+<td>a service instance reserves the resource record (<code>Idle</code> to <code>Busy</code>) and sends a create request: <code>waiting</code> becomes true</td>
+</tr>
+<tr>
+<td><code>providerCreates</code></td>
+<td>the provider creates the resource for the waiting request, and the success reply arrives: the phase becomes <code>Created</code></td>
+</tr>
+<tr>
+<td><code>providerCreatesReplyLost</code></td>
+<td>the provider creates the resource for the waiting request, and the reply is lost: the phase stays <code>Busy</code></td>
+</tr>
+<tr>
+<td><code>timeoutFires</code></td>
+<td>the timer of the service instance fires in <code>Busy</code>. Following the rule, the resource record returns to <code>Idle</code>, so that a new request can be sent</td>
+</tr>
+</tbody></table></div>
 <p><strong>Model assumptions.</strong> In exercise 2.4 you check the rule, and exercise 2.5 acts on what you find. The model of these exercises, <code>retry.qnt</code>, assumes:</p>
 <ul>
 <li>one resource, so one resource record;</li>
@@ -340,7 +439,7 @@ action providerCreates = all {
 </code></pre>
 <p><strong>Idea.</strong> The requirement is about the provider: it never holds two resources. The variable <code>created</code> counts the resources at the provider, so the invariant reads only <code>created</code>. It does not mention <code>phase</code>, because the requirement holds in every phase.</p>
 <p><strong>What the check tests.</strong> The checker adds a step that increments <code>created</code> up to 4 and checks that your invariant is true exactly when <code>created &lt;= 1</code>. The invariant <code>created &lt; 2</code> passes. The invariant <code>created != 2</code> fails, because it is true for <code>created == 3</code>.</p>
-<p><strong>The counterexample.</strong> TLC reports a trace of 6 states (in this small model, repeated runs print the same trace). In words:</p>
+<p><strong>The counterexample.</strong> TLC reports a trace of 6 states, State 1 to State 6 (in this small model, repeated runs print the same trace). In words, one item for each step, so that step k leads to State k + 1:</p>
 <ol>
 <li>A service instance reserves the resource record and sends a create request.</li>
 <li>The provider creates the resource. Its reply is lost on the way back.</li>
@@ -364,14 +463,14 @@ action providerCreates = all {
 
 <aside class="example"><p class="example-title">Example: Reading the retry trace backwards</p><ol>
 <li><strong>Find the variable that is wrong in the last state.</strong> Here it is <code>created = 2</code>: the provider holds two resources.</li>
-<li><strong>Find the steps that changed it.</strong> The variable <code>created</code> went from 0 to 1 in state 2 and from 1 to 2 in state 5. Both are normal provider behavior: the provider created what it was asked to create.</li>
-<li><strong>Find the step that made the second change possible.</strong> State 5 needed a second request. The action <code>serviceReserves</code> sent it in state 4, and <code>serviceReserves</code> was enabled only because <code>timeoutFires</code> set <code>phase</code> back to <code>Idle</code> in state 3. At that point the first request had already succeeded, but the model treated &quot;no reply&quot; as &quot;not created&quot;. That is the step to fix in exercise 2.5.</li>
+<li><strong>Find the steps that changed it.</strong> The variable <code>created</code> went from 0 to 1 in step 2 (TLC&#39;s State 3) and from 1 to 2 in step 5 (State 6). Both are normal provider behavior: the provider created what it was asked to create.</li>
+<li><strong>Find the step that made the second change possible.</strong> Step 5 needed a second request. The action <code>serviceReserves</code> sent it in step 4, and <code>serviceReserves</code> was enabled only because <code>timeoutFires</code> set <code>phase</code> back to <code>Idle</code> in step 3. At that point the first request had already succeeded, but the model treated &quot;no reply&quot; as &quot;not created&quot;. That is the step to fix in exercise 2.5.</li>
 </ol>
 </aside>
 
 
 
-<p>TLC numbers states from 1, <code>quint run</code> from 0. A <code>quint run</code> trace can be longer, because the simulator picks actions at random.</p>
+<p>A <code>quint run</code> trace can be longer, because the simulator picks actions at random.</p>
 </details></section>
 
 
@@ -410,13 +509,13 @@ action providerCreates = all {
 <details><summary>Answer and explanation (open after you have written your own)</summary>
 
 <p>The fix is one line in <code>timeoutFires</code>: <code>phase&#39; = Idle</code> becomes <code>phase&#39; = Unknown</code>.</p>
-<figure class="fsm"><svg viewBox="0 0 620 165" role="img" aria-label="Before the fix: timeout returns to Idle"><defs><marker id="fsm3-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="fsm3-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="fsm3-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="e " d="M132.0,94.3 Q200.0,77.0 268.0,94.3" marker-end="url(#fsm3-a)"/><path class="e bad" d="M268.0,115.7 Q200.0,133.0 132.0,115.7" marker-end="url(#fsm3-b)"/><path class="e " d="M352.0,105.0 Q425.0,105.0 497.6,105.0" marker-end="url(#fsm3-a)"/><path class="e " d="M292,88 C266,36 354,36 328,88" marker-end="url(#fsm3-a)"/><path class="e" d="M18,105 L46,105" marker-end="url(#fsm3-a)"/><g class="n "><rect x="48" y="88" width="84" height="34" rx="8"/><text x="90" y="110" text-anchor="middle">Idle</text></g><g class="n "><rect x="268" y="88" width="84" height="34" rx="8"/><text x="310" y="110" text-anchor="middle">Busy</text></g><g class="n "><rect x="497.6" y="88" width="84.80000000000001" height="34" rx="8"/><text x="540" y="110" text-anchor="middle">Created</text></g><text class="lbl " x="200.0" y="79.7" text-anchor="middle"><tspan x="200.0" dy="0">serviceReserves</tspan></text><text class="lbl bad" x="200.0" y="140.3" text-anchor="middle"><tspan x="200.0" dy="0">timeoutFires</tspan></text><text class="lbl " x="424.9" y="84.0" text-anchor="middle"><tspan x="424.9" dy="0">providerCreates</tspan><tspan x="424.9" dy="15">created+1</tspan></text><text class="lbl " x="310.0" y="27.0" text-anchor="middle"><tspan x="310.0" dy="0">providerCreatesReplyLost</tspan><tspan x="310.0" dy="15">created+1</tspan></text></svg><figcaption><strong>Before the fix.</strong> <code>timeoutFires</code> leads back to <code>Idle</code>, so <code>serviceReserves</code> can send a second request. If the first one already created the resource (<code>providerCreatesReplyLost</code>), the second create makes <code>created = 2</code>.</figcaption></figure>
+<figure class="fsm"><svg viewBox="0 0 620 165" role="img" aria-label="Before the fix: timeout returns to Idle"><defs><marker id="fsm3-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="fsm3-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="fsm3-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="e " d="M132.0,94.3 Q200.0,77.0 268.0,94.3" marker-end="url(#fsm3-a)"/><path class="e bad" d="M268.0,115.7 Q200.0,133.0 132.0,115.7" marker-end="url(#fsm3-b)"/><path class="e " d="M352.0,105.0 Q425.0,105.0 497.6,105.0" marker-end="url(#fsm3-a)"/><path class="e " d="M292,88 C266,36 354,36 328,88" marker-end="url(#fsm3-a)"/><path class="e" d="M18,105 L46,105" marker-end="url(#fsm3-a)"/><g class="n "><rect x="48" y="88" width="84" height="34" rx="8"/><text x="90" y="110" text-anchor="middle">Idle</text></g><g class="n "><rect x="268" y="88" width="84" height="34" rx="8"/><text x="310" y="110" text-anchor="middle">Busy</text></g><g class="n "><rect x="497.6" y="88" width="84.80000000000001" height="34" rx="8"/><text x="540" y="110" text-anchor="middle">Created</text></g><text class="lbl " x="200.0" y="79.7" text-anchor="middle"><tspan x="200.0" dy="0">serviceReserves</tspan></text><text class="lbl bad" x="200.0" y="140.3" text-anchor="middle"><tspan x="200.0" dy="0">timeoutFires</tspan></text><text class="lbl " x="424.9" y="84.0" text-anchor="middle"><tspan x="424.9" dy="0">providerCreates</tspan><tspan x="424.9" dy="15">created+1</tspan></text><text class="lbl " x="310.0" y="27.0" text-anchor="middle"><tspan x="310.0" dy="0">providerCreatesReplyLost</tspan><tspan x="310.0" dy="15">created+1, only while waiting</tspan></text></svg><figcaption><strong>Before the fix.</strong> <code>timeoutFires</code> leads back to <code>Idle</code>, so <code>serviceReserves</code> can send a second request. If the first one already created the resource (<code>providerCreatesReplyLost</code>), the second create makes <code>created = 2</code>.</figcaption></figure>
 
 
 
 
 
-<figure class="fsm"><svg viewBox="0 0 620 255" role="img" aria-label="After the fix: timeout leads to Unknown"><defs><marker id="fsm4-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="fsm4-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="fsm4-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="e " d="M132.0,105.0 Q200.0,105.0 268.0,105.0" marker-end="url(#fsm4-a)"/><path class="e " d="M352.0,105.0 Q425.0,105.0 497.6,105.0" marker-end="url(#fsm4-a)"/><path class="e " d="M292,88 C266,36 354,36 328,88" marker-end="url(#fsm4-a)"/><path class="e new" d="M310.0,122.0 Q310.0,162.5 310.0,203.0" marker-end="url(#fsm4-n)"/><path class="e" d="M18,105 L46,105" marker-end="url(#fsm4-a)"/><g class="n "><rect x="48" y="88" width="84" height="34" rx="8"/><text x="90" y="110" text-anchor="middle">Idle</text></g><g class="n "><rect x="268" y="88" width="84" height="34" rx="8"/><text x="310" y="110" text-anchor="middle">Busy</text></g><g class="n "><rect x="497.6" y="88" width="84.80000000000001" height="34" rx="8"/><text x="540" y="110" text-anchor="middle">Created</text></g><g class="n new"><rect x="267.6" y="203" width="84.80000000000001" height="34" rx="8"/><text x="310" y="225" text-anchor="middle">Unknown</text></g><text class="lbl " x="200.0" y="99.0" text-anchor="middle"><tspan x="200.0" dy="0">serviceReserves</tspan></text><text class="lbl " x="424.9" y="84.0" text-anchor="middle"><tspan x="424.9" dy="0">providerCreates</tspan><tspan x="424.9" dy="15">created+1</tspan></text><text class="lbl " x="310.0" y="27.0" text-anchor="middle"><tspan x="310.0" dy="0">providerCreatesReplyLost</tspan><tspan x="310.0" dy="15">created+1</tspan></text><text class="lbl new" x="276.0" y="162.5" text-anchor="middle"><tspan x="276.0" dy="0">timeoutFires</tspan></text></svg><figcaption><strong>After the fix.</strong> <code>timeoutFires</code> leads to <code>Unknown</code>. No transition enters <code>Idle</code>, so <code>serviceReserves</code> runs at most once and <code>created</code> never exceeds 1. No transition leaves <code>Unknown</code> either: the model is safe but can get stuck there.</figcaption></figure>
+<figure class="fsm"><svg viewBox="0 0 620 255" role="img" aria-label="After the fix: timeout leads to Unknown"><defs><marker id="fsm4-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="fsm4-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="fsm4-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="e " d="M132.0,105.0 Q200.0,105.0 268.0,105.0" marker-end="url(#fsm4-a)"/><path class="e " d="M352.0,105.0 Q425.0,105.0 497.6,105.0" marker-end="url(#fsm4-a)"/><path class="e " d="M292,88 C266,36 354,36 328,88" marker-end="url(#fsm4-a)"/><path class="e new" d="M310.0,122.0 Q310.0,162.5 310.0,203.0" marker-end="url(#fsm4-n)"/><path class="e" d="M18,105 L46,105" marker-end="url(#fsm4-a)"/><g class="n "><rect x="48" y="88" width="84" height="34" rx="8"/><text x="90" y="110" text-anchor="middle">Idle</text></g><g class="n "><rect x="268" y="88" width="84" height="34" rx="8"/><text x="310" y="110" text-anchor="middle">Busy</text></g><g class="n "><rect x="497.6" y="88" width="84.80000000000001" height="34" rx="8"/><text x="540" y="110" text-anchor="middle">Created</text></g><g class="n new"><rect x="267.6" y="203" width="84.80000000000001" height="34" rx="8"/><text x="310" y="225" text-anchor="middle">Unknown</text></g><text class="lbl " x="200.0" y="99.0" text-anchor="middle"><tspan x="200.0" dy="0">serviceReserves</tspan></text><text class="lbl " x="424.9" y="84.0" text-anchor="middle"><tspan x="424.9" dy="0">providerCreates</tspan><tspan x="424.9" dy="15">created+1</tspan></text><text class="lbl " x="310.0" y="27.0" text-anchor="middle"><tspan x="310.0" dy="0">providerCreatesReplyLost</tspan><tspan x="310.0" dy="15">created+1, only while waiting</tspan></text><text class="lbl new" x="276.0" y="162.5" text-anchor="middle"><tspan x="276.0" dy="0">timeoutFires</tspan></text></svg><figcaption><strong>After the fix.</strong> <code>timeoutFires</code> leads to <code>Unknown</code>. No transition enters <code>Idle</code>, so <code>serviceReserves</code> runs at most once and <code>created</code> never exceeds 1. No transition leaves <code>Unknown</code> either: the model is safe but can get stuck there.</figcaption></figure>
 
 
 
@@ -425,14 +524,21 @@ action providerCreates = all {
 
 
 
-<p><strong>A simplification in this model.</strong> The action <code>timeoutFires</code> sets <code>waiting&#39; = false</code>, so the first request can no longer take effect after the timeout. A real request can arrive at the provider later. Lesson 6 models that case. Lesson 3 shows how to detect a model stuck in <code>Unknown</code>, and lessons 21 and 23 show safe ways out of it.</p>
+<p><strong>The four questions of step 4.</strong> Compare them with your comment:</p>
+<ul>
+<li><em>Which actions can increase <code>created</code>?</em> Only <code>providerCreates</code> and <code>providerCreatesReplyLost</code>. Both require <code>phase == Busy</code> and <code>waiting</code>, so each request creates at most one resource.</li>
+<li><em>Why can no second request be sent?</em> A request is sent only by <code>serviceReserves</code>, which requires <code>Idle</code>. After the fix no action enters <code>Idle</code>, so <code>serviceReserves</code> runs at most once, and <code>waiting</code> becomes true at most once.</li>
+<li><em>Why does the guard of <code>timeoutFires</code> not require <code>waiting == false</code>?</em> The real timer fires after a fixed time without a reply, and the service instance cannot see <code>waiting</code>. With <code>waiting == false</code> in the guard, the model would hide a request that is lost or slow on the way to the provider: the third diagram shows that case.</li>
+<li><em>What does the model lose?</em> Progress after a timeout. A resource record in <code>Unknown</code> stays there, also when the timeout fired before anything was created, so the resource is never provisioned. The invariant holds, but the service gives up for good.</li>
+</ul>
+<p><strong>A simplification in this model.</strong> The action <code>timeoutFires</code> sets <code>waiting&#39; = false</code>, so the first request can no longer take effect after the timeout. A real request can arrive at the provider later. Lessons 4 and 6 model that case. Lesson 3 writes observations for the states in <code>Unknown</code>, and lessons 21 and 23 show safe ways out of it.</p>
 </details></section>
 
 
 
 
 
-<section class="exercise"><h3>Exercise 2.6: Reject broken variants</h3><p>You might think that once TLC reports <code>[ok]</code>, the job is done. Unfortunately an invariant that is too weak can also pass a broken model. So we also want to see the invariant fail when the protocol is wrong. In <code>exercises/02/mutants.qnt</code>, you write the invariant <code>honest</code> so that it holds for the correct protocol and fails for three broken ones.</p>
+<section class="exercise"><h3>Exercise 2.6: Reject broken variants</h3><p>You might think that once TLC reports <code>[ok]</code>, the job is done. Unfortunately an invariant that is too weak can also pass a broken model. So we also want to see the invariant fail when the protocol is wrong. In <code>exercises/02/mutants.qnt</code>, you write the invariant <code>honest</code> so that it holds for the correct protocol and fails for three broken ones. In plain English, <code>honest</code> says that the phase in the resource record tells the truth about what exists at the provider.</p>
 <p><strong>How the mutants work.</strong> A <dfn id="term-mutant">mutant</dfn> is a copy of the protocol with one bug added. The file defines four step actions. The action <code>step</code> is the correct protocol, and <code>mutantA</code>, <code>mutantB</code> and <code>mutantC</code> each add one bug to it. You do not comment anything out or edit the actions. The commands <code>quint verify</code> and <code>quint run</code> use the action named <code>step</code> by default, and <code>--step</code> selects a different one. For each mutant, a violation is what you want to see: it shows that <code>honest</code> detects that bug.</p>
 <p><strong>Language reference</strong> (<a href="https://quint.sh/docs/builtin">built-in operators</a>):</p>
 <div class="scroll"><table>
@@ -473,17 +579,17 @@ invariant overdraftRules = and {
 <li><p>Check mutant A:</p>
 <pre><code class="language-bash">quint verify exercises/02/mutants.qnt --backend=tlc --invariant=honest --step=mutantA
 </code></pre>
-<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. The trace ends with <code>phase = Created</code> and <code>created = 0</code>.</p>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. The last state of the trace has <code>phase = [Created |-&gt; [tag |-&gt; &quot;UNIT&quot;]]</code> and <code>created = 0</code>.</p>
 </li>
 <li><p>Check mutant B:</p>
 <pre><code class="language-bash">quint verify exercises/02/mutants.qnt --backend=tlc --invariant=honest --step=mutantB
 </code></pre>
-<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. The trace ends with <code>phase = Failed</code> and <code>created = 1</code>.</p>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. The last state of the trace has <code>phase = [Failed |-&gt; [tag |-&gt; &quot;UNIT&quot;]]</code> and <code>created = 1</code>.</p>
 </li>
 <li><p>Check mutant C:</p>
 <pre><code class="language-bash">quint verify exercises/02/mutants.qnt --backend=tlc --invariant=honest --step=mutantC
 </code></pre>
-<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. The trace ends with <code>phase = Created</code> and <code>created = 2</code>. If a mutant prints <code>[ok] No violation found</code>, the invariant is too weak to detect that bug.</p>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. The last state of the trace has <code>phase = [Created |-&gt; [tag |-&gt; &quot;UNIT&quot;]]</code> and <code>created = 2</code>. If a mutant prints <code>[ok] No violation found</code>, the invariant is too weak to detect that bug.</p>
 </li>
 <li><p>Run the checks. They run the same four checks with <code>quint run</code>:</p>
 <pre><code class="language-bash">./check 2.6
@@ -498,7 +604,7 @@ invariant overdraftRules = and {
   phase != Created implies created == 0,
 }
 </code></pre>
-<p><strong>Idea.</strong> The variable <code>phase</code> is what the database claims. The variable <code>created</code> is what the provider actually did. A correct protocol keeps the two consistent in both directions:</p>
+<p><strong>Idea.</strong> The variable <code>phase</code> is what the database claims. The variable <code>created</code> is what the provider actually did. In this model, which has no timeout and no lost reply, a correct protocol keeps the two consistent in both directions (in the model of exercise 2.5 they are not: there, <code>Busy</code> or <code>Unknown</code> with one resource are correct states):</p>
 <ul>
 <li>If the database says <code>Created</code>, exactly one resource exists.</li>
 <li>If the database says anything else (<code>Idle</code>, <code>Busy</code> or <code>Failed</code>), no resource exists.</li>
@@ -551,7 +657,7 @@ invariant overdraftRules = and {
 <td>caught</td>
 </tr>
 <tr>
-<td><code>honest</code> (both lines above)</td>
+<td><code>honest</code> (the answer above)</td>
 <td>caught</td>
 <td>caught</td>
 <td>caught</td>
@@ -564,7 +670,7 @@ invariant overdraftRules = and {
   created == 1 implies phase == Created,
 }
 </code></pre>
-<p>The second line is weaker than <code>phase != Created implies created == 0</code>: on its own it allows a state like <code>phase = Failed, created = 2</code>. It still catches every mutant, because Quint checks the invariant in every state of a run and <code>created</code> grows by one at a time. A run that ends with two or more resources passes through a state with <code>created == 1</code>, where one of the two lines fails. The reference answer states the rule for every phase directly and does not depend on that, which makes it the safer form for your own models.</p>
+<p>The second line is weaker than <code>phase != Created implies created == 0</code>: on its own it allows a state like <code>phase = Failed, created = 2</code>. It still catches every mutant, because no mutant reaches such a state. The first line catches A (<code>Created</code> with no resource) and C (<code>Created</code> with two), and the second line catches B (<code>Failed</code> with one resource). The reference answer states the rule for every phase directly and does not depend on which bad states the mutants happen to reach, which makes it the safer form for your own models.</p>
 <p><strong>Why this is useful.</strong> The correct protocol passes weak invariants as well as strong ones, so it cannot tell them apart. Mutants show whether an invariant is strong enough to detect real bugs. Use this technique on your own models: break one action on purpose and check that an invariant fails.</p>
 </details></section>
 

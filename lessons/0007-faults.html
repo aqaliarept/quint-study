@@ -80,6 +80,7 @@
 <td>a request that stays in <code>inFlight</code> (this lesson)</td>
 </tr>
 </tbody></table></div>
+<p><strong>Why a lost reply has an action and a lost request has none.</strong> A request that stays in <code>inFlight</code> covers both cases: a trace in which <code>providerCreates</code> never runs for it is a lost request, and a trace in which it runs late is a delayed one. Removing the request would only take away the late effect, which is the dangerous case, so we keep it. A reply that stays in <code>ok</code> stays readable in every later state. The action <code>replyLost</code> removes it, so the model also has states in which the reply is gone for good and no service instance can ever learn the outcome. The resource record must stay safe in those states without any reply, and the exercises below reach them.</p>
 <p>In the exercises of this lesson we use these faults:</p>
 <div class="scroll"><table>
 <thead>
@@ -105,7 +106,7 @@
 <td>decided in exercise 7.2</td>
 </tr>
 </tbody></table></div>
-<p>A token in <code>ready</code> is a <dfn id="term-grant">grant</dfn>: a permission that the database has issued and the service has not used yet. A crash of the service before it sends the request loses the grant: <code>serviceCrashesBeforeSend(t)</code> removes <code>t</code> from <code>ready</code>.</p>
+<p>We call a token in <code>ready</code> a <dfn id="term-grant">grant</dfn>: the database has granted one create request, and the service has not sent it yet. A crash of the service before it sends the request loses the grant: <code>serviceCrashesBeforeSend(t)</code> removes <code>t</code> from <code>ready</code>. Lesson 19 counts the grants, together with the requests in <code>inFlight</code>, in the invariant <code>effectBudget</code>.</p>
 <p>One thing survives all of these faults: the resource record in the database. The protocol relies on this. The phase <code>Busy</code> is <strong>committed before</strong> the request is sent, so it persists after the service instance, its connection or its lease ends.</p>
 <h3>Doesn&#39;t a crash cancel the request?</h3>
 <p>You might think that when the connection closes, or the service instance is killed, the request dies with it. It does not: a closed TCP connection or a killed service instance cancels nothing at the provider. After a timeout, the request may be lost, queued, running, done or refused, and the service instance cannot tell which.</p>
@@ -140,11 +141,11 @@
 <td>no, the request may still create the resource</td>
 </tr>
 </tbody></table></div>
-<p>So the only way back to <code>Idle</code> is <code>serviceReadsRefusal</code>. A timeout is not one: it tells the service instance nothing about the request. A reply that arrives after the timeout still counts: both confirm actions accept the phases <code>Busy</code> and <code>Unknown</code>. Without any reply, a resource record in <code>Unknown</code> stays there. Lessons 21 and 23 show two ways to resolve it.</p>
+<p>So the only way back to <code>Idle</code> is <code>serviceReadsRefusal</code>. In exercise 2.6 a refusal ended in <code>Failed</code>, a phase that the model never left. Here the resource record returns to <code>Idle</code>, because a refused request can never create the resource, and the service may then try again with a new request. A timeout is not one: it tells the service instance nothing about the request. A reply that arrives after the timeout still counts: <code>serviceReadsSuccess</code> and <code>serviceReadsRefusal</code> both accept the phases <code>Busy</code> and <code>Unknown</code>. Without any reply, a resource record in <code>Unknown</code> stays there. Lessons 21 and 23 show two ways to resolve it.</p>
 <h3>Which replies are final?</h3>
 <p>A <code>202 Accepted</code> is a reply, but the provider is still working on the request. It is neither a success nor a refusal, so it confirms nothing. A reply is <dfn id="term-final-reply">final</dfn> only when the request can have no further effect.</p>
 <h3>Old replies</h3>
-<p>A reply carries the token of the request that it answers. The resource record waits for one request at a time: <code>serviceReserves</code> needs the phase <code>Idle</code>, and the phase returns to <code>Idle</code> only after a request has failed. While the phase is <code>Busy</code> or <code>Unknown</code>, the resource record waits for the request of the last token issued, and <code>counter</code> holds that token.</p>
+<p>A reply carries the token of the request that it answers. The resource record waits for one request at a time: <code>serviceReserves</code> needs the phase <code>Idle</code>, and the phase returns to <code>Idle</code> only after a definitive refusal. While the phase is <code>Busy</code> or <code>Unknown</code>, the resource record waits for the request of the last token issued, and <code>counter</code> holds that token.</p>
 <p>A reply with an older token answers a request that has already finished. The resource record accepts a reply only when its token equals <code>counter</code>. Exercise 7.2 shows what the model allows without this check.</p>
 <p>We make these assumptions in the model of this lesson:</p>
 <ul>
@@ -184,7 +185,7 @@
 </tr>
 <tr>
 <td><code>serviceReadsSuccess(t)</code></td>
-<td>accepts a success for the token in <code>counter</code> in <code>Busy</code> or <code>Unknown</code></td>
+<td>accepts a success for the token in <code>counter</code> in <code>Busy</code> or <code>Unknown</code>. In lesson 6 it accepted any token, and only in <code>Busy</code></td>
 </tr>
 </tbody></table></div>
 <p>The actions <code>serviceReserves</code>, <code>serviceSends</code>, <code>providerCreates</code> and <code>serviceReadsSuccess</code> are complete.</p>

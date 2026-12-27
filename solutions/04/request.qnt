@@ -1,5 +1,5 @@
 // The model under test for exercise 4.1. Read it; do not edit it.
-module gateway {
+module request {
   type Phase = Idle | Busy | Unknown | Created
 
   var phase: Phase

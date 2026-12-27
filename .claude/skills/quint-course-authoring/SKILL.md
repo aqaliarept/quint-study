@@ -180,3 +180,40 @@ record to teach records, and a one-variable model (22) needs no record.
   running example and the capstone.
 - Self-contained: no references to the learner's private files (PDF, `leader_create.qnt`, `.exclude/`).
 - No separate MISSION/RESOURCES/NOTES files: use README.md sections. No teacher notes in the repo.
+
+## Course conventions (one name per concept)
+
+Use these names and arguments everywhere; when a later lesson must use another name, say so in
+one sentence where it changes.
+
+| Concept | Name | Notes |
+|---|---|---|
+| resources at the provider | `provider.created` (or `created` in lessons 1–3) | |
+| at most one resource | `noDuplicateResource`: `created <= 1` | only this meaning |
+| resources plus outstanding permissions | `effectBudget`: `created + grants <= 1` (lesson 19) | not `oneEffect`, not `noDuplicateResource` |
+| phases of the resource record | `Idle`, `Busy`, `Unknown`, `Created`, `Failed` | never `Done` |
+| the lease in the coordination service | `coordination.leaseOwner`, `coordination.leaseEpoch` | the coordination service is the only issuer of epochs |
+| a receiver's newest accepted epoch | `storage.highest` (12.1), `gateway.active` (18) | |
+| epoch registered in the resource record | `record.epoch` / `database.epoch` | "activation" (lesson 17) |
+| request number | `counter` in the database; the **token** is the counter value granted for one request | an epoch is a fencing token (lesson 12); say "token" alone only for the counter value |
+| reply lost | `replyLost` | |
+| no-op step | `stutter` (lessons 11 on) | |
+
+**Identifiers** (the table lives in lesson 23; lessons 20, 24 and 27 point to it):
+
+| Identifier | Who generates it | Where it is stored | Who compares it, with what |
+|---|---|---|---|
+| epoch | coordination service, on each new lease | lease; registered in the resource record | database and receivers: reject an older epoch |
+| token (`counter` value) | database, when it grants a request | resource record | database: a reply counts only if its token equals `counter` |
+| `request_id` (lesson 20) | the service instance, before it commits | resource record, next to `counter` | service instance: re-reads its own reservation after a lost commit reply |
+| idempotency key (lesson 23) | derived from the business operation (resource, not attempt or epoch) | sent to the provider | provider: same key, same operation, one effect |
+
+**What the epoch buys beyond `Busy`.** `Busy` lets at most one request run at a time, but it does
+not say whose request is legitimate. A service instance that lost its lease acts on decisions it
+made from state it read before the handover. The property that needs the epoch is
+`noStaleGrant` (lesson 17): no permission goes to an older leader after a newer leader got one.
+Lessons 17, 24 and 27 state this damage and check `noStaleGrant`; it must fail when the epoch
+check is removed.
+
+**Reading a counterexample of `quint verify`** is taught once, in lesson 2 before exercise 2.1,
+with real annotated output. TLC numbers states from 1; "State k" is the state after step k − 1.

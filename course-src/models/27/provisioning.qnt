@@ -18,7 +18,15 @@ module provisioning {
 
   var coordination: { leaseOwner: int, leaseEpoch: int }       // the coordination service (Kubernetes)
   var instances: int -> { localEpoch: int }                    // one entry per service instance
-  var database: { dbEpoch: int, records: str -> ResourceRecord }   // the database (PostgreSQL)
+  // The database (PostgreSQL). The fields lastGrantEpoch and highestGrantEpoch are history
+  // for the invariant noStaleGrant only, as in lesson 17: the epoch of the service instance
+  // that got the latest token, and the highest such epoch so far.
+  var database: {
+    dbEpoch: int,
+    records: str -> ResourceRecord,
+    lastGrantEpoch: int,
+    highestGrantEpoch: int,
+  }
   var service: { ready: Set[Token] }   // tokens not sent yet; any service instance can send them
   var network: { inFlight: Set[Token], ok: Set[Token], failed: Set[Token] }
   var provider: { created: str -> int }
@@ -33,6 +41,8 @@ module provisioning {
     database' = {
       dbEpoch: 0,
       records: Resources.mapBy(_ => { phase: Idle, attempt: 0 }),
+      lastGrantEpoch: 0,
+      highestGrantEpoch: 0,
     },
     service' = { ready: Set() },
     network' = {
@@ -95,6 +105,7 @@ module provisioning {
   action serviceReserves(p, r) = {
     val record = database.records.get(r)
     val n = record.attempt + 1
+    val e = instances.get(p).localEpoch
     all {
       instances.get(p).localEpoch > 0, instances.get(p).localEpoch == database.dbEpoch,
       record.phase == Idle, record.attempt < MaxAttempt,
@@ -103,6 +114,8 @@ module provisioning {
       database' = {
         ...database,
         records: database.records.set(r, { phase: Busy, attempt: n }),
+        lastGrantEpoch: e,
+        highestGrantEpoch: if (e > database.highestGrantEpoch) e else database.highestGrantEpoch,
       },
       service' = { ready: service.ready.union(Set({ resource: r, attempt: n })) },
       network' = network,
@@ -271,13 +284,16 @@ module provisioning {
     provider.created.get(r)
       + service.ready.union(network.inFlight).filter(t => t.resource == r).size() <= 1)
 
+  // No permission goes to an older leader after a newer leader got one (lesson 17).
+  invariant noStaleGrant = database.lastGrantEpoch >= database.highestGrantEpoch
+
   observation activationGap = coordination.leaseEpoch > database.dbEpoch and database.dbEpoch > 0
 
   observation isolatedFailure =
     database.records.get("vm").phase == Unknown and database.records.get("disk").phase == Created
 //T
   // TODO: init, the actions, step, operatorResets(r),
-  //       resetStep, two invariants and two observations.
+  //       resetStep, three invariants and two observations.
   // Start with init and instanceRequestsLease, typecheck, then grow one action at a time.
   action init = all {
     coordination' = coordination,

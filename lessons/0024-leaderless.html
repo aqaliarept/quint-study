@@ -12,7 +12,7 @@
 <h1>Desired state without a leader</h1>
 <p><em>After this lesson you can decide which tasks need a leader, and find what keeps workers without a leader safe.</em></p>
 <h2>Do we need a leader at all?</h2>
-<p>So far we have worked hard to make sure that only one service instance acts as leader. It is worth asking how much of that work is necessary. Most <dfn id="term-kubernetes-operator">Kubernetes operators</dfn>, programs that manage an application on Kubernetes, tolerate two leaders occasionally. They make duplicate work harmless by applying a <dfn id="term-desired-state">desired state</dfn> instead of commands: a description of the result that should exist. Here are some commands and the desired state that replaces each of them:</p>
+<p>So far we have worked hard to make sure that only one service instance acts as leader. It is worth asking how much of that work is necessary. Most <dfn id="term-kubernetes-operator">Kubernetes operators</dfn>, programs that manage an application on Kubernetes, tolerate two leaders occasionally. (A Kubernetes operator is a program; the operator of lessons 19 and 21 is a person.) They make duplicate work harmless by applying a <dfn id="term-desired-state">desired state</dfn> instead of commands: a description of the result that should exist. Here are some commands and the desired state that replaces each of them:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -42,7 +42,7 @@
 <li>two workers, modelled one by one;</li>
 <li>the desired state is one version number. The user edits it up to version 4;</li>
 <li>reading the desired state and applying the version are separate steps of a worker, so another worker can act in between. A worker can apply the version it read any number of times;</li>
-<li>the provider receives a version and changes <code>applied</code> in one step. This step stands for the request and the reply, and every version that a worker applies reaches the provider;</li>
+<li>the provider receives a version and changes <code>applied</code> in one step. This step stands for the request and the reply, and every version that a worker applies reaches the provider. A guard of <code>workerApplies</code> that reads <code>provider.applied</code> is therefore a check that the provider makes when the request arrives, not a read by the worker;</li>
 <li>the value <code>newest</code> of the provider is history for the invariant only: the invariant is its only reader.</li>
 </ul>
 <div class="scroll"><table>
@@ -103,7 +103,9 @@
   }
 }
 </code></pre>
-<p><strong>How the guard works.</strong> The provider accepts a version only if it is not older than the version it already has. This is the atomic comparison that ETag with <code>If-Match</code> provides. With the guard, TLC reports <code>[ok]</code>.</p>
+<p><strong>How the guard works.</strong> The provider accepts a version only if it is not older than the version it already has. The check and the change happen at the provider in one step, so no other worker can act in between. With the guard, TLC reports <code>[ok]</code>.</p>
+<p>Real APIs offer this as a conditional request. With an ETag and <code>If-Match</code>, the worker reads the object together with its ETag, a version tag that the provider changes on every write, and sends its change with <code>If-Match</code> and that tag. The provider applies the change only if the object&#39;s tag is still the same, an equality check. In the trace below, that check refuses worker 1, because worker 2 changed the object after worker 1 read it. The guard of the model compares versions by order instead, which also accepts a repeat of the newest version without a new read.</p>
+<p><strong>A check in the worker?</strong> The guard <code>v == database.desired</code>, &quot;apply only what the user wants now&quot;, also gives <code>[ok]</code> in this model. It does so only because the model reads the desired state and applies the version in one step. A real worker would read the desired state, then send, and it can be paused between the two, like the check before the send in lesson 19. The comparison has to happen where the change happens, at the provider.</p>
 <p><strong>Without the guard.</strong> The starter has no such guard, and TLC reports <code>[violation]</code>. One trace that TLC prints (other runs can differ):</p>
 <ol>
 <li>Worker 1 reads version 1 and pauses.</li>
@@ -123,7 +125,7 @@
 <li>An old leader can re-read the object and then succeed, so this is not leader fencing.</li>
 <li>It protects the Kubernetes object. The cloud resource behind it has no such protection.</li>
 </ul>
-<p><strong>Keep the counters apart.</strong> By now we have several counters in play, and it is easy to reuse one for the job of another. We give each number one meaning:</p>
+<p><strong>Keep the numbers apart.</strong> This lesson adds two numbers to the identifiers of lesson 23 (epoch, token, <code>request_id</code>, idempotency key). Each of them has one meaning:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -132,26 +134,15 @@
 </tr>
 </thead>
 <tbody><tr>
-<td>leader epoch</td>
-<td>a period of leadership</td>
-</tr>
-<tr>
 <td><dfn id="term-resource-generation">resource generation</dfn></td>
-<td>a version of the desired state of <strong>one</strong> resource</td>
-</tr>
-<tr>
-<td>operation ID</td>
-<td>one business operation</td>
-</tr>
-<tr>
-<td>step ID, also the idempotency key</td>
-<td>one external effect</td>
+<td>a version of the desired state of <strong>one</strong> resource, like <code>desired</code> in exercise 24.1</td>
 </tr>
 <tr>
 <td>attempt</td>
-<td>one try; never part of the key</td>
+<td>one try at an operation; never part of the idempotency key</td>
 </tr>
 </tbody></table></div>
+<p>The table of lesson 23 says who generates the others, where they are stored and who compares them. It is easy to reuse one number for the job of another, for example the resource generation as an epoch. A resource generation orders the versions of one resource and says nothing about who leads.</p>
 <p>Neon&#39;s storage uses <a href="https://github.com/neondatabase/neon/blob/main/docs/rfcs/025-generation-numbers.md">generation numbers</a> for each tenant&#39;s attachment to a server. It does not need to prove that the old server stopped, because old generations cannot damage current data.</p>
 <h2>Removing the leader</h2>
 <p>Lesson 19 found a duplicate with only one leader. Let&#39;s try the opposite experiment: keep <code>Busy</code> and tokens, and remove the leader. If the leader was what kept us safe, we should now see duplicates.</p>
@@ -195,7 +186,7 @@
 <li>two workers. Only <code>workerReserves(w)</code> names the worker. Any worker can send a token, read a reply or time out, as in lesson 7, and the tokens in <code>ready</code> are kept in the variable <code>service</code>, which all workers share;</li>
 <li>all workers have the same role, and <code>workerReserves</code> checks only the resource record;</li>
 <li>one request at a time, as in lesson 7: a worker reserves only from <code>Idle</code>;</li>
-<li>a token in <code>ready</code> or a reply can be lost (<code>tokenOrReplyLost</code>), a lost request stays in <code>inFlight</code>, and a <code>Busy</code> resource record can time out (<code>timeoutFires</code>). The network delivers each refusal once;</li>
+<li>the faults of lesson 19: a token in <code>ready</code> can be lost (<code>serviceCrashesBeforeSend</code>), a reply can be lost (<code>replyLost</code>), a lost request stays in <code>inFlight</code>, and a <code>Busy</code> resource record can time out (<code>timeoutFires</code>). The network delivers each refusal once;</li>
 <li>the provider either creates the resource or refuses the request;</li>
 <li>the database issues at most 3 tokens, so that the model has finitely many states.</li>
 </ul>
@@ -244,7 +235,33 @@
 
 
 <h2>So what should you do?</h2>
-<p>It depends on what the leader would be for. Exercise 24.2 showed that the committed <code>Busy</code> resource record protects a create, with or without a leader: two equal workers never had more than one effect in flight. If a leader only avoids duplicated effort, it is an optimisation, and workers without one are safe. Where the workers apply a desired state, exercise 24.1 showed that idempotency is not enough: the provider must refuse an older version, with a version check such as <code>If-Match</code> or <code>resourceVersion</code>. The epoch is still worth keeping where an outdated <em>decision</em> of an old leader can do harm.</p>
+<p>It depends on what the leader would be for. The two exercises and the earlier lessons give one answer for each kind of task:</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Task</th>
+<th>What keeps it safe</th>
+<th>Leader needed?</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>create a resource once</td>
+<td>the committed <code>Busy</code> resource record (exercise 24.2)</td>
+<td>no</td>
+</tr>
+<tr>
+<td>apply a desired state</td>
+<td>a version check at the provider, such as <code>If-Match</code> or <code>resourceVersion</code> (exercise 24.1)</td>
+<td>no</td>
+</tr>
+<tr>
+<td>act on a decision made from state read earlier</td>
+<td>the epoch, checked where the action takes effect (lessons 12, 17)</td>
+<td>yes</td>
+</tr>
+</tbody></table></div>
+<p>Exercise 24.2 showed that <code>Busy</code> protects a create, with or without a leader: two equal workers never had more than one effect in flight. If a leader only avoids duplicated effort, it is an optimisation, and workers without one are safe. Exercise 24.1 showed that for a desired state, idempotency is not enough: the provider must refuse an older version.</p>
+<p><strong>What does the epoch buy beyond <code>Busy</code>?</strong> The phase <code>Busy</code> lets at most one request run at a time for a resource record, but it does not say whose request is legitimate. A leader decides what to do from state it has read, and a leader that lost its lease acts on a decision made before the handover. Here is an example with two resources. Service instance 1 leads with epoch 1. It reads the order &quot;create the disk&quot;, decides to create the disk, and is paused before it reserves. Its lease expires, and service instance 2 becomes the leader with epoch 2. It reads the order too, which the user has meanwhile cancelled, and starts cleaning up: it reserves the resource record of the vm to delete it. Then service instance 1 wakes up and reserves the disk. The resource record of the disk is <code>Idle</code>, so <code>Busy</code> does not stop it, and a disk is created for an order that no longer exists. With the epoch check of lesson 17, the reservation of service instance 1 fails, because service instance 2 has registered epoch 2 in the database before it reserved. The property behind this is <code>noStaleGrant</code> of lesson 17: no permission goes to an older leader after a newer leader got one. Lesson 27 checks it on the whole protocol.</p>
 <p>Some <dfn id="term-control-plane">control planes</dfn>, the systems that manage cloud resources, follow this design: durable operations, many workers, and safety enforced per resource. turbopuffer describes one where <a href="https://turbopuffer.com/blog/control-plane">operations finish even without the central control plane</a>. If you take this route, keep one resource record per resource rather than one global lock, so that a disk in <code>Unknown</code> does not block creating a machine (lesson 27 models this).</p>
 <div class="quiz"><p><strong>Which request is safe to repeat?</strong></p><button type="button">Add two more nodes</button><button type="button" data-ok>Have exactly five nodes</button><button type="button">Remove the oldest node</button><p class="why" role="status">Only the second describes a result instead of a change.</p></div>
 

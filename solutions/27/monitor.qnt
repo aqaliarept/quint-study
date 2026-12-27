@@ -4,7 +4,12 @@ module monitor {
   import provisioning(ServiceInstances = Set(1, 2), Resources = Set("vm", "disk"), MaxEpoch = 2, MaxAttempt = 2) as P from "./provisioning"
 
   // The parts of the protocol state before the last step that the rules below read.
-  var prevDatabase: { dbEpoch: int, records: str -> P::ResourceRecord }
+  var prevDatabase: {
+    dbEpoch: int,
+    records: str -> P::ResourceRecord,
+    lastGrantEpoch: int,
+    highestGrantEpoch: int,
+  }
   var prevNetwork: { inFlight: Set[P::Token], ok: Set[P::Token], failed: Set[P::Token] }
 
   // Before the first step, prevDatabase and prevNetwork hold the initial values of the protocol.
@@ -13,6 +18,8 @@ module monitor {
     prevDatabase' = {
       dbEpoch: 0,
       records: P::Resources.mapBy(_ => { phase: P::Idle, attempt: 0 }),
+      lastGrantEpoch: 0,
+      highestGrantEpoch: 0,
     },
     prevNetwork' = {
       inFlight: Set(),

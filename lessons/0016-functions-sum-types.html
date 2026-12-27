@@ -24,7 +24,7 @@
 <p>To compute how many seats are left after <code>sold</code> sales, write a <code>pure def</code> with parameters, which is a <dfn id="term-function">function</dfn>: it computes a value from its arguments and may not read the state.</p>
 <pre><code class="language-quint">pure def seatsLeft(sold: int): int = 3 - sold
 </code></pre>
-<p>Each parameter has a type, and the type after <code>)</code> is the type of the result. The call <code>seatsLeft(1)</code> is 2.</p>
+<p>As with the actions of lesson 11, each parameter has a type annotation, and the type after <code>)</code> is the type of the result. The call <code>seatsLeft(1)</code> is 2.</p>
 <p>You have already seen <code>def</code> in lesson 8. A <code>def</code> may read the state, and a <code>pure def</code> may not. So the result of a <code>pure def</code> depends only on its arguments, which means that you can test it on its own, by calling it with fixed arguments.</p>
 <h2><code>if</code> and <code>else</code></h2>
 <p>Lesson 8 introduced <code>if</code> and <code>else</code>. A function often has to choose between several results, and a chain of <code>else if</code> does that. For example, this function turns a number into a word:</p>
@@ -40,7 +40,7 @@
 <ul>
 <li>The reply <code>Ticket(2)</code> carries the seat number 2.</li>
 <li>The reply <code>Rejected(&quot;no name&quot;)</code> carries the reason.</li>
-<li>The replies <code>Waiting</code> and <code>SoldOut</code> carry nothing.</li>
+<li>The replies <code>Waiting</code> and <code>SoldOut</code> carry nothing. The box office has given no reply before the first request, and the model records that as <code>Waiting</code>.</li>
 </ul>
 <p>Two replies are equal when they have the same case and the same data. So <code>Ticket(2) == Ticket(2)</code> is true, and <code>Ticket(2) == Ticket(3)</code> is false.</p>
 <h2><code>match</code></h2>
@@ -66,7 +66,7 @@ action apply(l) = match l {
 <p>Sometimes you want a name for a fact about the current state, such as &quot;all seats are sold&quot;, so that invariants and actions can use it:</p>
 <pre><code class="language-quint">val soldOut = s.sold &gt;= 3
 </code></pre>
-<p>A <code>val</code> at module level names a value computed from the current state, like a <code>def</code> without parameters. Invariants, observations and actions can use <code>soldOut</code> like a state variable. Lesson 10 showed <code>val</code> inside an action, where it names a value for the rest of that action.</p>
+<p>This is the module-level <code>val</code> of lesson 11: it is evaluated in the current state, so invariants, observations and actions can use <code>soldOut</code> like a state variable.</p>
 <h2>Exercises</h2>
 <p>In <code>exercises/16/tickets.qnt</code> the box office has 3 seats, and the buyers&#39; names are <code>&quot;ana&quot;</code>, <code>&quot;bo&quot;</code>, <code>&quot;cy&quot;</code>, <code>&quot;dee&quot;</code> and the empty string.</p>
 <div class="scroll"><table>
@@ -86,7 +86,7 @@ action apply(l) = match l {
 </tr>
 <tr>
 <td><code>last</code></td>
-<td>the reply to the last request</td>
+<td>the reply to the last request, <code>Waiting</code> before the first one</td>
 </tr>
 <tr>
 <td><code>book(sold, holders, name)</code></td>
@@ -156,7 +156,7 @@ pure def book(sold: int, holders: Set[str], name: str): Reply =
 <ol>
 <li><p>Open <code>exercises/16/tickets.qnt</code> and complete <code>buy(name)</code> with a <code>match</code> on <code>r</code>.</p>
 </li>
-<li><p>Check the invariant <code>seatsCounted</code> in every reachable state:</p>
+<li><p>The model has the invariant <code>seatsCounted = s.holders.size() == s.sold</code>. In plain English, there are as many names in <code>holders</code> as seats sold. Check it in every reachable state:</p>
 <pre><code class="language-bash">quint verify exercises/16/tickets.qnt --backend=tlc --invariant=seatsCounted
 </code></pre>
 <p><strong>Expected:</strong> <code>[ok] No violation found</code>.</p>

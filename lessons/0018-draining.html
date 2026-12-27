@@ -12,7 +12,8 @@
 <h1>Draining in-flight requests before a leader change</h1>
 <p><em>After this lesson you can change leaders without overlap, and state the cost.</em></p>
 <h2>What about requests already sent?</h2>
-<p>Fencing stops <em>new</em> requests. It does nothing about requests that a service instance has already sent, and those can still take effect after a leader change. The table compares the usual mechanisms. A <dfn id="term-gateway">gateway</dfn> in the table is a program between the service instances and the provider: every request of a service instance to the provider must pass through it.</p>
+<p>Lesson 17 put the check in the database. A service instance gets a permission only if its epoch is the one registered in the resource record, and while the resource record is <code>Busy</code>, every other service instance hears <code>RecordBusy</code> and waits. For one resource record the database already waits for the old request to end before it grants a new one.</p>
+<p>What the database cannot see is the request itself. After the grant, the service instance calls the provider with its own credentials, so the database learns that a request is over only when someone reports its outcome, and a service instance that got its permission before the handover can send the request much later, after a pause. Fencing at the receiver (lesson 12) would reject such a request when it arrives, but our provider cannot compare epochs, and every check that runs before the call, in the database or in the proxy of exercise 12.2, has already been passed. So in this lesson we look at the requests that have already passed every check when leadership changes. The table compares the usual mechanisms. A <dfn id="term-gateway">gateway</dfn> in the table is a program between the service instances and the provider: every request of a service instance to the provider must pass through it.</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -47,8 +48,9 @@
 <td>yes, rejected on arrival</td>
 </tr>
 </tbody></table></div>
+<p><strong>Where the gateway fits.</strong> The gateway moves the call itself behind a check. It holds the only credentials for the provider&#39;s API, so every request passes through it, and it keeps its own books: the requests that it has passed to the provider and whose reply it has not seen yet. It admits the requests of one epoch, <code>gateway.active</code>. That epoch comes from the coordination service: it is the <code>leaseEpoch</code> of the current lease, the same epoch that the new leader registers in the resource record in lesson 17. When a new lease is issued, the gateway itself freezes and drains, not the leader: the old leader may be paused or dead, and the new leader cannot see which requests are still at the provider. The database gate of lesson 17 stays in front of it and decides who may ask; the gateway decides when a request of an epoch may still reach the provider.</p>
 <h2>Freeze, drain, activate</h2>
-<p>The proxy of exercise 12.2 checked the epoch and then called the provider, and a new leader could start between the two steps. A gateway closes this gap in another way, and it does not need the provider to compare epochs. Instead, it changes leaders only when no request of the old leader is pending. Waiting until the pending requests have finished is called <dfn id="term-draining">draining</dfn>. The gateway holds the only credentials for the provider&#39;s API and changes leaders in this order:</p>
+<p>The proxy of exercise 12.2 checked the epoch and then called the provider, and a new leader could start between the two steps. A gateway closes this gap in another way, and it does not need the provider to compare epochs. Instead, it changes leaders only when no request of the old leader is pending. Waiting until the pending requests have finished is called <dfn id="term-draining">draining</dfn>. When the gateway learns of a new lease, it changes leaders in this order:</p>
 <ol>
 <li><strong>Freeze</strong>: admit nothing new.</li>
 <li><strong>Drain</strong>: wait until every admitted request has a final outcome.</li>
@@ -86,7 +88,7 @@
 </tbody></table></div>
 <p>We make these assumptions:</p>
 <ul>
-<li>the model keeps only the gateway, the requests at the provider, the replies and the log of effects;</li>
+<li>the model keeps only the gateway, the requests at the provider, the replies and the log of effects. The coordination service and the database of lesson 17 are outside the model, and the action <code>gatewayFreezes</code> stands for the moment when the gateway learns that a new lease was issued;</li>
 <li>the service instances are modelled together. A request is named by the epoch of the leader that sent it, and each epoch has at most one request that waits for the gateway to confirm its outcome;</li>
 <li>the gateway admits a request and passes it to the provider in one step;</li>
 <li>the gateway keeps running and keeps its books in every trace;</li>
@@ -94,7 +96,45 @@
 <li>the gateway may freeze at any time while it is open, so any event can start a change of leader;</li>
 <li>the epochs are 1 to 3, and <code>gatewayAdmits</code> needs fewer than 4 entries in the log, so that the model has finitely many states.</li>
 </ul>
+<p>The <code>mode</code> of the gateway is <code>Open</code> (it admits requests of the active epoch) or <code>Frozen</code> (it admits nothing). The actions:</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Name</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>gatewayAdmits(e)</code></td>
+<td>the gateway admits a request of epoch <code>e</code>, writes it in <code>pending</code> and passes it to the provider (<code>atApi</code>); you write its guards</td>
+</tr>
+<tr>
+<td><code>providerExecutes(e)</code></td>
+<td>the provider carries out the request of epoch <code>e</code>: it appends <code>e</code> to <code>log</code> and sends a reply</td>
+</tr>
+<tr>
+<td><code>gatewayConfirms(e)</code></td>
+<td>the reply of epoch <code>e</code> reaches the gateway, which removes <code>e</code> from <code>pending</code></td>
+</tr>
+<tr>
+<td><code>replyLost(e)</code></td>
+<td>the network loses the reply of epoch <code>e</code></td>
+</tr>
+<tr>
+<td><code>gatewayFreezes</code></td>
+<td>the gateway learns of a new lease and changes <code>mode</code> to <code>Frozen</code></td>
+</tr>
+<tr>
+<td><code>gatewayActivates</code></td>
+<td>the gateway moves to the next epoch and opens again; you write it</td>
+</tr>
+<tr>
+<td><code>gatewayActivatesAfterTimeout</code></td>
+<td>a variant of <code>gatewayActivates</code> that stops waiting, used only by <code>impatientStep</code></td>
+</tr>
+</tbody></table></div>
 <p>The property we care about is <code>noStaleEffect</code> of lesson 12: the epochs in <code>provider.log</code> never decrease. In plain English, no request of an old leader takes effect at the provider after a request of a newer leader.</p>
+<p>A drain waits for replies, so we also want to know whether the gateway can end up waiting for a reply that can no longer come. The observation <code>stuck</code>, which you write, describes that state: the gateway is <code>Frozen</code>, <code>pending</code> is not empty, and no request is left at the provider and no reply is on its way back.</p>
 <section class="exercise"><h3>Exercise 18.1: Build the gateway</h3><ol>
 <li><p>Open <code>exercises/18/drain.qnt</code> and complete <code>gatewayAdmits</code>, <code>gatewayActivates</code> and <code>stuck</code>.</p>
 </li>
@@ -108,15 +148,15 @@
 </code></pre>
 <p><strong>Expected:</strong> <code>[ok] No violation found</code>.</p>
 </li>
-<li><p>A drain waits for every reply, and a reply can take a long time. A gateway could instead activate the next epoch after a timeout, which puts a bound on the wait. The step <code>impatientStep</code> adds this action, <code>gatewayActivatesAfterTimeout</code>. Predict whether <code>noStaleEffect</code> holds with it, then check:</p>
-<pre><code class="language-bash">quint verify exercises/18/drain.qnt --backend=tlc --invariant=noStaleEffect --step=impatientStep
-</code></pre>
-<p><strong>Expected:</strong> either <code>[ok] No violation found</code>, or <code>[violation] Found an issue</code> with a counterexample. If TLC prints a counterexample, read it from the last state backwards: which entries of <code>provider.log</code> break the order, and which action made that possible?</p>
-</li>
 <li><p>Ask TLC for a state that satisfies <code>stuck</code>:</p>
 <pre><code class="language-bash">quint verify exercises/18/drain.qnt --backend=tlc --observation=stuck
 </code></pre>
 <p><strong>Expected:</strong> either <code>[observed] Observed stuck, which stopped the run</code> with a trace, or <code>[not observed] No reachable state satisfies stuck</code>. If TLC prints a trace, which event in it leaves the gateway waiting?</p>
+</li>
+<li><p>A drain waits for every reply, and a reply can take a long time. A gateway could instead activate the next epoch after a timeout, which puts a bound on the wait. The step <code>impatientStep</code> adds this action, <code>gatewayActivatesAfterTimeout</code>. Predict whether <code>noStaleEffect</code> holds with it, then check:</p>
+<pre><code class="language-bash">quint verify exercises/18/drain.qnt --backend=tlc --invariant=noStaleEffect --step=impatientStep
+</code></pre>
+<p><strong>Expected:</strong> either <code>[ok] No violation found</code>, or <code>[violation] Found an issue</code> with a counterexample. If TLC prints a counterexample, read it from the last state backwards: which entries of <code>provider.log</code> break the order, and which action made that possible?</p>
 </li>
 </ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
@@ -152,16 +192,6 @@ observation stuck = and {
 }
 </code></pre>
 <p><strong>Idea.</strong> The gateway admits with <code>gatewayAdmits</code>, which lets only the active epoch through, one request at a time, and only while the gateway is <code>Open</code>. The action <code>gatewayActivates</code> checks the gateway&#39;s own books, <code>gateway.pending</code>. It does not look at <code>provider.atApi</code>, because the gateway cannot see what the provider is still processing. A request leaves <code>pending</code> only through <code>gatewayConfirms</code>, which needs its reply. So when <code>gatewayActivates</code> runs, every admitted request has already taken effect, and every later effect belongs to the new epoch. TLC checks all 219 reachable states and reports <code>[ok]</code> for <code>noStaleEffect</code>.</p>
-<p><strong>What TLC finds for <code>impatientStep</code>.</strong> TLC reports <code>[violation]</code>. One trace that TLC prints (other runs can differ):</p>
-<ol>
-<li>The gateway admits the request of epoch 1 (<code>gatewayAdmits(1)</code>).</li>
-<li>The gateway freezes (<code>gatewayFreezes</code>).</li>
-<li>The gateway activates after a timeout (<code>gatewayActivatesAfterTimeout</code>): epoch 2 is active and <code>pending</code> is cleared, while request 1 is still in <code>atApi</code>.</li>
-<li>The gateway admits the request of epoch 2 (<code>gatewayAdmits(2)</code>).</li>
-<li>The provider executes the request of epoch 2 (<code>providerExecutes(2)</code>).</li>
-<li>The provider executes the request of epoch 1 (<code>providerExecutes(1)</code>).</li>
-</ol>
-<p>The outcome: the log is <code>[2, 1]</code>, so the old request took effect after the new one. Other runs print a longer trace that first moves to epoch 2 with a normal <code>gatewayActivates</code> and ends with the log <code>[3, 2]</code>. The mechanism is the same.</p>
 <p><strong><code>stuck</code>.</strong> The conditions on <code>atApi</code> and <code>replies</code> separate this state from normal draining. While either is non-empty, a reply can still arrive and <code>gatewayConfirms</code> can empty <code>pending</code>. The test &quot;stuck is precise&quot; in <code>./check 18.1</code> checks this: after <code>gatewayAdmits(1)</code>, <code>gatewayFreezes</code>, <code>providerExecutes(1)</code> the reply is under way and <code>stuck</code> must be false. TLC reports <code>[observed]</code>. One trace that TLC prints (other runs can differ, and some are longer):</p>
 <ol>
 <li>The gateway admits the request of epoch 1 (<code>gatewayAdmits(1)</code>).</li>
@@ -173,14 +203,24 @@ observation stuck = and {
 <ul>
 <li>The action <code>gatewayAdmits</code> needs <code>Open</code>.</li>
 <li>The action <code>gatewayActivates</code> needs an empty <code>pending</code>.</li>
-<li>No other action can change <code>pending</code>.</details></li>
+<li>No other action can change <code>pending</code>.</li>
 </ul>
-</section>
+<p><strong>What TLC finds for <code>impatientStep</code>.</strong> TLC reports <code>[violation]</code>. One trace that TLC prints (other runs can differ):</p>
+<ol>
+<li>The gateway admits the request of epoch 1 (<code>gatewayAdmits(1)</code>).</li>
+<li>The gateway freezes (<code>gatewayFreezes</code>).</li>
+<li>The gateway activates after a timeout (<code>gatewayActivatesAfterTimeout</code>): epoch 2 is active and <code>pending</code> is cleared, while request 1 is still in <code>atApi</code>.</li>
+<li>The gateway admits the request of epoch 2 (<code>gatewayAdmits(2)</code>).</li>
+<li>The provider executes the request of epoch 2 (<code>providerExecutes(2)</code>).</li>
+<li>The provider executes the request of epoch 1 (<code>providerExecutes(1)</code>).</li>
+</ol>
+<p>The outcome: the log is <code>[2, 1]</code>, so the old request took effect after the new one. Other runs print a longer trace that first moves to epoch 2 with a normal <code>gatewayActivates</code> and ends with the log <code>[3, 2]</code>. The mechanism is the same.</p>
+</details></section>
 
 
 
 <h2>Can&#39;t we just time out?</h2>
-<p>The observation <code>stuck</code> shows the price of draining: if one reply is lost, the gateway waits forever. A common fix is to release after a fixed time, for example two minutes, as <code>impatientStep</code> does. <strong>Isn&#39;t a generous timeout safe enough?</strong> With a timeout, the gateway&#39;s wait behaves like a lease: <code>pending</code> is cleared whether or not the request has finished. The old request may then take effect <em>during</em> the new one, or long <em>after</em> it, when a paused service instance resumes. A longer timeout makes this less frequent, but it can still happen. An HTTP timeout only limits how long the service instance waits; the provider can keep processing the request after that.</p>
+<p>The observation <code>stuck</code> shows the price of draining: if one reply is lost, the gateway waits forever. A common fix is to release after a fixed time, for example two minutes, as <code>impatientStep</code> does. <strong>Isn&#39;t a generous timeout safe enough?</strong> With a timeout, the gateway&#39;s wait behaves like a lease: <code>pending</code> is cleared whether or not the request has finished. The old request may then take effect <em>during</em> the new one, or long <em>after</em> it, for example when the provider works through a backlog of queued requests. A longer timeout makes this less frequent, but it can still happen. An HTTP timeout only limits how long the service instance waits; the provider can keep processing the request after that.</p>
 <h2>Safety, takeover and delays</h2>
 <p>Here is the uncomfortable conclusion. With a <dfn id="term-black-box-api">black-box API</dfn>, an API that the service cannot change and knows only through its replies, we know of no design that provides all three of these:</p>
 <ol>
@@ -190,7 +230,58 @@ observation stuck = and {
 </ol>
 <p>To take over within a bounded time despite arbitrary delays, a new leader must act without knowing whether the old request is still on its way, and then a conflicting effect is possible. In this course we keep 1 and 3. Lesson 23 shows how a better API restores most of 2.</p>
 <h2>Outbox and executor</h2>
-<p>You can also split the gateway into an outbox and an executor. In this design the leader does not call the provider. It commits each command to an <dfn id="term-outbox">outbox</dfn> table, a table of commands waiting to be sent, and that commit is fenced by its epoch, as in lesson 17. One <dfn id="term-executor">executor</dfn>, a single program and the only one with the provider&#39;s credentials, takes commands from the outbox, sends them, and records <code>Busy</code> or <code>Unknown</code> durably. The decision (by the leader) and the sending (by the executor) are then in different programs, and a change of leader does not affect requests the executor has already sent. The executor still meets lost replies and timeouts, so this design does not make external calls happen exactly once.</p>
+<p>You can also split the gateway into an outbox and an executor. In this design the leader does not call the provider. It commits each command to an <dfn id="term-outbox">outbox</dfn> table, a table of commands waiting to be sent, and that commit is fenced by its epoch, as in lesson 17. One <dfn id="term-executor">executor</dfn>, a single program and the only one with the provider&#39;s credentials, takes commands from the outbox, sends them, and records <code>Busy</code> or <code>Unknown</code> durably. &quot;One&quot; has to be enforced too: if two executors can run, for example during a restart, the executor needs a lease, an epoch and a drain of its own, which is the problem of this lesson again. The decision (by the leader) and the sending (by the executor) are then in different programs, and a change of leader does not affect requests the executor has already sent. The executor still meets lost replies and timeouts, so this design does not make external calls happen exactly once.</p>
+<h2>What the protocol keeps</h2>
+<p>Lessons 12 to 18 tried several mechanisms against an old leader. The protocol of lesson 19 keeps some of them and leaves others out:</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Mechanism</th>
+<th>Lesson</th>
+<th>In the protocol of lesson 19</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>receiver compares the epoch and applies the write in one step</td>
+<td>12</td>
+<td>kept: the resource record compares the epoch when it grants a permission (<code>serviceReserves</code>)</td>
+</tr>
+<tr>
+<td>proxy that checks the epoch, then calls</td>
+<td>12</td>
+<td>left out: the check and the call are two steps</td>
+</tr>
+<tr>
+<td>row lock held during the call</td>
+<td>15</td>
+<td>left out</td>
+</tr>
+<tr>
+<td><code>Busy</code> committed before the call</td>
+<td>15</td>
+<td>kept</td>
+</tr>
+<tr>
+<td>epoch registered in the resource record, refusal of an older epoch</td>
+<td>17</td>
+<td>kept; acquisition and activation are one step in lesson 19, and lesson 27 separates them again</td>
+</tr>
+<tr>
+<td>only the coordination service issues epochs</td>
+<td>17</td>
+<td>kept</td>
+</tr>
+<tr>
+<td>single-use token, the counter value of one grant</td>
+<td>6, 17</td>
+<td>kept</td>
+</tr>
+<tr>
+<td>gateway that freezes, drains and activates</td>
+<td>18</td>
+<td>left out of the model: the provider is reached directly, and <code>Busy</code> and <code>Unknown</code> make a new leader wait for the old request of the same resource record. Lesson 23 comes back to the gateway for requests that arrive late</td>
+</tr>
+</tbody></table></div>
 <h2>So what should you do?</h2>
 <p>If the provider cannot compare epochs, put a gateway in front of it that holds the only credentials, and change leaders by freezing, draining and activating. Make sure that nothing can bypass the gateway. Then decide what happens when a reply is lost, because the drain then waits forever. It helps to keep two uses of a timeout separate:</p>
 <ul>

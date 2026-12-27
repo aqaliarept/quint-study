@@ -79,8 +79,9 @@ module idempotent {
     provider' = provider,
   }
 
+  // As in lesson 19, a late success is accepted in Unknown as well as in Busy.
   action serviceReadsSuccess = all {
-    database.phase == Busy, provider.resources.contains(key),
+    database.phase.in(Set(Busy, Unknown)), provider.resources.contains(key),
     database' = {
       ...database,
       phase: Created,

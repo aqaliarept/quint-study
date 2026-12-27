@@ -143,7 +143,7 @@ action step = {
   all { s.lent != Set(), { nondet b = s.lent.oneOf() giveBack(b) } },
 }
 </code></pre>
-<p>The inner braces hold the <code>nondet</code> line and the action that uses <code>b</code>. The second branch runs only when some book is lent, and the first branch does not depend on it.</p>
+<p>The inner braces hold the <code>nondet</code> line and the action that uses <code>b</code>. The second branch runs only when some book is lent, and the first branch does not depend on it. Strictly, the guard <code>s.lent != Set()</code> adds nothing that the tools need: with an empty <code>s.lent</code>, the <code>nondet</code> line alone disables the branch, in <code>quint run</code> and in TLC alike. We write the guard anyway, because it states the condition as a guard, where a reader of the action looks for it.</p>
 </aside>
 
 
@@ -231,7 +231,7 @@ observation twoTaken = taken.size() == 2
 
 
 
-<section class="exercise"><h3>Exercise 5.2: Records</h3><p>The file <code>exercises/05/garage.qnt</code> keeps the same car park in one record. The action <code>close</code> is given.</p>
+<section class="exercise"><h3>Exercise 5.2: Records</h3><p>The file <code>exercises/05/garage.qnt</code> keeps the same car park in one record. The action <code>close</code> is given. The action <code>step</code> also lists <code>s&#39; = s</code>, a step that changes nothing, so that a trace can go on after the car park is closed; lesson 8 explains this branch.</p>
 <ol>
 <li><p>Open <code>exercises/05/garage.qnt</code> and complete these three parts:</p>
 <ul>
@@ -296,7 +296,7 @@ action parkIn1 = all {
 </tr>
 </thead>
 <tbody><tr>
-<td><code>waiting</code></td>
+<td><code>queued</code></td>
 <td>the tickets in the queue</td>
 </tr>
 <tr>
@@ -312,9 +312,9 @@ action parkIn1 = all {
 <li><p>Open <code>exercises/05/queue.qnt</code> and write these four parts:</p>
 <ul>
 <li>The named value <code>Tickets</code>: the tickets 1 to 3.</li>
-<li>The action <code>serve(t)</code>, with its parameter: ticket <code>t</code> must be waiting, and <code>s.total &lt; 5</code>. The ticket moves from <code>waiting</code> to <code>served</code>, and <code>total</code> grows by one.</li>
+<li>The action <code>serve(t)</code>, with its parameter: ticket <code>t</code> must be queued, and <code>s.total &lt; 5</code>. The ticket moves from <code>queued</code> to <code>served</code>, and <code>total</code> grows by one.</li>
 <li>The action <code>step</code>: choose a ticket from <code>Tickets</code> with <code>nondet</code>, and serve it.</li>
-<li>The invariant <code>everyTicketKept</code>: every ticket is in <code>waiting</code> or in <code>served</code>.</li>
+<li>The invariant <code>everyTicketKept</code>: every ticket is in <code>queued</code> or in <code>served</code>.</li>
 </ul>
 </li>
 <li><p>Check the invariant in every reachable state:</p>
@@ -333,8 +333,8 @@ action parkIn1 = all {
 <pre><code class="language-quint">pure val Tickets = 1.to(3)
 
 action serve(t) = all {
-  s.waiting.contains(t), s.total &lt; 5,
-  s&#39; = { ...s, waiting: s.waiting.exclude(Set(t)), served: s.served.union(Set(t)), total: s.total + 1 },
+  s.queued.contains(t), s.total &lt; 5,
+  s&#39; = { ...s, queued: s.queued.exclude(Set(t)), served: s.served.union(Set(t)), total: s.total + 1 },
 }
 
 action step = {
@@ -342,14 +342,14 @@ action step = {
   serve(t)
 }
 
-invariant everyTicketKept = s.waiting.union(s.served) == Tickets
+invariant everyTicketKept = s.queued.union(s.served) == Tickets
 </code></pre>
-<p><strong>Idea.</strong> The guard requires <code>t</code> in <code>waiting</code>, so a ticket that was served cannot be served again. The update names all three fields, so the spread copies nothing here. The invariant <code>everyTicketKept</code> compares the union of both sets with <code>Tickets</code>: a ticket that is lost from both sets makes the union smaller. TLC reports <code>[ok]</code>.</p>
+<p><strong>Idea.</strong> The guard requires <code>t</code> in <code>queued</code>, so a ticket that was served cannot be served again. The update names all three fields, so the spread copies nothing here. The invariant <code>everyTicketKept</code> compares the union of both sets with <code>Tickets</code>: a ticket that is lost from both sets makes the union smaller. TLC reports <code>[ok]</code>.</p>
 <p><strong>What the check tests.</strong></p>
 <ul>
 <li>The named value <code>Tickets</code> is <code>Set(1, 2, 3)</code>.</li>
 <li>Two scenario tests for <code>serve</code>.</li>
-<li>A random probe step puts any two sets into <code>waiting</code> and <code>served</code>, to check that <code>everyTicketKept</code> is true exactly when every ticket is in one of them.</li>
+<li>A random probe step puts any two sets into <code>queued</code> and <code>served</code>, to check that <code>everyTicketKept</code> is true exactly when every ticket is in one of them.</li>
 <li>The command <code>quint run</code> must reach a state where all three tickets were served, and TLC checks the invariant.</details></li>
 </ul>
 </section>
@@ -359,9 +359,9 @@ invariant everyTicketKept = s.waiting.union(s.served) == Tickets
 
 
 <section class="exercise"><h3>Exercise 5.4: Choose from the state</h3><ol>
-<li><p>Open <code>exercises/05/queue.qnt</code> and complete <code>requeue(t)</code>: a served ticket <code>t</code> goes back to <code>waiting</code>, and <code>total</code> does not change.</p>
+<li><p>Open <code>exercises/05/queue.qnt</code> and complete <code>requeue(t)</code>: a served ticket <code>t</code> goes back to <code>queued</code>, and <code>total</code> does not change.</p>
 </li>
-<li><p>Change <code>step</code> so that <code>serve</code> takes its ticket from <code>s.waiting</code> and <code>requeue</code> takes its ticket from <code>s.served</code>, each in its own branch.</p>
+<li><p>Change <code>step</code> so that <code>serve</code> takes its ticket from <code>s.queued</code> and <code>requeue</code> takes its ticket from <code>s.served</code>, each in its own branch.</p>
 </li>
 <li><p>Check both invariants in every reachable state:</p>
 <pre><code class="language-bash">quint verify exercises/05/queue.qnt --backend=tlc --invariant=&#39;everyTicketKept and noTicketTwice&#39;
@@ -383,11 +383,11 @@ invariant everyTicketKept = s.waiting.union(s.served) == Tickets
 
 <pre><code class="language-quint">action requeue(t) = all {
   s.served.contains(t),
-  s&#39; = { ...s, served: s.served.exclude(Set(t)), waiting: s.waiting.union(Set(t)) },
+  s&#39; = { ...s, served: s.served.exclude(Set(t)), queued: s.queued.union(Set(t)) },
 }
 
 action step = any {
-  all { s.waiting != Set(), { nondet t = s.waiting.oneOf() serve(t) } },
+  all { s.queued != Set(), { nondet t = s.queued.oneOf() serve(t) } },
   all { s.served != Set(), { nondet t = s.served.oneOf() requeue(t) } },
 }
 </code></pre>
@@ -398,7 +398,7 @@ action step = any {
   any { serve(t), requeue(t) }
 }
 </code></pre>
-<p>It works because the guards of <code>serve</code> and <code>requeue</code> reject a ticket that is in the wrong set. With the choice taken from <code>s.waiting</code> and <code>s.served</code>, the action <code>step</code> itself names only the tickets each action can use, and the guards do not have to reject the others.</p>
+<p>It works because the guards of <code>serve</code> and <code>requeue</code> reject a ticket that is in the wrong set. With the choice taken from <code>s.queued</code> and <code>s.served</code>, the action <code>step</code> itself names only the tickets each action can use, and the guards do not have to reject the others.</p>
 <p><strong>What the check tests.</strong> Two scenario tests for <code>requeue</code>. The command <code>quint run</code> must reach <code>servedAgain</code>, which needs <code>requeue</code> in <code>step</code>. TLC checks both invariants.</p>
 </details></section>
 
@@ -412,7 +412,7 @@ action step = any {
 
 
 
-<div class="quiz"><p><strong>The first line of <code>step</code> is <code>nondet t = s.waiting.oneOf()</code>, and <code>s.waiting</code> is empty. What can happen?</strong></p><button type="button" data-ok>No action of <code>step</code> can run</button><button type="button">Only the actions without <code>t</code> run</button><button type="button"><code>t</code> gets the default value 0</button><p class="why" role="status">An empty set gives <code>oneOf()</code> nothing to choose, so the whole block is disabled. Put the choice inside the branch that uses it.</p></div>
+<div class="quiz"><p><strong>The first line of <code>step</code> is <code>nondet t = s.queued.oneOf()</code>, and <code>s.queued</code> is empty. What can happen?</strong></p><button type="button" data-ok>No action of <code>step</code> can run</button><button type="button">Only the actions without <code>t</code> run</button><button type="button"><code>t</code> gets the default value 0</button><p class="why" role="status">An empty set gives <code>oneOf()</code> nothing to choose, so the whole block is disabled. Put the choice inside the branch that uses it.</p></div>
 
 
 

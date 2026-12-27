@@ -108,6 +108,8 @@ module failover {
     serviceSendsAndProviderCreates,
   }
 
-  invariant noDuplicateResource = provider.created + service.grants <= 1
+  invariant noDuplicateResource = provider.created <= 1
+  // Resources that exist plus permissions that service instances hold (lesson 19).
+  invariant effectBudget = provider.created + service.grants <= 1
   invariant numbersNeverGoBack = database.primary.counter >= service.acked
 }

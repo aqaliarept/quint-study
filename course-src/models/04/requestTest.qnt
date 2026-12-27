@@ -1,7 +1,7 @@
 // Exercise 4.1: write three scenarios. Run: ./check 4.1
-// The checker also runs your tests against broken versions of gateway.qnt. They must fail there.
-module gatewayTest {
-  import gateway.* from "./gateway"
+// The checker also runs your tests against broken versions of request.qnt. They must fail there.
+module requestTest {
+  import request.* from "./request"
 
   // serviceReserves, providerCreates, serviceReadsSuccess. Expect phase Created and created == 1.
 //S

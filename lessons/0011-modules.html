@@ -40,6 +40,7 @@
 }
 </code></pre>
 <p>The path after <code>from</code> is relative to the importing file and has no <code>.qnt</code> ending. After the import, <code>Parcels</code> can be used as if it were defined in <code>depot</code>.</p>
+<p>The action <code>hand</code> is written with types: <code>hand(p: int): bool</code> says that the parameter <code>p</code> is an integer, and the <code>: bool</code> after the parenthesis is the type of the action itself, because an action is a condition on a step and so has the type <code>bool</code>. A <dfn id="term-type-annotation">type annotation</dfn> like these is optional, since Quint infers the types, but in a model of several modules it states at the definition what a caller from another module must pass. A variable always has one, as in <code>var stock: Set[int]</code>.</p>
 <h2>Importing one name</h2>
 <p>The courier needs only the size of the van. An import can also name a single definition. This is a <dfn id="term-selective-import">selective import</dfn>:</p>
 <pre><code class="language-quint">import types.VanSize from &quot;./types&quot;
@@ -69,6 +70,11 @@
 }
 </code></pre>
 <p>In the action <code>load</code>, both components act in the same step: the depot hands the parcel over, and the van takes it. Either of them can block the step, because <code>all</code> needs every part to be true.</p>
+<h2>Names for values of the state</h2>
+<p>Invariants and tests in <code>system</code> talk about the parcels at the depot, but writing <code>D::stock</code> everywhere ties them to how the depot stores its parcels. A <code>val</code> at module level gives a value computed from the current state a name of its own:</p>
+<pre><code class="language-quint">val atDepot = D::stock
+</code></pre>
+<p>It works like a <code>def</code> without parameters: each time it is used, it is evaluated in the current state, so invariants, observations, actions and tests can use <code>atDepot</code> like a variable. Lesson 10 showed <code>val</code> inside an action, where it names a value only for the rest of that action. A module-level <code>val</code> can carry a type annotation too, as in <code>val onVan: Set[int] = Set()</code>.</p>
 <h2>A module with variables, imported once</h2>
 <p><strong>Can the courier import the depot to read its stock?</strong> Only if no other module imports the depot as well: a module with variables must be imported along one path only.</p>
 <aside class="example"><p class="example-title">Example: The depot imported along two paths</p><p>Suppose the courier also imports the depot to read <code>D::stock</code>, and the system imports both. Here is what each command does:</p>
@@ -82,7 +88,7 @@
 </code></pre>
 </li>
 </ul>
-<p>The model given to TLC has three copies of the variable, named after the import paths: <code>D_stock</code>, <code>C_D_stock</code> and <code>D_C_D_stock</code>. Only one of them is assigned in a step.</p>
+<p>Quint gives each imported copy of <code>depot</code> a prefix made of the import names along the way. The path <code>system</code> → <code>depot</code> gives <code>D_stock</code>, the path <code>system</code> → <code>courier</code> → <code>depot</code> gives <code>C_D_stock</code>, and the translation for TLC adds a third copy, <code>D_C_D_stock</code>, from the same chain of names. In the state that TLC prints with the error, only <code>D_stock</code> has a value; the other two copies are <code>null</code>.</p>
 </aside>
 
 
@@ -320,7 +326,7 @@ invariant everyParcelKept = atDepot.union(onVan).union(done) == Parcels
 
 
 
-<div class="quiz"><p><strong>The courier imports <code>depot</code> as well, and <code>system</code> imports both. What does TLC do?</strong></p><button type="button">It checks the model as usual</button><button type="button" data-ok>It stops with an error message</button><button type="button">It merges both copies of <code>stock</code></button><p class="why" role="status">The model given to TLC has one copy of <code>stock</code> for each import path. Only one copy is assigned in a step, so TLC reports that the state is not legal. Import a module with variables only in the module that combines the components.</p></div>
+<div class="quiz"><p><strong>The courier imports <code>depot</code> as well, and <code>system</code> imports both. What does TLC do?</strong></p><button type="button">It checks the model as usual</button><button type="button" data-ok>It stops with an error message</button><button type="button">It merges both copies of <code>stock</code></button><p class="why" role="status">The model given to TLC has several copies of <code>stock</code>, one of them for each import path. Only one copy is assigned in a step, so TLC reports that the state is not legal. Import a module with variables only in the module that combines the components.</p></div>
 
 
 

@@ -54,14 +54,14 @@
   import courier(VanSize = VanSize) as C from &quot;./courier&quot;
 }
 </code></pre>
-<p>In the line <code>Parcels = Parcels</code>, the name on the left is the constant of <code>depot</code>, and the name on the right is the constant of <code>system</code>. The MonadBFT specification passes its set of validators to a component in the same way.</p>
+<p>In the line <code>Parcels = Parcels</code>, the name on the left is the constant of <code>depot</code>, and the name on the right is the constant of <code>system</code>. The module <code>types</code> of lesson 11 is no longer needed: its two values, <code>Parcels</code> and <code>VanSize</code>, are now constants of <code>system</code>, so <code>exercises/13/</code> has no <code>types.qnt</code>. The MonadBFT specification passes its set of validators to a component in the same way.</p>
 <h2>A module per configuration</h2>
 <p>Now the sizes have to be chosen somewhere. A configuration module does only that, and nothing else:</p>
 <pre><code class="language-quint">module p3v2 {
   import system(Parcels = Set(1, 2, 3), VanSize = 2).* from &quot;./system&quot;
 }
 </code></pre>
-<p>You use a configuration module only as the main module of a command. <strong>Can a test module or a monitor import <code>p3v2</code> to get the configured model?</strong> Not in Quint 0.35. Without <code>export</code>, the names of the configuration module are not visible (<code>QNT404</code>). With <code>export</code>, the constants have no value there (<code>QNT500</code>), and TLC stops with an error. So a module that needs the configured model writes the instance itself.</p>
+<p>You use a configuration module only as the main module of a command. <strong>Can a test module or a monitor import <code>p3v2</code> to get the configured model?</strong> Not in Quint 0.35. Without <code>export system.*</code> in <code>p3v2</code>, the names of the model are not visible in the importing module, and <code>quint typecheck</code> reports <code>QNT404</code> (name not found). With the <code>export</code>, the file typechecks, but the exported names lose the values of the instance: <code>quint run</code> and <code>quint test</code> stop with <code>QNT500</code> (uninitialized constant), and TLC stops with an error that a constant is not assigned a value. So a module that needs the configured model writes the instance itself, <code>import system(Parcels = Set(1, 2, 3), VanSize = 2).* from &quot;./system&quot;</code>.</p>
 <p>Several configuration modules can live in one file, and the option <code>--main</code> chooses one:</p>
 <pre><code class="language-bash">quint verify configs.qnt --main=p3v2 --backend=tlc --invariant=everyParcelKept
 </code></pre>
@@ -112,7 +112,7 @@ import courier(VanSize = 3) as truck from &quot;./courier&quot;
 
 
 
-<p>The number of states is not the only thing that changes: a property can hold in one configuration and fail in another, as exercise 13.2 shows. Lesson 14 explains how TLC visits these states and what makes the number grow.</p>
+<p>The number of states is not the only thing that changes: a property can hold in one configuration and fail in another, as exercise 13.2 shows. Lesson 14 explains how TLC visits these states and where an upper bound on their number comes from.</p>
 <h2>Exercises</h2>
 <p>The files in <code>exercises/13/</code> hold the delivery model with constants. The module <code>depot</code> is complete.</p>
 <section class="exercise"><h3>Exercise 13.1: Declare a constant and pass it on</h3><ol>

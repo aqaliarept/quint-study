@@ -5,14 +5,14 @@ module podcheck {
   pure val ServiceInstances = Set(1, 2)
 
   // Each service instance has its own entry in instances.
-  var coordination: { owner: int, last: int }             // the lease: owner (0 = nobody), last owner (0 = nobody yet)
+  var coordination: { leaseOwner: int, lastOwner: int }   // the lease: owner (0 = nobody), last owner (0 = nobody yet)
   var kubernetes: { objects: Set[int] }                   // pod objects in the Kubernetes API
   var instances: int -> { running: bool, acting: bool }   // reality: does the container run, does it act as leader
 
   action init = all {
     coordination' = {
-      owner: 0,
-      last: 0,
+      leaseOwner: 0,
+      lastOwner: 0,
     },
     kubernetes' = { objects: ServiceInstances },
     instances' = ServiceInstances.mapBy(_ => {
@@ -25,8 +25,8 @@ module podcheck {
   action becomeLeader(p) = all {
     instances.get(p).running,
     coordination' = {
-      owner: p,
-      last: p,
+      leaseOwner: p,
+      lastOwner: p,
     },
     kubernetes' = kubernetes,
     instances' = instances.set(p, {
@@ -37,15 +37,15 @@ module podcheck {
 
   // A service instance acquires the lease for the first time.
   action instanceAcquiresLeaseFirst(p) = all {
-    coordination.last == 0,
+    coordination.lastOwner == 0,
     becomeLeader(p),
   }
 
   action leaseExpires = all {
-    coordination.owner != 0,
+    coordination.leaseOwner != 0,
     coordination' = {
       ...coordination,
-      owner: 0,
+      leaseOwner: 0,
     },
     kubernetes' = kubernetes,
     instances' = instances,
@@ -87,7 +87,7 @@ module podcheck {
 
   // Solution 1: the Kubernetes API returns 404 for the pod object of the last owner.
   action serviceBecomesLeaderAfterCheck(p) = all {
-    coordination.owner == 0, coordination.last != 0, p != coordination.last,
+    coordination.leaseOwner == 0, coordination.lastOwner != 0, p != coordination.lastOwner,
     false, // TODO
     becomeLeader(p),
   }

@@ -18,7 +18,7 @@
 <pre><code>BEGIN
 SELECT ... FOR UPDATE      -- lock the record
 check epoch, call the provider&#39;s API
-UPDATE ... SET state = &#39;done&#39;
+UPDATE ... SET phase = &#39;CREATED&#39;
 COMMIT                     -- unlock
 </code></pre>
 <p>This is a familiar pattern, and it looks safe: while the transaction is open, no other service instance can lock the row, so no other service instance can start a request. The question is how long &quot;while the transaction is open&quot; lasts. PostgreSQL releases row locks <a href="https://www.postgresql.org/docs/current/explicit-locking.html">at transaction end</a>, and a transaction also ends when its session ends. A <dfn id="term-session">session</dfn> is one service instance&#39;s connection to the database, and it ends on a crash, a network cut, an idle timeout or a database restart. When a session ends, the server <dfn id="term-rollback">rolls back</dfn> its open transaction, which undoes its changes, and releases its locks.</p>
@@ -35,7 +35,7 @@ COMMIT                     -- unlock
 <tbody><tr>
 <td><code>database</code></td>
 <td>the resource record and its row lock</td>
-<td><code>record</code>: the committed phase; <code>lockedBy</code>: the service instance whose session holds the row lock, 0 = nobody; <code>attempts</code>: the claims so far, only for the bound</td>
+<td><code>phase</code>: the committed phase of the resource record, <code>Idle</code>, <code>Busy</code> or <code>Created</code>; <code>lockedBy</code>: the service instance whose session holds the row lock, 0 = nobody; <code>attempts</code>: the claims so far, only for the bound</td>
 </tr>
 <tr>
 <td><code>instances</code></td>
@@ -53,7 +53,7 @@ COMMIT                     -- unlock
 <td><code>created</code>: the resources that it made</td>
 </tr>
 </tbody></table></div>
-<figure class="fsm map"><svg viewBox="0 0 760 300" role="img" aria-label="The parts of the system in lesson 15, with the row lock and maySend"><defs><marker id="map7-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map7-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map7-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="e " d="M116.0,185.5 L116.0,109.0" marker-end="url(#map7-a)"/><path class="e new" d="M144.0,109.0 L144.0,185.5" marker-end="url(#map7-n)"/><path class="e " d="M219.6,213.0 L348.4,213.0" marker-end="url(#map7-a)"/><path class="e " d="M348.4,237.0 L219.6,237.0" marker-end="url(#map7-a)"/><path class="e " d="M491.6,213.0 L595.0,213.0" marker-end="url(#map7-a)"/><path class="e " d="M595.0,237.0 L491.6,237.0" marker-end="url(#map7-a)"/><g class="n part "><rect x="54.8" y="11" width="150.4" height="98" rx="8"/><text class="name" x="130" y="32" text-anchor="middle">Database</text><text class="sub" x="130" y="49" text-anchor="middle">survives restarts</text><path class="sep" d="M62.8,57 L197.2,57"/><text class="item " x="68.8" y="72">record: phase</text><text class="item new" x="68.8" y="91">lockedBy</text></g><g class="n part "><rect x="40.39999999999999" y="185.5" width="179.20000000000002" height="79" rx="8"/><text class="name" x="130" y="206.5" text-anchor="middle">Service instances</text><text class="sub" x="130" y="223.5" text-anchor="middle">copies of the service</text><path class="sep" d="M48.39999999999999,231.5 L211.60000000000002,231.5"/><text class="item new" x="54.39999999999999" y="246.5">maySend</text></g><g class="n part "><rect x="348.4" y="176" width="143.2" height="98" rx="8"/><text class="name" x="420" y="197" text-anchor="middle">Network</text><text class="sub" x="420" y="214" text-anchor="middle">carries requests</text><path class="sep" d="M356.4,222 L483.59999999999997,222"/><text class="item " x="362.4" y="237">inFlight</text><text class="item " x="362.4" y="256">ok</text></g><g class="n part "><rect x="595" y="185.5" width="130" height="79" rx="8"/><text class="name" x="660" y="206.5" text-anchor="middle">Provider</text><text class="sub" x="660" y="223.5" text-anchor="middle">the cloud API</text><path class="sep" d="M603,231.5 L717,231.5"/><text class="item " x="609" y="246.5">created</text></g><text class="lbl " x="109.0" y="136.3" text-anchor="end"><tspan x="109.0" dy="0">lock or</tspan><tspan x="109.0" dy="15">reserve,</tspan><tspan x="109.0" dy="15">complete</tspan></text><text class="lbl new" x="151.0" y="151.3" text-anchor="start"><tspan x="151.0" dy="0">may send</tspan></text><text class="lbl " x="284.0" y="206.0" text-anchor="middle"><tspan x="284.0" dy="0">send</tspan></text><text class="lbl " x="284.0" y="260.0" text-anchor="middle"><tspan x="284.0" dy="0">reply</tspan></text><text class="lbl " x="543.3" y="206.0" text-anchor="middle"><tspan x="543.3" dy="0">request</tspan></text><text class="lbl " x="543.3" y="260.0" text-anchor="middle"><tspan x="543.3" dy="0">reply</tspan></text></svg><figcaption><strong>The parts of the system, lesson 15.</strong> New in colour: the row lock (<code>lockedBy</code>), which belongs to the session of one service instance and is not a committed value, and the service instances that believe they may send their request (<code>maySend</code>). The phase of the resource record is <code>Idle</code>, <code>Busy</code> or <code>Done</code>. When a session ends, the database frees the lock and does not tell the service instance.</figcaption></figure>
+<figure class="fsm map"><svg viewBox="0 0 760 300" role="img" aria-label="The parts of the system in lesson 15, with the row lock and maySend"><defs><marker id="map7-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map7-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map7-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="e " d="M116.0,185.5 L116.0,109.0" marker-end="url(#map7-a)"/><path class="e new" d="M144.0,109.0 L144.0,185.5" marker-end="url(#map7-n)"/><path class="e " d="M219.6,213.0 L348.4,213.0" marker-end="url(#map7-a)"/><path class="e " d="M348.4,237.0 L219.6,237.0" marker-end="url(#map7-a)"/><path class="e " d="M491.6,213.0 L595.0,213.0" marker-end="url(#map7-a)"/><path class="e " d="M595.0,237.0 L491.6,237.0" marker-end="url(#map7-a)"/><g class="n part "><rect x="54.8" y="11" width="150.4" height="98" rx="8"/><text class="name" x="130" y="32" text-anchor="middle">Database</text><text class="sub" x="130" y="49" text-anchor="middle">survives restarts</text><path class="sep" d="M62.8,57 L197.2,57"/><text class="item " x="68.8" y="72">record: phase</text><text class="item new" x="68.8" y="91">lockedBy</text></g><g class="n part "><rect x="40.39999999999999" y="185.5" width="179.20000000000002" height="79" rx="8"/><text class="name" x="130" y="206.5" text-anchor="middle">Service instances</text><text class="sub" x="130" y="223.5" text-anchor="middle">copies of the service</text><path class="sep" d="M48.39999999999999,231.5 L211.60000000000002,231.5"/><text class="item new" x="54.39999999999999" y="246.5">maySend</text></g><g class="n part "><rect x="348.4" y="176" width="143.2" height="98" rx="8"/><text class="name" x="420" y="197" text-anchor="middle">Network</text><text class="sub" x="420" y="214" text-anchor="middle">carries requests</text><path class="sep" d="M356.4,222 L483.59999999999997,222"/><text class="item " x="362.4" y="237">inFlight</text><text class="item " x="362.4" y="256">ok</text></g><g class="n part "><rect x="595" y="185.5" width="130" height="79" rx="8"/><text class="name" x="660" y="206.5" text-anchor="middle">Provider</text><text class="sub" x="660" y="223.5" text-anchor="middle">the cloud API</text><path class="sep" d="M603,231.5 L717,231.5"/><text class="item " x="609" y="246.5">created</text></g><text class="lbl " x="109.0" y="136.3" text-anchor="end"><tspan x="109.0" dy="0">lock or</tspan><tspan x="109.0" dy="15">reserve,</tspan><tspan x="109.0" dy="15">complete</tspan></text><text class="lbl new" x="151.0" y="151.3" text-anchor="start"><tspan x="151.0" dy="0">may send</tspan></text><text class="lbl " x="284.0" y="206.0" text-anchor="middle"><tspan x="284.0" dy="0">send</tspan></text><text class="lbl " x="284.0" y="260.0" text-anchor="middle"><tspan x="284.0" dy="0">reply</tspan></text><text class="lbl " x="543.3" y="206.0" text-anchor="middle"><tspan x="543.3" dy="0">request</tspan></text><text class="lbl " x="543.3" y="260.0" text-anchor="middle"><tspan x="543.3" dy="0">reply</tspan></text></svg><figcaption><strong>The parts of the system, lesson 15.</strong> New in colour: the row lock (<code>lockedBy</code>), which belongs to the session of one service instance and is not a committed value, and the service instances that believe they may send their request (<code>maySend</code>). The phase of the resource record is <code>Idle</code>, <code>Busy</code> or <code>Created</code>. When a session ends, the database frees the lock and does not tell the service instance.</figcaption></figure>
 
 
 
@@ -62,9 +62,9 @@ COMMIT                     -- unlock
 <ul>
 <li>one resource, so one resource record;</li>
 <li>two service instances, modelled one by one: <code>instances</code> has an entry for each service instance, and <code>inFlight</code> and <code>ok</code> hold the numbers of the service instances;</li>
-<li>the provider creates the resource for every request that reaches it, and the network delivers every request and every reply;</li>
-<li>the only fault is <code>sessionEnds</code>: the session that holds the row lock ends, the database rolls back the transaction and frees the lock, and the service instance keeps its memory unchanged. Every service instance keeps running in every trace and waits for its reply as long as it takes;</li>
-<li>once the resource record is <code>Busy</code> or <code>Done</code>, it stays in one of these two phases;</li>
+<li>the provider creates the resource for every request that reaches it, and the network delivers every request and every reply. So a reply always comes, and the model needs no timeout and no phase <code>Unknown</code>; for a lost reply, lesson 7 still applies;</li>
+<li>the only fault is <code>sessionEnds</code>: the session that holds the row lock ends, the database rolls back the open transaction and frees the lock, and the service instance keeps its memory unchanged. A session that ends while no transaction is open changes nothing in the database, so <code>sessionEnds</code> is enabled only while some session holds the row lock. Every service instance keeps running in every trace and waits for its reply as long as it takes;</li>
+<li>once the resource record is <code>Busy</code> or <code>Created</code>, it stays in one of these two phases;</li>
 <li>at most 3 claims of the resource record (<code>database.attempts</code>), so that the model has finitely many states.</li>
 </ul>
 <section class="exercise"><h3>Exercise 15.1: Test solution 1</h3><p>The actions <code>serviceLocks</code> and <code>serviceFinishesAndUnlocks</code> in <code>exercises/15/dblock.qnt</code> are solution 1, and <code>lockStep</code> is the step that uses them.</p>
@@ -86,20 +86,19 @@ COMMIT                     -- unlock
 </ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
-<p><strong>What TLC finds.</strong> One trace that TLC prints:</p>
+<p><strong>What TLC finds.</strong> TLC reports <code>[violation] Found an issue</code>. One trace that TLC prints (other runs can differ):</p>
 <ol>
-<li>Service instance 2 locks the row (<code>serviceLocks(2)</code>).</li>
-<li>Service instance 2 sends its request (<code>serviceSends(2)</code>).</li>
-<li>The session of service instance 2 ends (<code>sessionEnds</code>). The database rolls back the transaction and frees the lock.</li>
-<li>Service instance 1 finds an unlocked <code>Idle</code> row and locks it (<code>serviceLocks(1)</code>).</li>
-<li>Service instance 1 sends a request of its own (<code>serviceSends(1)</code>).</li>
-<li>The provider receives the request of service instance 1 and creates the resource (<code>providerCreates(1)</code>): <code>provider = [created |-&gt; 1]</code>.</li>
-<li>The provider receives the request of service instance 2 and creates the resource again (<code>providerCreates(2)</code>): <code>provider = [created |-&gt; 2]</code>.</li>
+<li>Service instance 1 locks the row (<code>serviceLocks(1)</code>).</li>
+<li>The session of service instance 1 ends (<code>sessionEnds</code>). The database rolls back the transaction and frees the lock. Nobody tells service instance 1.</li>
+<li>Service instance 1 still believes that it may send, and sends its request (<code>serviceSends(1)</code>).</li>
+<li>The provider receives the request and creates the resource (<code>providerCreates(1)</code>): <code>provider = [created |-&gt; 1]</code>.</li>
+<li>The row is unlocked and still <code>Idle</code>, so a new claim succeeds: service instance 1 locks it again (<code>serviceLocks(1)</code>). In a real system this is the next run of its work loop, which finds the resource record unclaimed.</li>
+<li>It sends a second request (<code>serviceSends(1)</code>).</li>
+<li>The provider creates the resource again (<code>providerCreates(1)</code>): <code>provider = [created |-&gt; 2]</code>.</li>
 </ol>
-<p>The provider has received both requests and created the resource twice.</p>
-<p>Other runs can print another order or other service instances. Every trace has <code>sessionEnds</code> between two <code>serviceLocks</code>.</p>
+<p>The provider has received two requests and created the resource twice. Other runs print the same failure with two service instances: the second one locks the row after <code>sessionEnds</code> and sends a request of its own. Every trace has <code>sessionEnds</code> between two <code>serviceLocks</code>.</p>
 <p><strong>What the database still knows.</strong> Nothing. The resource record is still <code>Idle</code> after the session ends, because the transaction never committed anything. The lock was the only record of the request, and <code>sessionEnds</code> removed it. The service instance did not notice: the request had already left.</p>
-<p>You might think that service instance 2 could check <code>connection.isValid()</code> before the call. Unfortunately the session can end right after the check, as in lesson 12.</p>
+<p><strong>Doesn&#39;t a check of the connection help?</strong> A service instance could call <code>connection.isValid()</code> just before it sends its request, but the session can end right after the check, as leadership changed after the check of the proxy in lesson 12.</p>
 <p>So the claim on the resource record must outlive the session: it must be a committed value.</p>
 </details></section>
 
@@ -107,20 +106,21 @@ COMMIT                     -- unlock
 
 <h2>Solution 2: two short transactions</h2>
 <p>If the lock disappears with the session, we need a claim that does not depend on the session. So we commit the claim before the call, and record the outcome in a second transaction:</p>
-<pre><code>1.  UPDATE ... SET state = &#39;BUSY&#39; WHERE state = &#39;IDLE&#39;;   COMMIT
+<pre><code>1.  BEGIN; UPDATE ... SET phase = &#39;BUSY&#39; WHERE phase = &#39;IDLE&#39;; COMMIT
 2.  call the provider&#39;s API          -- no lock, no open transaction
-3.  UPDATE ... SET state = &#39;DONE&#39; WHERE ...;              COMMIT
+3.  BEGIN; UPDATE ... SET phase = &#39;CREATED&#39; WHERE ...;         COMMIT
 </code></pre>
-<p>The lock is now a committed <strong>value</strong>. It is not tied to a session, so the end of a session does not remove it. A lock stored this way is a <dfn id="term-durable-lock">durable lock</dfn>. Notice also that no transaction is open during the call to the provider. Exercise 15.2 checks whether that is enough.</p>
+<p>This is the reservation of lesson 2, <code>Idle</code> to <code>Busy</code> before the call, now written against a database that has sessions. The claim is now a committed <strong>value</strong>. It is not tied to a session, so the end of a session does not remove it. A lock stored this way is a <dfn id="term-durable-lock">durable lock</dfn>.</p>
+<p>The sessions have not gone away. The <code>UPDATE</code> of step 1 still takes the row lock and holds it until <code>COMMIT</code>, and the session can end in between. The model therefore splits step 1 into two actions. The given action <code>serviceBeginsReservation(p)</code> opens the transaction and runs the <code>UPDATE</code>: it takes the row lock, and nothing is committed yet. The action <code>serviceReserves(p)</code>, which you write, is the <code>COMMIT</code>: <code>Busy</code> becomes a committed value, the lock is released, and service instance <code>p</code> learns that it may send. The second transaction, step 3, is one action, <code>serviceCompletes(p)</code>; if its session ends before the commit, the resource record is still <code>Busy</code> and the service instance still has the reply, so it can try again. During the call to the provider no transaction is open. Exercise 15.2 checks whether that is enough.</p>
 <section class="exercise"><h3>Exercise 15.2: Test solution 2</h3><ol>
-<li><p>In <code>exercises/15/dblock.qnt</code>, write the actions <code>serviceReserves</code> and <code>serviceCompletes</code>. The step <code>step</code> uses them.</p>
+<li><p>In <code>exercises/15/dblock.qnt</code>, write the actions <code>serviceReserves(p)</code>, the commit of the first transaction, and <code>serviceCompletes(p)</code>, which records <code>Created</code> once the reply of <code>p</code> has arrived. A transaction whose session has ended cannot commit. The step <code>step</code> uses both, together with <code>serviceBeginsReservation</code> and <code>sessionEnds</code>.</p>
 </li>
 <li><p>Check solution 2:</p>
 <pre><code class="language-bash">quint verify exercises/15/dblock.qnt --backend=tlc --invariant=noDuplicateResource
 </code></pre>
-<p><strong>Expected:</strong> either <code>[ok] No violation found</code>, or <code>[violation] Found an issue</code> with a counterexample. If TLC prints a counterexample, read it as in exercise 15.1. If it reports <code>[ok]</code>, which guards keep <code>sessionEnds</code> from leading to a second request?</p>
+<p><strong>Expected:</strong> either <code>[ok] No violation found</code>, or <code>[violation] Found an issue</code> with a counterexample. If TLC prints a counterexample, read it as in exercise 15.1. If it reports <code>[ok]</code>, at which points of a trace can <code>sessionEnds</code> happen, and which guards keep it from leading to a second request?</p>
 </li>
-<li><p>Check that the resource record can still reach <code>Done</code>:</p>
+<li><p>Check that the resource record can still reach <code>Created</code>:</p>
 <pre><code class="language-bash">quint verify exercises/15/dblock.qnt --backend=tlc --observation=provisioned
 </code></pre>
 <p><strong>Expected:</strong> <code>[observed] Observed provisioned, which stopped the run</code>. If it prints <code>[not observed]</code>, the durable lock blocks the work: check <code>serviceCompletes</code>.</p>
@@ -134,11 +134,11 @@ COMMIT                     -- unlock
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action serviceReserves(p) = all {
-  database.lockedBy == 0, database.record == Idle, database.attempts &lt; 3,
+  database.lockedBy == p,
   database&#39; = {
     ...database,
-    record: Busy,
-    attempts: database.attempts + 1,
+    phase: Busy,
+    lockedBy: 0,
   },
   instances&#39; = instances.set(p, { maySend: true }),
   network&#39; = network,
@@ -146,10 +146,10 @@ COMMIT                     -- unlock
 }
 
 action serviceCompletes(p) = all {
-  database.record == Busy, network.ok.contains(p),
+  database.phase == Busy, network.ok.contains(p),
   database&#39; = {
     ...database,
-    record: Done,
+    phase: Created,
   },
   instances&#39; = instances,
   network&#39; = {
@@ -159,59 +159,62 @@ action serviceCompletes(p) = all {
   provider&#39; = provider,
 }
 </code></pre>
-<p><strong>Why it holds.</strong> The action <code>serviceReserves</code> has the same guards as <code>serviceLocks</code>. Only the update differs: it writes <code>record: Busy</code> and leaves <code>lockedBy</code> at 0.</p>
+<p><strong>What TLC finds.</strong> TLC checks every reachable state and reports <code>[ok]</code>. The action <code>sessionEnds</code> is enabled only while the row lock is held, that is between <code>serviceBeginsReservation(p)</code> and <code>serviceReserves(p)</code>. One trace that TLC prints for <code>provisioned</code> (other runs can differ) has it in exactly that place: service instance 2 begins its reservation, its session ends, and service instance 1 then begins, commits and sends, the provider creates the resource, and service instance 1 records <code>Created</code>.</p>
+<p><strong>Why it holds.</strong></p>
 <ul>
-<li>The action <code>sessionEnds</code> only resets <code>database.lockedBy</code>, so it cannot undo <code>Busy</code>.</li>
-<li>While the resource record is <code>Busy</code>, the guard <code>database.record == Idle</code> blocks every further <code>serviceReserves</code>.</li>
-<li>The action <code>serviceCompletes</code> moves the resource record to <code>Done</code>, and no action returns it to <code>Idle</code>.</li>
+<li>A session that ends during the first transaction rolls it back: the resource record stays <code>Idle</code>, and the service instance was never told that it may send. The guard <code>database.lockedBy == p</code> keeps the rolled-back transaction from committing later.</li>
+<li>After the commit no lock is held, so <code>sessionEnds</code> cannot fire during the call, and nothing else resets <code>Busy</code>.</li>
+<li>While the resource record is <code>Busy</code>, the guard <code>database.phase == Idle</code> of <code>serviceBeginsReservation</code> blocks every further claim.</li>
+<li>The action <code>serviceCompletes</code> moves the resource record to <code>Created</code>, and no action returns it to <code>Idle</code>.</li>
 </ul>
-<p>So <code>serviceReserves</code> succeeds at most once, and at most one request is ever sent. TLC checks every reachable state and reports <code>[ok]</code>.</p>
+<p>So <code>serviceReserves</code> succeeds at most once, and at most one request is ever sent. In solution 1 the request left while the transaction was still open; here it leaves only after the commit.</p>
+<p><strong>A plausible wrong answer.</strong> If <code>serviceReserves</code> has no guard at all, the same service instance can commit twice and send twice, and <code>noDuplicateResource</code> fails. With the guard <code>database.phase == Idle</code> in place of <code>database.lockedBy == p</code>, TLC still reports <code>[ok]</code>, but the model then lets a transaction commit after its session has ended, which a real database refuses. The test &quot;only the open transaction of p can commit&quot; in <code>./check 15.2</code> checks this.</p>
 </details></section>
 
 
 
 <h2>Which faults does each solution survive?</h2>
-<p>The model has one fault, the end of a session. In a real system there are more, and we go through them one by one:</p>
+<p>The model has one fault, the end of a session. In a real system there are more, and we go through them one by one. The second column is the row lock of solution 1, held by a transaction that is open during the call; the third is the committed <code>Busy</code> of solution 2.</p>
 <div class="scroll"><table>
 <thead>
 <tr>
 <th>Fault</th>
-<th>Open transaction</th>
-<th>Committed <code>Busy</code></th>
+<th>Open transaction (solution 1)</th>
+<th>Committed <code>Busy</code> (solution 2)</th>
 </tr>
 </thead>
 <tbody><tr>
 <td>Connection lost, network cut</td>
-<td>lock may vanish</td>
-<td>stays</td>
+<td>the lock vanishes once the server notices the dead connection, for example after a TCP keepalive or an idle timeout</td>
+<td>stays: it is a committed row value</td>
 </tr>
 <tr>
 <td>Database restart, session killed</td>
-<td>lock may vanish</td>
-<td>stays</td>
+<td>the lock vanishes: every session ends and every open transaction is rolled back</td>
+<td>stays: committed values survive a restart</td>
 </tr>
 <tr>
 <td>Service instance crash</td>
-<td>lock vanishes</td>
+<td>the lock vanishes when the server closes the session</td>
+<td>stays, and nobody completes it (see below)</td>
+</tr>
+<tr>
+<td>Long pause of the service instance</td>
+<td>the lock is kept as long as the session stays open; an idle timeout ends it</td>
 <td>stays</td>
 </tr>
 <tr>
-<td>Long pause</td>
-<td>safe until the session is closed</td>
-<td>stays</td>
-</tr>
-<tr>
-<td>Lease expires</td>
-<td>no effect on the lock</td>
-<td>stays</td>
+<td>Lease of the service instance expires</td>
+<td>the lock is kept: the database knows nothing of the lease</td>
+<td>stays: the database knows nothing of the lease either</td>
 </tr>
 <tr>
 <td>Database loses a committed write</td>
-<td>lost</td>
+<td>the lock is lost</td>
 <td>lost (lesson 25)</td>
 </tr>
 </tbody></table></div>
-<p>The committed <code>Busy</code> survives every fault in the table except the loss of a committed write. Nothing removes a committed <code>Busy</code> automatically. If the service instance crashes after it reserves, the resource record stays <code>Busy</code> until someone releases it. Whoever releases it must first check that no request is <dfn id="term-in-flight">in flight</dfn>, that is, sent and still without a final outcome.</p>
+<p>The committed <code>Busy</code> survives every fault in the table except the loss of a committed write. The expired lease is the one row where neither solution reacts, because the database does not know about leases; lesson 17 brings the epoch of the lease into the resource record. Nothing removes a committed <code>Busy</code> automatically. If the service instance crashes after it reserves, the resource record stays <code>Busy</code> until someone releases it. Whoever releases it must first check that no request is <dfn id="term-in-flight">in flight</dfn>, that is, sent and still without a final outcome.</p>
 <h2>So what should you do?</h2>
 <ul>
 <li>Do not let a row lock or an open transaction guard a call to the provider. The session can end during the call, and the database then forgets the request while the request is already on its way. Checking the connection before the call does not help, because the session can end right after the check.</li>

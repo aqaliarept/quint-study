@@ -12,37 +12,12 @@
 <h1>Assembling the full protocol</h1>
 <p><em>After this lesson you can build the whole protocol and check it in every state.</em></p>
 <h2>Putting the pieces together</h2>
-<p>We now have every part of the protocol, spread over the earlier lessons. In this lesson we put them into one model and check it in every state:</p>
-<div class="scroll"><table>
-<thead>
-<tr>
-<th>Part</th>
-<th>Lesson</th>
-<th>Protects against</th>
-</tr>
-</thead>
-<tbody><tr>
-<td>Epoch checked in <code>serviceReserves</code></td>
-<td>12, 17</td>
-<td>a zombie getting <em>new</em> permissions</td>
-</tr>
-<tr>
-<td><code>Busy</code> committed before sending</td>
-<td>7, 15</td>
-<td>a second request while one may be in flight</td>
-</tr>
-<tr>
-<td>Single-use token</td>
-<td>6</td>
-<td>sending the same permission twice</td>
-</tr>
-<tr>
-<td><code>Unknown</code> after a timeout</td>
-<td>2, 7</td>
-<td>guessing</td>
-</tr>
-</tbody></table></div>
-<p>To keep the model small, acquiring the lease and activation are a single step here. The capstone separates them again.</p>
+<p>We now have every part of the protocol, spread over the earlier lessons. The table at the end of lesson 18 lists which mechanisms the protocol keeps: the epoch compared when the resource record grants a permission (lessons 12 and 17), <code>Busy</code> committed before the call (lessons 7 and 15) and the single-use token (lesson 6). To these we add <code>Unknown</code> after a timeout (lessons 2 and 7), so that the protocol never guesses the outcome of a request. In this lesson we put them into one model and check it in every state.</p>
+<p>To keep the model small, acquiring the lease and activation are a single step here. The capstone separates them again. Two things of lesson 17 change with this step:</p>
+<ul>
+<li><strong>Where the epoch lives.</strong> In lesson 17 the coordination service kept the newest epoch (<code>leaseEpoch</code>) and was the only issuer of epochs, and the resource record learned an epoch only on activation. Here the lease and the activation happen together, so the newest epoch and the epoch of the resource record are always the same number. The model keeps it once, in <code>database.epoch</code>, and <code>instanceRequestsLease</code> hands out <code>database.epoch + 1</code>. It is still the step of the coordination service that issues it.</li>
+<li><strong>The answers of the database.</strong> The action <code>serviceReserves</code> takes the place of <code>serviceRequestsToken</code>. A stale leader&#39;s reservation is not enabled, which is the answer <code>StaleLeader</code> of lesson 17. The answer <code>NotActivated</code> cannot occur, because a service instance&#39;s epoch is registered in the same step in which it gets the lease.</li>
+</ul>
 <figure class="fsm map"><svg viewBox="0 0 800 380" role="img" aria-label="The parts of the system in lesson 19: the coordination service, the database, service instances, the network and the provider"><defs><marker id="map10-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map10-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map10-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="e " d="M116.0,231.0 L116.0,133.5" marker-end="url(#map10-a)"/><path class="e " d="M144.0,133.5 L144.0,231.0" marker-end="url(#map10-a)"/><path class="e " d="M432.0,104.5 L214.3,231.0" marker-end="url(#map10-a)" marker-start="url(#map10-a)"/><path class="e " d="M400.0,67.7 L207.0,72.9" marker-end="url(#map10-a)"/><path class="e " d="M219.6,268.0 L361.2,268.0" marker-end="url(#map10-a)"/><path class="e " d="M361.2,292.0 L219.6,292.0" marker-end="url(#map10-a)"/><path class="e " d="M518.8,268.0 L625.0,268.0" marker-end="url(#map10-a)"/><path class="e " d="M625.0,292.0 L518.8,292.0" marker-end="url(#map10-a)"/><g class="n part "><rect x="53" y="16.5" width="154" height="117" rx="8"/><text class="name" x="130" y="37.5" text-anchor="middle">Database</text><text class="sub" x="130" y="54.5" text-anchor="middle">survives restarts</text><path class="sep" d="M61,62.5 L199,62.5"/><text class="item " x="67" y="77.5">record: phase</text><text class="item " x="67" y="96.5">record: counter</text><text class="item " x="67" y="115.5">record: epoch</text></g><g class="n part "><rect x="400" y="25.5" width="200" height="79" rx="8"/><text class="name" x="500" y="46.5" text-anchor="middle">Coordination service</text><text class="sub" x="500" y="63.5" text-anchor="middle">holds the lease</text><path class="sep" d="M408,71.5 L592,71.5"/><text class="item " x="414" y="86.5">leaseOwner</text></g><g class="n part "><rect x="40.39999999999999" y="231" width="179.20000000000002" height="98" rx="8"/><text class="name" x="130" y="252" text-anchor="middle">Service instances</text><text class="sub" x="130" y="269" text-anchor="middle">copies of the service</text><path class="sep" d="M48.39999999999999,277 L211.60000000000002,277"/><text class="item " x="54.39999999999999" y="292">localEpoch</text><text class="item " x="54.39999999999999" y="311">ready</text></g><g class="n part "><rect x="361.2" y="221.5" width="157.6" height="117" rx="8"/><text class="name" x="440" y="242.5" text-anchor="middle">Network</text><text class="sub" x="440" y="259.5" text-anchor="middle">can lose and delay</text><path class="sep" d="M369.2,267.5 L510.79999999999995,267.5"/><text class="item " x="375.2" y="282.5">inFlight</text><text class="item " x="375.2" y="301.5">ok</text><text class="item " x="375.2" y="320.5">failed</text></g><g class="n part "><rect x="625" y="240.5" width="130" height="79" rx="8"/><text class="name" x="690" y="261.5" text-anchor="middle">Provider</text><text class="sub" x="690" y="278.5" text-anchor="middle">the cloud API</text><path class="sep" d="M633,286.5 L747,286.5"/><text class="item " x="639" y="301.5">created</text></g><text class="lbl " x="109.0" y="178.8" text-anchor="end"><tspan x="109.0" dy="0">reserve,</tspan><tspan x="109.0" dy="15">confirm</tspan></text><text class="lbl " x="151.0" y="186.3" text-anchor="start"><tspan x="151.0" dy="0">token</tspan></text><text class="lbl " x="301.2" y="156.8" text-anchor="middle"><tspan x="301.2" dy="0">acquire</tspan></text><text class="lbl " x="303.5" y="63.3" text-anchor="middle"><tspan x="303.5" dy="0">epoch</tspan></text><text class="lbl " x="290.4" y="261.0" text-anchor="middle"><tspan x="290.4" dy="0">send</tspan></text><text class="lbl " x="290.4" y="314.0" text-anchor="middle"><tspan x="290.4" dy="0">success or</tspan><tspan x="290.4" dy="15">refusal</tspan></text><text class="lbl " x="571.9" y="261.0" text-anchor="middle"><tspan x="571.9" dy="0">request</tspan></text><text class="lbl " x="571.9" y="314.0" text-anchor="middle"><tspan x="571.9" dy="0">create or</tspan><tspan x="571.9" dy="15">refuse</tspan></text></svg><figcaption><strong>The parts of the system, lesson 19.</strong> The whole protocol in one model, with every part from the earlier lessons and nothing new. The coordination service holds the lease (<code>leaseOwner</code>), each service instance keeps the epoch it acquired the lease with (<code>localEpoch</code>), and the resource record keeps the current epoch, which <code>serviceReserves</code> compares with the <code>localEpoch</code> of the service instance. Acquiring the lease and activation are one step here: <code>instanceRequestsLease</code> gives the lease to a service instance and writes the new epoch in the resource record at the same time.</figcaption></figure>
 
 
@@ -104,7 +79,7 @@
 <li>at most 3 tokens and at most 3 epochs, so that the model has finitely many states.</li>
 </ul>
 <h2>Recall</h2>
-<div class="quiz"><p><strong>Should <code>serviceSends</code> check the epoch as a guard?</strong></p><button type="button">Yes, it blocks zombies</button><button type="button" data-ok>No, real code cannot</button><button type="button">No, the provider checks</button><p class="why" role="status">A service instance can check and then be paused before it sends. An atomic check-and-send would model behaviour that real systems do not have. A check in real code is still useful, but only as an optimisation.</p></div>
+<div class="quiz"><p><strong>Should <code>serviceSends</code> check the epoch as a guard?</strong></p><button type="button">Yes, it blocks zombies</button><button type="button" data-ok>No, check-and-send isn&#39;t atomic</button><button type="button">No, the provider checks</button><p class="why" role="status">A service instance can check and then be paused before it sends. An atomic check-and-send would model behaviour that real systems do not have. A check in real code is still useful, but only as an optimisation.</p></div>
 
 
 
@@ -122,7 +97,7 @@
 <li><p>After each action, run random traces:</p>
 <pre><code class="language-bash">quint run exercises/19/protocol.qnt
 </code></pre>
-<p><strong>Expected:</strong> <code>[ok] No violation found</code> and <code>Checked invariants: noDuplicateResource, effectBudget</code>. When the model is complete, every trace has 21 states (<code>Trace length statistics: max=21, min=21</code>). A <code>[violation]</code> shows the trace to the duplicate resource.</p>
+<p><strong>Expected:</strong> <code>Checked invariants: noDuplicateResource, effectBudget</code>, and a headline that reads <code>[warning] No violation found, but no trace reached</code> followed by the observations that no trace reached. The observation <code>blockedAfterFailover</code> is still a TODO of exercise 19.2 (<code>false</code>), so it stays in this list until then. Under <code>Observations:</code>, the line for <code>provisioned</code> says in how many traces the resource record reached <code>Created</code>. While it says 0, an action on the way to <code>Created</code> is still missing or never enabled. A <code>[violation]</code> shows the trace to the duplicate resource.</p>
 </li>
 <li><p>When the model is complete, check every state:</p>
 <pre><code class="language-bash">quint verify exercises/19/protocol.qnt --backend=tlc --invariant=noDuplicateResource
@@ -208,6 +183,7 @@ action timeoutFires = all {
 <li><strong>One transaction in <code>serviceReserves</code>.</strong> The epoch check, the <code>Idle</code> check, the counter, <code>Busy</code> and the token are all written in one step. No other action can run between the check and the write.</li>
 <li><strong>The check <code>localEpoch &gt; 0</code>.</strong> In the initial state every service instance has epoch 0 and the coordination service is at epoch 0, so the check <code>localEpoch == database.epoch</code> alone would let a service instance that never held the lease reserve.</li>
 <li><strong>The check <code>localEpoch == database.epoch</code>.</strong> Acquiring the lease and activation are one step in this model, so the current epoch is <code>database.epoch</code>. A replaced leader fails this check and gets no new token.</li>
+<li><strong>Why not <code>coordination.leaseOwner == p</code>?</strong> That guard also passes the checks of <code>./check 19.1</code>, but it describes a system we do not have. The transaction of <code>serviceReserves</code> runs in the database, and the database cannot ask the coordination service who holds the lease. A real service instance would have to ask the coordination service first and then reserve, and its lease can expire between the two steps, as in lesson 12. The epoch is the part of the lease that the database can compare inside its own transaction.</li>
 <li><strong>No epoch guard in <code>serviceSends</code>.</strong> A zombie can still send a token it already holds. The test &quot;a zombie can still send its old token&quot; checks this. The phase <code>Busy</code> makes this safe, because no second token exists while the first may still be sent.</li>
 <li><strong>Confirmations accept <code>Busy</code> and <code>Unknown</code>.</strong> A late reply in <code>Unknown</code> is the evidence that ends <code>Unknown</code>. Only <code>serviceReadsSuccess</code> and <code>serviceReadsRefusal</code> move the resource record out of <code>Unknown</code>.</li>
 <li><strong>No guard reads <code>created</code>.</strong> It records what happened at the provider, which no service instance can read.</li>
@@ -218,8 +194,11 @@ action timeoutFires = all {
 
 
 
+<h2>Where is the drain of lesson 18?</h2>
+<p>Lesson 18 changed leaders only after a gateway had drained the old leader&#39;s requests. This protocol has no gateway, and the resource record does that job. A new leader can get the lease at any time, but it cannot reserve while the resource record is <code>Busy</code> or <code>Unknown</code>, so it cannot start its own request until the request of the old leader has an outcome. The committed <code>Busy</code> plays the role of the drain, and the database plays the role of the gateway&#39;s books.</p>
+<p>The drain of lesson 18 had a cost: the next leader waits. Here the wait can last as long as the resource record stays in <code>Unknown</code>. The observation <code>blockedAfterFailover</code> describes this situation: a service instance that once held the lease has an epoch older than the resource record&#39;s, so a newer leader has taken over, and the resource record is in <code>Unknown</code>.</p>
 <h2>The operator&#39;s reset</h2>
-<p>The protocol can leave a resource record in <code>Unknown</code> for a long time, and while it is there, nobody can reserve. An operator who sees a resource record stuck in <code>Unknown</code> will want to release it, so that the work can start again. The action <code>operatorResets</code> does this: it sets the phase from <code>Unknown</code> back to <code>Idle</code> and changes nothing else. The step <code>resetStep</code> is <code>step</code> plus this reset. It is the most direct way out of <code>Unknown</code>.</p>
+<p>The protocol can leave a resource record in <code>Unknown</code> for a long time, and while it is there, nobody can reserve. The <dfn id="term-operator">operator</dfn> is the person who runs the service and can change the resource record by hand. An operator who sees a resource record stuck in <code>Unknown</code> will want to release it, so that the work can start again. The action <code>operatorResets</code> does this: it sets the phase from <code>Unknown</code> back to <code>Idle</code> and changes nothing else. The step <code>resetStep</code> is <code>step</code> plus this reset. It is the most direct way out of <code>Unknown</code>.</p>
 <p>The invariant <code>noDuplicateResource</code> only fails once a second resource exists. The invariant <code>effectBudget</code> counts more: the resources that exist, the tokens in <code>ready</code> and the requests in <code>inFlight</code>. In plain English, at most one resource exists or can still come into existence.</p>
 <section class="exercise"><h3>Exercise 19.2: A stronger invariant and the operator's reset</h3><ol>
 <li><p>In <code>exercises/19/protocol.qnt</code>, add <code>effectBudget</code>, <code>blockedAfterFailover</code> and <code>operatorResets</code>.</p>
@@ -228,6 +207,11 @@ action timeoutFires = all {
 <pre><code class="language-bash">./check 19.2
 </code></pre>
 <p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+<li><p>Check that a newer leader can really be blocked behind an old request:</p>
+<pre><code class="language-bash">quint verify exercises/19/protocol.qnt --backend=tlc --observation=blockedAfterFailover
+</code></pre>
+<p><strong>Expected:</strong> <code>[observed]</code> and a trace whose last state has the resource record in <code>Unknown</code> and a newer epoch in <code>database.epoch</code> than the <code>localEpoch</code> of the old leader. TLC also prints <code>Error: Invariant q_noObservation0 is violated</code>; this line is how Quint checks an observation (lesson 3). If it prints <code>[not observed]</code>, check the two conditions of <code>blockedAfterFailover</code>.</p>
 </li>
 <li><p>Predict whether <code>noDuplicateResource</code> holds with the operator&#39;s reset, then check it:</p>
 <pre><code class="language-bash">quint verify exercises/19/protocol.qnt --backend=tlc \
@@ -337,9 +321,9 @@ action operatorResets = all {
 }
 </code></pre>
 <ul>
-<li>The rules of this lesson read only the resource record and the network, so the monitor keeps the previous values of <code>database</code> and <code>network</code> and no others. Before the first step they hold the initial values of the protocol.</li>
+<li>The rules of this lesson read only the resource record and the network, so the monitor keeps the previous values of <code>database</code> and <code>network</code> and no others. Before the first step they hold the initial values of the protocol. The action <code>init</code> writes these values out, because in <code>init</code> the variables of the protocol have no value yet: <code>prevDatabase&#39; = P::database</code> there stops <code>quint run</code> with the error <code>QNT502</code> &quot;Variable database not set&quot;.</li>
 <li>The variables of the protocol are <code>P::database</code>, <code>P::network</code> and so on. A step of the monitor copies them into <code>prevDatabase</code> and <code>prevNetwork</code> and lets the protocol take its step, so after the step the two variables hold the values before it.</li>
-<li>The type <code>P::Phase</code> and the <dfn id="term-constructor">constructors</dfn> <code>P::Unknown</code> and <code>P::Idle</code> come from the protocol, with the prefix of the import. A constructor is the name of one case of a sum type.</li>
+<li>The type <code>P::Phase</code> and its cases <code>P::Unknown</code> and <code>P::Idle</code> (lesson 16) come from the protocol, with the prefix of the import.</li>
 <li>A state of the monitor holds the previous resource record and network together with the current protocol state, so the monitor has more states than the protocol: 2,977 against 1,033.</li>
 </ul>
 </aside>

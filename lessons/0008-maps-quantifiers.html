@@ -10,7 +10,7 @@
 <main>
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 8 of 27</p>
 <h1>Maps, quantifiers and if-else</h1>
-<p><em>After this lesson you can keep one value per participant in a map, state properties about all of them, and let one action choose its effect with if and else.</em></p>
+<p><em>After this lesson you can keep one value per participant in a map, state properties about all of them, and read an action that chooses its effect with if and else, which lesson 9 then asks you to write.</em></p>
 <p>From lesson 9 on, every service instance has its own state. To store it and to state properties about all instances, we need maps and quantifiers, and both take lambdas.</p>
 <h2>Lambdas</h2>
 <p>A <dfn id="term-lambda">lambda</dfn> is an operation without a name. It takes a parameter and returns a value:</p>
@@ -132,7 +132,7 @@ action reopen = s&#39; = opened
 <li><p>Check the invariant <code>validBallots</code> in every reachable state:</p>
 <pre><code class="language-bash">quint verify exercises/08/votes.qnt --backend=tlc --invariant=validBallots
 </code></pre>
-<p><strong>Expected:</strong> <code>[ok] No violation found</code>. The vote can still close before every voter has voted, because <code>close</code> has no guard yet. Exercise 8.2 adds it.</p>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code>. The vote can still close before every voter has voted, because the only guard of <code>close</code> is <code>s.open</code>. Exercise 8.2 adds the missing condition.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 8.1

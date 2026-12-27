@@ -12,7 +12,9 @@
 <h1>The database as gatekeeper</h1>
 <p><em>After this lesson you can decide what the database checks before it grants a request, and test each design with TLC.</em></p>
 <h2>Who may ask?</h2>
-<p>Lesson 12 showed that a stale request can be rejected only by a receiver that compares the epoch in the same step as the effect. The provider cannot compare epochs. The resource record in the database can: it already records <code>Busy</code> (lesson 15), and one transaction can check a request and grant it. So from now on every request needs a permission from the database. In this lesson we work out what the database should check before it grants one.</p>
+<p>Lesson 12 left us with two findings. A receiver that compares the epoch in the same step as the effect rejects stale requests, and a proxy that checks the epoch first and calls the provider afterwards does not. The provider cannot compare epochs, so the effect itself, the creation of the resource, cannot be fenced. What we can fence is the permission to send the request. Since lesson 6 a service instance sends a create request only with a token that the database granted in a transaction, and since lesson 15 the resource record is <code>Busy</code> while that request may be in flight. A grant is a write to the resource record, so the database is a receiver in the sense of lesson 12: one transaction can compare the epoch of the service instance that asks and record the grant. In this lesson we work out what the database should check before it grants a permission.</p>
+<p>We use two words for one grant. The <strong>permission</strong> is the decision of the database that this service instance may send one request now. The <strong>token</strong> is its number, the counter value that the database granted for that request (lesson 6).</p>
+<p><strong>What the database can guarantee.</strong> The database decides who gets a permission, and it records the grant in the same transaction as the check, so no other grant can come between them. After the grant, the database no longer sees the request: the service instance calls the provider later, as the proxy of exercise 12.2 called it after its check. So the database answers the question &quot;may this service instance start a request now?&quot;. A request that has already left when leadership changes is the topic of lesson 18.</p>
 <h2>The model</h2>
 <p>We check each design against one model. The coordination service issues leases with epochs, as in lesson 12, the service instances ask the database for a permission, and the database decides.</p>
 <p><strong>The files.</strong> The model has two files. We keep the decision apart from the state, as the Malachite specification does with its modules <code>consensus</code> and <code>statemachineAsync</code>:</p>
@@ -56,10 +58,10 @@
 <tr>
 <td><code>database</code></td>
 <td>the database</td>
-<td><code>record</code>: the resource record, of type <code>ResourceRecord</code>; <code>grantedTo</code>: the service instance that got the latest token, only for the observation <code>grantInGap</code>; <code>lastGrantEpoch</code> and <code>highestGrantEpoch</code>: the epoch of the latest token holder and the highest such epoch so far, only for the invariant <code>noStaleGrant</code></td>
+<td><code>record</code>: the resource record, of type <code>ResourceRecord</code>; <code>lastGrantEpoch</code>: the epoch of the service instance that got the latest token; <code>highestGrantEpoch</code>: the highest epoch that has got a token so far, for the invariant <code>noStaleGrant</code>; <code>grantLeaseEpoch</code>: the newest epoch of the coordination service at the moment of the latest grant, for the observation <code>grantInGap</code></td>
 </tr>
 </tbody></table></div>
-<figure class="fsm map"><svg viewBox="0 0 760 300" role="img" aria-label="The parts of the system in lesson 17, with the epoch in the resource record"><defs><marker id="map8-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map8-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map8-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="e new" d="M116.0,195.5 L116.0,123.5" marker-end="url(#map8-n)"/><path class="e new" d="M144.0,123.5 L144.0,195.5" marker-end="url(#map8-n)"/><path class="e " d="M420.0,104.9 L217.1,195.9" marker-end="url(#map8-a)" marker-start="url(#map8-a)"/><path class="e skip" d="M217.1,235.0 L341.2,235.0" marker-end="url(#map8-a)"/><path class="e skip" d="M498.8,235.0 L595.0,235.0" marker-end="url(#map8-a)"/><g class="n part "><rect x="53" y="6.5" width="154" height="117" rx="8"/><text class="name" x="130" y="27.5" text-anchor="middle">Database</text><text class="sub" x="130" y="44.5" text-anchor="middle">survives restarts</text><path class="sep" d="M61,52.5 L199,52.5"/><text class="item " x="67" y="67.5">record: phase</text><text class="item " x="67" y="86.5">record: counter</text><text class="item new" x="67" y="105.5">record: epoch</text></g><g class="n part "><rect x="420" y="11" width="200" height="98" rx="8"/><text class="name" x="520" y="32" text-anchor="middle">Coordination service</text><text class="sub" x="520" y="49" text-anchor="middle">holds the lease</text><path class="sep" d="M428,57 L612,57"/><text class="item " x="434" y="72">leaseOwner</text><text class="item " x="434" y="91">leaseEpoch</text></g><g class="n part "><rect x="42.900000000000006" y="195.5" width="174.2" height="79" rx="8"/><text class="name" x="130" y="216.5" text-anchor="middle">Service instances</text><text class="sub" x="130" y="233.5" text-anchor="middle">one is the leader</text><path class="sep" d="M50.900000000000006,241.5 L209.1,241.5"/><text class="item " x="56.900000000000006" y="256.5">localEpoch</text></g><g class="n part skip"><rect x="341.2" y="210" width="157.6" height="50" rx="8"/><text class="name" x="420" y="231" text-anchor="middle">Network</text><text class="sub" x="420" y="248" text-anchor="middle">can lose and delay</text></g><g class="n part skip"><rect x="595" y="210" width="130" height="50" rx="8"/><text class="name" x="660" y="231" text-anchor="middle">Provider</text><text class="sub" x="660" y="248" text-anchor="middle">the cloud API</text></g><text class="lbl new" x="109.0" y="148.5" text-anchor="end"><tspan x="109.0" dy="0">activate,</tspan><tspan x="109.0" dy="15">request,</tspan><tspan x="109.0" dy="15">complete</tspan></text><text class="lbl new" x="151.0" y="163.5" text-anchor="start"><tspan x="151.0" dy="0">answer</tspan></text><text class="lbl " x="373.6" y="162.4" text-anchor="middle"><tspan x="373.6" dy="0">acquire: lease</tspan><tspan x="373.6" dy="15">and epoch</tspan></text></svg><figcaption><strong>The parts of the system, lesson 17.</strong> New in colour: the epoch field of the resource record, and the answers of the database to a service instance that asks for a token. The coordination service issues the epochs (<code>leaseEpoch</code>). The model also records <code>grantedTo</code>, the service instance that got the latest token, for the observation <code>grantInGap</code>. Grey and dashed: the parts that the model of this lesson leaves out.</figcaption></figure>
+<figure class="fsm map"><svg viewBox="0 0 760 300" role="img" aria-label="The parts of the system in lesson 17, with the epoch in the resource record"><defs><marker id="map8-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map8-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map8-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="e new" d="M116.0,195.5 L116.0,123.5" marker-end="url(#map8-n)"/><path class="e new" d="M144.0,123.5 L144.0,195.5" marker-end="url(#map8-n)"/><path class="e " d="M420.0,104.9 L217.1,195.9" marker-end="url(#map8-a)" marker-start="url(#map8-a)"/><path class="e skip" d="M217.1,235.0 L341.2,235.0" marker-end="url(#map8-a)"/><path class="e skip" d="M498.8,235.0 L595.0,235.0" marker-end="url(#map8-a)"/><g class="n part "><rect x="53" y="6.5" width="154" height="117" rx="8"/><text class="name" x="130" y="27.5" text-anchor="middle">Database</text><text class="sub" x="130" y="44.5" text-anchor="middle">survives restarts</text><path class="sep" d="M61,52.5 L199,52.5"/><text class="item " x="67" y="67.5">record: phase</text><text class="item " x="67" y="86.5">record: counter</text><text class="item new" x="67" y="105.5">record: epoch</text></g><g class="n part "><rect x="420" y="11" width="200" height="98" rx="8"/><text class="name" x="520" y="32" text-anchor="middle">Coordination service</text><text class="sub" x="520" y="49" text-anchor="middle">holds the lease</text><path class="sep" d="M428,57 L612,57"/><text class="item " x="434" y="72">leaseOwner</text><text class="item " x="434" y="91">leaseEpoch</text></g><g class="n part "><rect x="42.900000000000006" y="195.5" width="174.2" height="79" rx="8"/><text class="name" x="130" y="216.5" text-anchor="middle">Service instances</text><text class="sub" x="130" y="233.5" text-anchor="middle">one is the leader</text><path class="sep" d="M50.900000000000006,241.5 L209.1,241.5"/><text class="item " x="56.900000000000006" y="256.5">localEpoch</text></g><g class="n part skip"><rect x="341.2" y="210" width="157.6" height="50" rx="8"/><text class="name" x="420" y="231" text-anchor="middle">Network</text><text class="sub" x="420" y="248" text-anchor="middle">can lose and delay</text></g><g class="n part skip"><rect x="595" y="210" width="130" height="50" rx="8"/><text class="name" x="660" y="231" text-anchor="middle">Provider</text><text class="sub" x="660" y="248" text-anchor="middle">the cloud API</text></g><text class="lbl new" x="109.0" y="148.5" text-anchor="end"><tspan x="109.0" dy="0">activate,</tspan><tspan x="109.0" dy="15">request,</tspan><tspan x="109.0" dy="15">complete</tspan></text><text class="lbl new" x="151.0" y="163.5" text-anchor="start"><tspan x="151.0" dy="0">answer</tspan></text><text class="lbl " x="373.6" y="162.4" text-anchor="middle"><tspan x="373.6" dy="0">acquire: lease</tspan><tspan x="373.6" dy="15">and epoch</tspan></text></svg><figcaption><strong>The parts of the system, lesson 17.</strong> New in colour: the epoch field of the resource record, and the answers of the database to a service instance that asks for a token. The coordination service issues the epochs (<code>leaseEpoch</code>). The model also records, at each grant, the epoch of the service instance that got the token and the newest epoch of the coordination service at that moment, for the invariant <code>noStaleGrant</code> and the observation <code>grantInGap</code>. Grey and dashed: the parts that the model of this lesson leaves out.</figcaption></figure>
 
 
 
@@ -70,12 +72,14 @@
 <li>every request for a token is one transaction: the database checks and grants the token in one step. A refused request leaves the state unchanged;</li>
 <li>the resource record grants a token only while it is <code>Idle</code>, so at most one request is in progress at a time;</li>
 <li>the model keeps the coordination service, the service instances and the database. A grant ends the part of the request that the model covers, and <code>requestCompletes</code> is a step of the database alone: it returns the resource record to <code>Idle</code>, whichever service instance, epoch or outcome the request had;</li>
+<li>a service instance decides what to do from the state it reads, and the model represents that decision by the request for a token;</li>
 <li>at most 3 tokens (<code>counter &lt; 3</code>), so that the model has finitely many states.</li>
 </ul>
+<p><strong>Why <code>Busy</code> is not enough.</strong> <code>Busy</code> lets at most one request run at a time, but it does not say whose request is legitimate. Consider a handover. Service instance 1 leads with epoch 1. It reads the resource record and the order behind it, finds that the resource is still missing, decides to create it, and then pauses. Its lease expires, and service instance 2 acquires the lease with epoch 2. Service instance 2 reads that the order was cancelled in the meantime. It gets a permission for its own request, which closes the order, and that request completes. Service instance 1 resumes. It still acts on the decision it made before the handover, from state it read before the handover. If the database grants it a permission now, it creates a resource that the new leader has just decided against. <code>Busy</code> was never violated: each request ran alone.</p>
 <p><strong>What we require.</strong> The property that matters is about who gets a permission:</p>
 <pre><code class="language-quint">invariant noStaleGrant = database.lastGrantEpoch &gt;= database.highestGrantEpoch
 </code></pre>
-<p>In plain English, no permission goes to an older leader after a newer leader got one.</p>
+<p>In plain English, no permission goes to an older leader after a newer leader got one. In the model, <code>grant</code> records the epoch of the service instance that gets the token in <code>database.lastGrantEpoch</code>, and the highest epoch that has got a token so far in <code>database.highestGrantEpoch</code>.</p>
 <h2>Solution 1: one counter</h2>
 <p>The simplest design is a single counter. A service instance that believes it is the leader asks the database, and the database grants the request whenever no request is running: it increments the counter and returns the new value. Two requests never get the same number, and the numbers put the requests in order. That is what lesson 12 asked of a fencing token, and the database needs nothing from the coordination service to hand it out. In <code>gate.qnt</code> this design is the action <code>serviceRequestsTokenCounterOnly</code> and the step <code>counterOnlyStep</code>.</p>
 <section class="exercise"><h3>Exercise 17.1: Solution 1: check it</h3><ol>
@@ -98,18 +102,18 @@
 
 <p><strong>What TLC finds.</strong> TLC reports <code>[violation] Found an issue</code>. One trace that TLC prints (other runs can differ):</p>
 <ol>
-<li>Service instance 2 acquires the lease with epoch 1, the lease expires, and service instance 2 acquires it again with epoch 2 (<code>instanceRequestsLease(2)</code>, <code>leaseExpires</code>, <code>instanceRequestsLease(2)</code>).</li>
-<li>The lease expires again, and service instance 1 acquires it with epoch 3 (<code>leaseExpires</code>, <code>instanceRequestsLease(1)</code>).</li>
-<li>Service instance 1, the leader, gets a token, and its request completes (<code>serviceRequestsTokenCounterOnly(1)</code>, <code>requestCompletes</code>).</li>
-<li>Service instance 2 still believes that it leads with epoch 2. It asks, and the database grants it the next token (<code>serviceRequestsTokenCounterOnly(2)</code>).</li>
+<li>Service instance 2 acquires the lease with epoch 1 (<code>instanceRequestsLease(2)</code>).</li>
+<li>The lease expires (<code>leaseExpires</code>). Service instance 2 still holds epoch 1 and does not know.</li>
+<li>Service instance 1 acquires the lease with epoch 2 (<code>instanceRequestsLease(1)</code>).</li>
+<li>Service instance 1, the leader, gets token 1 (<code>serviceRequestsTokenCounterOnly(1)</code>).</li>
+<li>Its request completes (<code>requestCompletes</code>).</li>
+<li>Service instance 2 still believes that it leads with epoch 1. It asks, and the database grants it token 2 (<code>serviceRequestsTokenCounterOnly(2)</code>).</li>
 </ol>
-<p>The newest token belongs to a leader with epoch 2, after the leader with epoch 3 got one. The same story with counter values:</p>
+<p>The newest token belongs to a leader with epoch 1, after the leader with epoch 2 got one. This is the handover of &quot;Why <code>Busy</code> is not enough&quot;: the old leader acts after the new one. The same story with the counter values of a database that has granted 100 tokens before:</p>
 <aside class="example"><p class="example-title">Example: The zombie holds the newest token</p><div class="trace"><script type="application/json">[{"a":"init","s":{"counter":"100","old leader":"idle","new leader":"idle"},"n":"Both believe they lead."},
-{"a":"old leader asks","s":{"counter":"101","old leader":"has 101"}},
-{"a":"old leader finishes","s":{"old leader":"idle"}},
-{"a":"new leader asks","s":{"counter":"102","new leader":"has 102"}},
+{"a":"new leader asks","s":{"counter":"101","new leader":"has 101"}},
 {"a":"new leader finishes","s":{"new leader":"idle"}},
-{"a":"old leader asks","s":{"counter":"103","old leader":"has 103"},"n":"No collision, every number unique, and the zombie holds the newest token.","bad":["old leader"]}]</script></div>
+{"a":"old leader asks","s":{"counter":"102","old leader":"has 102"},"n":"No collision, every number unique, and the zombie holds the newest token.","bad":["old leader"]}]</script></div>
 
 </aside>
 
@@ -122,7 +126,7 @@
 
 
 <h2>Solution 2: compare with the last value seen</h2>
-<p>The counter does show when someone else was active. So a service instance could remember the counter it read last and ask only if the counter still has that value: if another service instance got a token in the meantime, the counter has moved, and the service instance does not ask. The database still grants by the counter alone. In <code>gate.qnt</code> this design is <code>serviceReadsCounter</code>, <code>serviceRequestsTokenIfUnchanged</code> and the step <code>lastSeenStep</code>.</p>
+<p>The counter does show when someone else was active. So a service instance could remember the counter and ask only if the counter still has that value. The rule for the read is this: a service instance reads the counter when it reads the resource record to decide what to do, and it asks only if the counter has not moved since that read. If another service instance got a token after the read, the counter has moved, the decision may rest on old state, and the service instance does not ask. The database still grants by the counter alone. A service instance starts a decision whenever it has work to do, so in the model <code>serviceReadsCounter</code> can run at any moment. In <code>gate.qnt</code> this design is <code>serviceReadsCounter</code>, <code>serviceRequestsTokenIfUnchanged</code> and the step <code>lastSeenStep</code>.</p>
 <section class="exercise"><h3>Exercise 17.2: Solution 2: check it</h3><ol>
 <li><p>Read <code>serviceReadsCounter</code>, <code>serviceRequestsTokenIfUnchanged</code> and <code>lastSeenStep</code> in <code>exercises/17/gate.qnt</code>. Do not change them.</p>
 </li>
@@ -143,14 +147,14 @@
 
 <p><strong>What TLC finds.</strong> TLC reports <code>[violation] Found an issue</code>. One trace that TLC prints (other runs can differ):</p>
 <ol>
-<li>Service instance 1 acquires the lease with epoch 1, the lease expires, and service instance 2 acquires it with epoch 2 (<code>instanceRequestsLease(1)</code>, <code>leaseExpires</code>, <code>instanceRequestsLease(2)</code>).</li>
-<li>Service instance 2 asks. It has read nothing yet, and <code>lastSeen</code> is 0, the same as the counter, so it asks and gets token 1 (<code>serviceRequestsTokenIfUnchanged(2)</code>).</li>
-<li>Service instance 1 still believes that it leads. It reads the counter, now 1 (<code>serviceReadsCounter(1)</code>).</li>
-<li>The request of service instance 2 completes (<code>requestCompletes</code>).</li>
-<li>Service instance 1 compares: the counter is still 1, the value it read. It asks and gets token 2 (<code>serviceRequestsTokenIfUnchanged(1)</code>).</li>
+<li>Service instance 2 acquires the lease with epoch 1, the lease expires, and service instance 1 acquires it with epoch 2 (<code>instanceRequestsLease(2)</code>, <code>leaseExpires</code>, <code>instanceRequestsLease(1)</code>).</li>
+<li>Service instance 1 asks. It has read nothing yet, and <code>lastSeen</code> is 0, the same as the counter, so it asks and gets token 1 (<code>serviceRequestsTokenIfUnchanged(1)</code>).</li>
+<li>The request of service instance 1 completes (<code>requestCompletes</code>).</li>
+<li>Service instance 2 still believes that it leads. It starts a decision and reads the counter, now 1 (<code>serviceReadsCounter(2)</code>).</li>
+<li>Service instance 2 compares: the counter is still 1, the value it read. It asks and gets token 2 (<code>serviceRequestsTokenIfUnchanged(2)</code>).</li>
 </ol>
 <p>A leader with epoch 1 got a token after the leader with epoch 2.</p>
-<p><strong>Why the comparison does not help.</strong> The comparison only tells a service instance whether the counter moved since it last looked. An old leader that simply looks again sees no change and asks. It says nothing about who may ask, which is the same gap as in solution 1. The check has more gaps: a new leader has nothing meaningful to compare with on its first request, a retry of a request that may have succeeded sees a counter that has moved, and a mismatch can also come from another thread of the same service instance.</p>
+<p><strong>Why the comparison does not help.</strong> The comparison only tells a service instance whether the counter moved since its own read. The old leader of step 4 read after the new leader&#39;s request, so it saw no change and asked. Reading the record before a decision is what every service instance does, so nothing in this rule keeps an old leader out. It says nothing about who may ask, which is the same gap as in solution 1. The check has more gaps: a new leader has nothing meaningful to compare with on its first request, a retry of a request that may have succeeded sees a counter that has moved, and a mismatch can also come from another thread of the same service instance.</p>
 <p><strong>What the check tests.</strong> A service instance asks only while the counter equals the value it read, and TLC finds a violation of <code>noStaleGrant</code> with <code>lastSeenStep</code>.</p>
 </details></section>
 
@@ -177,6 +181,7 @@
 <td>which request is this?</td>
 </tr>
 </tbody></table></div>
+<p>The epoch lives in the resource record next to the counter. A new leader registers the epoch of its lease there, and from then on the database compares the epoch of every service instance that asks with the registered one. This registration is called <dfn id="term-activation">activation</dfn>. The answers below use it, and the section &quot;Activation&quot; works out when it happens and what it may change.</p>
 <h2>What the database answers</h2>
 <p>When the database refuses, it has to say why, because the service instance that asked reacts differently to each reason:</p>
 <div class="scroll"><table>
@@ -234,15 +239,21 @@
 
 
 <h2>Activation</h2>
-<p>A service instance acquires the lease in the coordination service, outside the database, so the new leader must register its epoch in the resource record. This registration is called <dfn id="term-activation">activation</dfn>. What can the old leader still get between the acquisition and the activation? The observation <code>grantInGap</code> of exercise 17.4 asks TLC.</p>
+<p>A service instance acquires the lease in the coordination service, outside the database, so activation is a step of its own, after the acquisition. What can the old leader still get between the acquisition and the activation? The observation <code>grantInGap</code> of exercise 17.4 asks TLC.</p>
 <p>The new leader can register with its first request, which is <dfn id="term-lazy-activation">lazy activation</dfn>, or immediately after the acquisition, which is <dfn id="term-eager-activation">eager activation</dfn>.</p>
 <p>Activation comes with two rules:</p>
 <ul>
 <li>Activation changes <code>epoch</code> and <strong>nothing else</strong>. The phase <code>Busy</code> and the counter are kept, because the old request may still be running.</li>
-<li>The outcome of an old request is still recorded after a newer epoch is activated. If epoch 8 is active and the request of epoch 7 finishes, the old leader records the outcome. This step must not compare with the current epoch, or the resource record of the old request could never leave <code>Busy</code>. A real resource record stores the epoch and number of the request, and the completion is compared with those. In the model, <code>requestCompletes</code> has no epoch check for this reason.</li>
+<li>The outcome of a request granted under an older epoch is still recorded after a newer epoch is activated. If epoch 8 is active and the request of epoch 7 finishes, its outcome is a fact about the provider, not a new decision of the old leadership, so the rule of lesson 12, reject an older epoch, does not apply to it. The step that records the outcome must not compare with the current epoch, or the resource record of the old request could never leave <code>Busy</code>. A real resource record stores the epoch and token of the running request, and the completion must match those. Whoever learns the outcome may record it: the old leader if it is still running, or the new leader, which finds the resource record <code>Busy</code> and has to find out what happened to the request (lessons 21 and 23 show ways). In the model, <code>requestCompletes</code> is a step of the database alone and has no epoch check for this reason.</li>
 </ul>
+<p>Only the coordination service issues epochs. The database trusts an epoch because it came from there, and the function <code>answer</code> assumes that an epoch belongs to one leadership. The invariant <code>onlyIssuedEpochs</code> of exercise 17.4 states the first half: the resource record never holds an epoch that the coordination service has not issued. The model also has the invariant <code>epochHasOneHolder</code>, which states the second half: no two service instances hold the same epoch.</p>
 <section class="exercise"><h3>Exercise 17.4: Activation rules</h3><ol>
-<li><p>Open <code>exercises/17/gate.qnt</code> and complete <code>serviceActivates</code>, <code>grantInGap</code> and <code>onlyIssuedEpochs</code>.</p>
+<li><p>Open <code>exercises/17/gate.qnt</code> and complete three definitions:</p>
+<ul>
+<li>the action <code>serviceActivates(p)</code>: service instance <code>p</code> registers its epoch in the resource record, following the two rules above;</li>
+<li>the observation <code>grantInGap</code>: the latest token went to a service instance whose epoch was already older than the newest epoch of the coordination service at the moment of the grant. The function <code>grant</code> records both epochs, in <code>database.lastGrantEpoch</code> and <code>database.grantLeaseEpoch</code>;</li>
+<li>the invariant <code>onlyIssuedEpochs</code>: the resource record never holds an epoch that the coordination service has not issued.</li>
+</ul>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 17.4
@@ -264,10 +275,11 @@
 </code></pre>
 <p><strong>Expected:</strong> either <code>[ok] No violation found</code>, or <code>[violation] Found an issue</code> with a counterexample. Compare with exercises 17.1 and 17.2.</p>
 </li>
-<li><p>A service instance that hears <code>StaleLeader</code> could instead give itself the next epoch, register it and carry on. It needs no round trip to the coordination service, and the database accepts its requests again. The step <code>selfPromoteStep</code> adds this action, <code>serviceSelfPromotes</code>. Predict whether <code>onlyIssuedEpochs</code> holds with it, then check:</p>
+<li><p>A service instance that hears <code>StaleLeader</code> could instead give itself the next epoch, register it and carry on. It needs no round trip to the coordination service, and the database accepts its requests again. The step <code>selfPromoteStep</code> adds this action, <code>serviceSelfPromotes</code>. Predict whether <code>onlyIssuedEpochs</code> and <code>epochHasOneHolder</code> hold with it, then check both:</p>
 <pre><code class="language-bash">quint verify exercises/17/gate.qnt --backend=tlc --invariant=onlyIssuedEpochs --step=selfPromoteStep
+quint verify exercises/17/gate.qnt --backend=tlc --invariant=epochHasOneHolder --step=selfPromoteStep
 </code></pre>
-<p><strong>Expected:</strong> either <code>[ok] No violation found</code>, or <code>[violation] Found an issue</code> with a counterexample. If TLC prints a counterexample, compare the epoch of the resource record in the last state with the newest epoch that the coordination service has issued.</p>
+<p><strong>Expected:</strong> for each command, either <code>[ok] No violation found</code>, or <code>[violation] Found an issue</code> with a counterexample. If TLC prints a counterexample, compare the epoch of the resource record and the epochs of the service instances in the last state with the newest epoch that the coordination service has issued.</p>
 </li>
 </ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
@@ -285,11 +297,7 @@
   },
 }
 
-observation grantInGap = and {
-  database.record.phase == Busy,
-  ServiceInstances.exists(p =&gt;
-    p == database.grantedTo and instances.get(p).localEpoch &lt; coordination.leaseEpoch),
-}
+observation grantInGap = database.lastGrantEpoch &lt; database.grantLeaseEpoch
 
 invariant onlyIssuedEpochs = database.record.epoch &lt;= coordination.leaseEpoch
 </code></pre>
@@ -300,18 +308,19 @@ invariant onlyIssuedEpochs = database.record.epoch &lt;= coordination.leaseEpoch
 }
 </code></pre>
 <p>The spread copies <code>counter</code> and <code>phase</code>, so a <code>Busy</code> resource record stays <code>Busy</code> while the old request may still be running.</p>
-<p><strong><code>grantInGap</code>.</strong> It describes the window between acquisition and activation. TLC reports <code>[observed]</code>. Here is a sequence that reaches it (TLC may print another):</p>
+<p><strong><code>grantInGap</code>.</strong> It describes the window between acquisition and activation. TLC reports <code>[observed]</code>. One trace that TLC prints (other runs can differ):</p>
 <ol>
-<li>Service instance 1 acquires the lease with epoch 1 (<code>instanceRequestsLease(1)</code>).</li>
-<li>Service instance 1 registers epoch 1 in the resource record (<code>serviceActivates(1)</code>).</li>
-<li>The lease of service instance 1 expires (<code>leaseExpires</code>).</li>
-<li>Service instance 2 acquires the lease with epoch 2 (<code>instanceRequestsLease(2)</code>).</li>
-<li>Service instance 1 asks for a token (<code>serviceRequestsToken(1)</code>). Service instance 2 has not registered epoch 2 yet, so the resource record still has epoch 1 and grants service instance 1 a token.</li>
+<li>Service instance 2 acquires the lease with epoch 1 (<code>instanceRequestsLease(2)</code>).</li>
+<li>The lease of service instance 2 expires (<code>leaseExpires</code>).</li>
+<li>Service instance 2 registers epoch 1 in the resource record (<code>serviceActivates(2)</code>).</li>
+<li>Service instance 1 acquires the lease with epoch 2 (<code>instanceRequestsLease(1)</code>).</li>
+<li>Service instance 2 asks for a token (<code>serviceRequestsToken(2)</code>). Service instance 1 has not registered epoch 2 yet, so the resource record still has epoch 1 and grants service instance 2 a token.</li>
 </ol>
-<p>The outcome: the resource record is <code>Busy</code>, and its token holder has epoch 1 while the coordination service is at epoch 2. Until the new leader registers, the old leader can still get permissions. Eager activation shortens this window, but neither eager nor lazy activation closes it. The phase <code>Busy</code> still ensures that at most one request is in progress, even when the old leader gets the token. The <code>exists</code> form never looks up <code>instances</code> for <code>grantedTo == 0</code>, which is not a key of the map.</p>
+<p>The outcome: the token went to epoch 1 while the coordination service was already at epoch 2. Until the new leader registers, the old leader can still get permissions. Eager activation shortens this window, but neither eager nor lazy activation closes it. The phase <code>Busy</code> still ensures that at most one request is in progress, even when the old leader gets the token.</p>
+<p><strong>Why the observation compares epochs recorded at the grant.</strong> A test of the current state cannot tell a grant in the gap from a legitimate one. If service instance 1 gets its token with epoch 1 while it still holds the lease, and the lease then moves to service instance 2 with epoch 2, the state shows a <code>Busy</code> resource record whose token holder has epoch 1 and a coordination service at epoch 2, exactly as after a grant in the gap. The difference is the moment of the grant, so <code>grant</code> records the newest epoch of the coordination service at that moment. The test &quot;grantInGap is precise&quot; in <code>./check 17.4</code> runs both sequences.</p>
 <p><strong><code>onlyIssuedEpochs</code>.</strong> The resource record may lag behind the coordination service, because activation happens after <code>instanceRequestsLease</code>. So the invariant uses <code>&lt;=</code>. With <code>==</code> it would fail after the first <code>instanceRequestsLease</code>. In plain English, the resource record never holds an epoch that the coordination service has not issued.</p>
 <p><strong>The full design and <code>noStaleGrant</code>.</strong> TLC reports <code>[ok]</code>. A service instance gets a token only for the epoch that the resource record holds, and the resource record&#39;s epoch only grows. Once a newer leader has registered its epoch and got a token, every older leader hears <code>StaleLeader</code>. In the gap before the registration, an old leader can still get a token, but no newer leader has got one yet, so <code>noStaleGrant</code> still holds. That is the case <code>grantInGap</code> describes.</p>
-<p><strong>What TLC finds for <code>selfPromoteStep</code>.</strong> TLC reports <code>[violation]</code> for <code>onlyIssuedEpochs</code>. One trace that TLC prints (other runs can differ):</p>
+<p><strong>What TLC finds for <code>selfPromoteStep</code>.</strong> TLC reports <code>[violation]</code> for both invariants. One trace that TLC prints for <code>onlyIssuedEpochs</code> (other runs can differ):</p>
 <ol>
 <li>Service instance 1 acquires the lease with epoch 1 (<code>instanceRequestsLease(1)</code>).</li>
 <li>The lease expires (<code>leaseExpires</code>).</li>
@@ -319,19 +328,27 @@ invariant onlyIssuedEpochs = database.record.epoch &lt;= coordination.leaseEpoch
 <li>Service instance 2 registers epoch 2 in the resource record (<code>serviceActivates(2)</code>).</li>
 <li>Service instance 1 promotes itself (<code>serviceSelfPromotes(1)</code>): it is at epoch 1, below the resource record&#39;s epoch 2 (the <code>StaleLeader</code> case), and writes epoch 3 into its own memory and into the resource record.</li>
 </ol>
-<p>The coordination service is still at epoch 2. After <code>leaseExpires</code>, the next <code>instanceRequestsLease</code> issues epoch 3 again. Now two service instances hold epoch 3, and the function <code>answer</code> cannot tell them apart. So a service instance that receives <code>StaleLeader</code> must never create a higher epoch itself: only the coordination service issues epochs.</p>
+<p>The coordination service is still at epoch 2, and the resource record holds epoch 3. One trace that TLC prints for <code>epochHasOneHolder</code> (other runs can differ) shows the damage:</p>
+<ol>
+<li>Service instance 2 acquires the lease with epoch 1, the lease expires, and service instance 1 acquires it with epoch 2 (<code>instanceRequestsLease(2)</code>, <code>leaseExpires</code>, <code>instanceRequestsLease(1)</code>).</li>
+<li>Service instance 1 registers epoch 2 (<code>serviceActivates(1)</code>).</li>
+<li>The lease expires, and service instance 1 acquires it again, with epoch 3 (<code>leaseExpires</code>, <code>instanceRequestsLease(1)</code>).</li>
+<li>Service instance 2, at epoch 1, hears <code>StaleLeader</code> and promotes itself to the resource record&#39;s epoch plus one, epoch 3 (<code>serviceSelfPromotes(2)</code>).</li>
+</ol>
+<p>Now two service instances hold epoch 3, and the function <code>answer</code> cannot tell them apart: whichever registers it first, the database grants the other one too. The invariant <code>noStaleGrant</code> does not catch this (with <code>selfPromoteStep</code> TLC reports <code>[ok]</code> for it), because a self-promoted service instance has the highest epoch, and its grants look like those of a newer leader. So a service instance that receives <code>StaleLeader</code> must never create a higher epoch itself: only the coordination service issues epochs.</p>
 </details></section>
 
 
 
 <h2>So what should you do?</h2>
 <ul>
-<li>Let the database grant every request, in one transaction that compares the epoch first and the phase second. A unique counter alone lets an old leader get the newest token.</li>
+<li>Let the database grant every request, in one transaction that compares the epoch first and the phase second. A unique counter alone lets an old leader get the newest token, and <code>Busy</code> alone lets it act on a decision made before the handover.</li>
 <li>Register the epoch of a new leader in the resource record. Eager activation shortens the window in which the old leader can still get a token, and <code>Busy</code> keeps that token from overlapping with another request.</li>
 <li>On <code>StaleLeader</code>, stop leading and raise an alert that a request from an old epoch was rejected. Never give yourself a higher epoch: only the coordination service issues epochs.</li>
-<li>Compare the completion of an old request with the epoch and number stored for that request. A comparison with the current epoch would keep the resource record <code>Busy</code> forever.</li>
+<li>Compare the completion of an old request with the epoch and token stored for that request, whoever reports it. A comparison with the current epoch would keep the resource record <code>Busy</code> forever.</li>
+<li>Remember what the database cannot see: a request that left before the handover. Lesson 18 deals with it.</li>
 </ul>
-<div class="quiz"><p><strong>Epoch 8 is active. The request of epoch 7 finishes. Who may record that?</strong></p><button type="button">Nobody at all</button><button type="button" data-ok>The old leader</button><button type="button">The new leader</button><p class="why" role="status">Completion must not compare with the current epoch, or the resource record could never be released. Store the epoch and number of the request with the resource record, and compare with those.</p></div>
+<div class="quiz"><p><strong>Epoch 8 is active. The request of epoch 7 finishes. Its completion must match:</strong></p><button type="button">The current epoch</button><button type="button" data-ok>The request&#39;s token</button><button type="button">Nothing at all</button><p class="why" role="status">A completion compared with the current epoch 8 is refused, so the resource record would stay <code>Busy</code> forever. A completion that matches nothing could close a newer request. The resource record stores the epoch and token of the running request, and the completion must match those, whether the old leader or the new one reports it.</p></div>
 
 
 
