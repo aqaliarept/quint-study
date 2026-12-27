@@ -61,7 +61,7 @@
 <td><code>created</code>: the resources that it made</td>
 </tr>
 </tbody></table></div>
-<p>Each action is one event at one part of the system. It changes the variable of that part, and the variable <code>network</code> when the part sends or receives a message. Let&#39;s say the service sends request <code>t</code>. That action changes the service and the network:</p>
+<p>Each action is one event at one part of the system. It changes the variable of that part, and the variable <code>network</code> when the part sends or receives a message. When the service sends request <code>t</code>, the action changes the service and the network:</p>
 <pre><code class="language-quint">database&#39; = database,
 service&#39; = { ready: service.ready.exclude(Set(t)) },
 network&#39; = {
@@ -142,7 +142,7 @@ provider&#39; = provider,
 var msgs: Set[Msg]
 </code></pre>
 <p>We split that set by message type: <code>network.inFlight</code> holds the create requests and <code>network.ok</code> the success replies, and lesson 7 adds <code>network.failed</code> for refusals. The tokens in <code>service.ready</code> are in the memory of the service, and the network does not hold them. The split needs only sets of numbers; types like <code>Msg</code> come in lesson 16. Both forms describe the same states.</p>
-<p>Many published specs keep a message after it is received, which also models duplicate delivery. In our models the receiving action usually removes it, so that each model decides whether a message can arrive again. Lesson 7 keeps a refusal after it is read, so the same refusal can be delivered twice. <a href="0023-idempotency.html">Lesson 23</a>, section <em>Optional: a network that keeps messages</em>, keeps every message.</p>
+<p>Many published specs keep a message after it is received, which also models duplicate delivery. In our models the receiving action usually removes it, so that each model decides whether a message can arrive again. Lesson 7 keeps a refusal after it is read, so the same refusal can be delivered twice. The model of lesson 23, section <em>Optional: a network that keeps messages</em>, keeps every message.</p>
 </aside>
 
 
@@ -187,7 +187,7 @@ var msgs: Set[Msg]
 <h3>Steps that no real system can take</h3>
 <p>The provider and the database are separate systems, and no transaction spans both. A step that changes <code>provider</code> together with <code>database</code> or <code>service</code> therefore assumes something that the real system cannot do. The models of lessons 1 and 2 have such a step: their <code>providerCreates</code> sets the phase <code>Created</code> in the resource record and increases <code>created</code> at the provider at once. The model that exercise 6.2 starts from has one too, <code>serviceCallsProvider</code>. The split models of this lesson have none.</p>
 <h3>What the service can read</h3>
-<p>The value <code>provider.created</code> counts the resources that exist at the provider. The real service cannot read it; it learns about the provider only from replies. So no guard of an action of the service reads <code>provider.created</code>, and only invariants use it (the comment <code>never used in a guard</code> in lesson 4 states the same rule). Lesson 21 adds one exception: an action that stands for an explicit query to the provider may read what that query returns.</p>
+<p>The value <code>provider.created</code> counts the resources that exist at the provider. The real service cannot read it; it learns about the provider only from replies. So no guard of an action of the service reads <code>provider.created</code>, and only invariants use it. Lesson 21 adds one exception: an action that stands for an explicit query to the provider may read what that query returns.</p>
 <p>We make these assumptions in the models of this lesson:</p>
 <ul>
 <li>one resource, so one resource record;</li>
@@ -198,7 +198,7 @@ var msgs: Set[Msg]
 <li>the database issues at most 3 tokens in exercise 6.1 and at most 2 in exercise 6.2, so that the model has finitely many states.</li>
 </ul>
 <h2>Moving a token from stage to stage</h2>
-<p>Let&#39;s build the stages first, without any faults, and check that a token is never in two places at once.</p>
+<p>We build the stages first, without any faults, and check that a token is never in two places at once.</p>
 <section class="exercise"><h3>Exercise 6.1: Token transitions</h3><p>In <code>exercises/06/soup.qnt</code> the state has the variables <code>database</code>, <code>service</code>, <code>network</code> and <code>provider</code> of the table above.</p>
 <div class="scroll"><table>
 <thead>
@@ -320,7 +320,7 @@ invariant singleUse = and {
 <li><p>Check every reachable state again:</p>
 <pre><code class="language-bash">quint verify exercises/06/atomic.qnt --backend=tlc --invariant=noDuplicateResource
 </code></pre>
-<p><strong>Expected after the split:</strong> a violation: <code>[violation] Found an issue</code> and a counterexample of about 9 states whose last state has <code>provider = [created |-&gt; 2]</code>. If it still prints <code>[ok] No violation found</code>, <code>serviceCallsProvider</code> is still in <code>step</code>, or one of the three new actions is missing from it.</p>
+<p><strong>Expected after the split:</strong> a violation: <code>[violation] Found an issue</code> and a counterexample of about 8 states whose last state has <code>provider = [created |-&gt; 2]</code>. If it still prints <code>[ok] No violation found</code>, <code>serviceCallsProvider</code> is still in <code>step</code>, or one of the three new actions is missing from it.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 6.2
@@ -374,23 +374,23 @@ action step = {
 <p><strong>Why the atomic model passes.</strong> The action <code>serviceCallsProvider</code> increments <code>provider.created</code> and sets <code>database.phase</code> to <code>Created</code> in the same step. No action leaves <code>Created</code>, so <code>provider.created</code> never exceeds 1. TLC reports <code>[ok]</code>.</p>
 <p><strong>Why the split model fails.</strong> The action <code>timeoutFiresAndResets</code> clears only <code>service.ready</code>. A token that was already sent is in <code>network.inFlight</code> or <code>network.ok</code>, and <code>providerCreates</code> for it stays enabled after the reset. TLC prints a counterexample of about 7 steps. Here is one of them:</p>
 <ol>
-<li><code>serviceReserves</code></li>
-<li><code>serviceSends(1)</code></li>
-<li><code>providerCreates(1)</code></li>
-<li><code>timeoutFiresAndResets</code></li>
-<li><code>serviceReserves</code></li>
-<li><code>serviceSends(2)</code></li>
-<li><code>providerCreates(2)</code>, ending with <code>provider = [created |-&gt; 2]</code></li>
+<li>The service reserves the resource record and gets token 1 (<code>serviceReserves</code>).</li>
+<li>The service sends request 1 (<code>serviceSends(1)</code>).</li>
+<li>The provider creates the resource (<code>providerCreates(1)</code>).</li>
+<li>Only then does the timeout fire, and the service resets the resource record (<code>timeoutFiresAndResets</code>).</li>
+<li>The service reserves the resource record again and gets token 2 (<code>serviceReserves</code>).</li>
+<li>The service sends a second request (<code>serviceSends(2)</code>).</li>
+<li>The provider creates a second resource (<code>providerCreates(2)</code>), and the last state has <code>provider = [created |-&gt; 2]</code>.</li>
 </ol>
-<p>In words: the service sends request 1, the provider creates the resource, and only then does the timeout fire. The service resets, reserves token 2 and sends a second request, and the provider creates a second resource. The order and length differ between runs, but every counterexample ends with two resources.</p>
+<p>The provider now holds two resources for one resource record. The order and length differ between runs, but every counterexample ends with two resources.</p>
 <p>The protocol had this bug from the start. The atomic model could not represent it, because in that model no timeout can happen between sending and creating.</p>
 <p><strong>What the check tests.</strong> After the action <code>serviceReserves</code>, the actions <code>serviceSends(1)</code>, <code>providerCreates(1)</code> and <code>serviceReadsSuccess(1)</code> must be three separate steps with the expected intermediate states. After <code>serviceSends(1)</code>, <code>timeoutFiresAndResets</code> must still leave token 1 in <code>network.inFlight</code>. The command <code>quint run</code> must find a state with <code>provider.created &gt; 1</code>.</p>
 </details></section>
 
 
 
-
-
+<h2>So what should you do?</h2>
+<p>When you model a call to another system, give each event its own action: the send, the work at the other end, and the reading of the reply. Merge two effects into one action only when nothing can happen between them in the real system, as within one database transaction. Then check that no step of the model changes the provider together with the database or the service, and that no guard of an action of the service reads <code>provider.created</code>. A reset after a timeout must then account for the requests that were already sent: in exercise 6.2 they stay in <code>network.inFlight</code> or <code>network.ok</code>, and the provider can still create a resource for them.</p>
 <div class="quiz"><p><strong>When may two effects share one action?</strong></p><button type="button" data-ok>Nothing can interleave them</button><button type="button">They share one function</button><button type="button">They usually finish quickly</button><p class="why" role="status">A single database transaction qualifies. A database write plus an HTTP call never does.</p></div>
 
 
