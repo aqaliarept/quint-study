@@ -11,8 +11,10 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 4 of 27</p>
 <h1>Runs: writing scenario tests</h1>
 <p><em>After this lesson you can write protocol scenarios as tests, and step through a model in the REPL.</em></p>
-<p>Random simulation finds executions you did not anticipate. A <dfn id="term-run">run</dfn> checks one specific execution you already know, such as a sequence diagram from a design review. It is written with the keyword <code>run</code>, and the course also calls it a <dfn id="term-scenario-test">scenario test</dfn>.</p>
-<aside class="example"><p class="example-title">Example: A test for the lock</p><pre><code class="language-quint">run lockTest =
+<h2>Checking a scenario you already know</h2>
+<p>Random simulation and model checking find executions that you did not anticipate. Often, though, you already have a particular execution in mind: a sequence diagram from a design review, or the trace of a bug that you fixed last week. You want to check that this exact sequence of steps is possible, and that it ends in the state you expect. For that, Quint has the <dfn id="term-run">run</dfn>, written with the keyword <code>run</code>. We also call it a <dfn id="term-scenario-test">scenario test</dfn>.</p>
+<aside class="example"><p class="example-title">Example: A test for the lock</p><p>Let&#39;s say we want to check, for the lock of lesson 1, that you can acquire it and release it once, but not release it a second time. You write:</p>
+<pre><code class="language-quint">run lockTest =
   init
     .then(acquire)
     .expect(phase == Held)     // check the state here
@@ -23,13 +25,14 @@
 
 
 
+<p>Here is what each part does:</p>
 <ul>
-<li><code>.then(a)</code> takes a step. If <code>a</code> is disabled, the test fails.</li>
-<li><code>.expect(p)</code> checks the state just reached.</li>
-<li><code>a.fail()</code> succeeds when <code>a</code> is <strong>disabled</strong>. It sets no next state, so put it last.</li>
-<li><code>quint test</code> only runs definitions whose names end in <code>Test</code>.</li>
+<li>The call <code>.then(a)</code> takes a step. If <code>a</code> is disabled, the test fails.</li>
+<li>The call <code>.expect(p)</code> checks the state just reached.</li>
+<li>The expression <code>a.fail()</code> succeeds when <code>a</code> is <strong>disabled</strong>. It sets no next state, so put it last.</li>
+<li>The command <code>quint test</code> only runs definitions whose names end in <code>Test</code>.</li>
 </ul>
-<p>Tests go in a separate file. Its first line makes the definitions of the model usable in the test file; lesson 11 explains this line, an import, in detail:</p>
+<p>You put tests in a separate file. Its first line makes the definitions of the model usable in the test file; lesson 11 explains this line, an import, in detail:</p>
 <pre><code class="language-quint">module lockTest { import lock.* from &quot;./lock&quot;  /* runs */ }
 </code></pre>
 <h2>Recall</h2>
@@ -38,7 +41,7 @@
 
 
 <h2>Exercises</h2>
-<p><strong>The model.</strong> Both exercises use <code>exercises/04/gateway.qnt</code>. It models the same protocol as the repaired model of lesson 2, with the request and the reply as two variables of their own. The variable <code>inFlight</code> is true while a request is on its way to the provider and can still take effect, also after the timeout. The variable <code>replied</code> is true while a success reply is on its way to a service instance.</p>
+<p><strong>The model.</strong> Both exercises use <code>exercises/04/gateway.qnt</code>. It models the same protocol as the repaired model of lesson 2, but this time the request and the reply are two variables of their own. The variable <code>inFlight</code> is true while a request is on its way to the provider and can still take effect, also after the timeout. The variable <code>replied</code> is true while a success reply is on its way to a service instance.</p>
 <figure class="fsm map"><svg viewBox="0 0 720 210" role="img" aria-label="The parts of the system in lesson 4: a service instance, the database and the provider, with the request and the reply as state"><defs><marker id="map1-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map1-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map1-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="e " d="M188.1,110.0 L284.8,79.1" marker-end="url(#map1-a)"/><path class="e new" d="M196.0,125.0 L535.0,125.0" marker-end="url(#map1-n)"/><path class="e new" d="M535.0,145.0 L196.0,145.0" marker-end="url(#map1-n)"/><g class="n part "><rect x="24" y="110" width="172" height="50" rx="8"/><text class="name" x="110" y="131" text-anchor="middle">Service</text><text class="sub" x="110" y="148" text-anchor="middle">the program we model</text></g><g class="n part "><rect x="284.8" y="15.5" width="150.4" height="79" rx="8"/><text class="name" x="360" y="36.5" text-anchor="middle">Database</text><text class="sub" x="360" y="53.5" text-anchor="middle">survives restarts</text><path class="sep" d="M292.8,61.5 L427.20000000000005,61.5"/><text class="item " x="298.8" y="76.5">record: phase</text></g><g class="n part "><rect x="535" y="95.5" width="130" height="79" rx="8"/><text class="name" x="600" y="116.5" text-anchor="middle">Provider</text><text class="sub" x="600" y="133.5" text-anchor="middle">the cloud API</text><path class="sep" d="M543,141.5 L657,141.5"/><text class="item " x="549" y="156.5">created</text></g><text class="lbl " x="214.5" y="68.5" text-anchor="middle"><tspan x="214.5" dy="0">reserve, timeout,</tspan><tspan x="214.5" dy="15">confirm</tspan></text><text class="lbl new" x="365.5" y="118.0" text-anchor="middle"><tspan x="365.5" dy="0">request: inFlight</tspan></text><text class="lbl new" x="365.5" y="168.0" text-anchor="middle"><tspan x="365.5" dy="0">reply: replied</tspan></text></svg><figcaption><strong>The parts of the system, lesson 4.</strong> New in colour: the request on its way to the provider (<code>inFlight</code>) and the success reply on its way back to the service (<code>replied</code>). The model keeps them as two flags. Lesson 6 makes the network a part of its own, which holds them.</figcaption></figure>
 
 
@@ -81,7 +84,7 @@ run lateEffectTest =
 
 run noRetryTest = init.then(serviceReserves).then(timeoutFires).then(serviceReserves.fail())
 </code></pre>
-<p><strong>Idea.</strong> Each test performs the steps named in its comment and then checks the state with <code>.expect</code>, or checks with <code>.fail()</code> that the next step is disabled. <code>lateEffectTest</code> works because <code>timeoutFires</code> keeps <code>inFlight</code> true, so <code>providerCreates</code> is still enabled after the timeout. <code>noRetryTest</code> works because <code>serviceReserves</code> requires <code>Idle</code>, and <code>timeoutFires</code> moves the phase to <code>Unknown</code>.</p>
+<p><strong>Idea.</strong> Each test performs the steps named in its comment and then checks the state with <code>.expect</code>, or checks with <code>.fail()</code> that the next step is disabled. The test <code>lateEffectTest</code> works because <code>timeoutFires</code> keeps <code>inFlight</code> true, so <code>providerCreates</code> is still enabled after the timeout. The test <code>noRetryTest</code> works because <code>serviceReserves</code> requires <code>Idle</code>, and <code>timeoutFires</code> moves the phase to <code>Unknown</code>.</p>
 <p><strong>Which test detects which broken version.</strong></p>
 <div class="scroll"><table>
 <thead>
@@ -119,7 +122,7 @@ run noRetryTest = init.then(serviceReserves).then(timeoutFires).then(serviceRese
 
 
 
-<section class="exercise"><h3>Exercise 4.2: Step through the model in the REPL (no checker)</h3><p>The <dfn id="term-repl">REPL</dfn> (read-eval-print loop) is an interactive Quint prompt: you type an expression or an action, and it prints the result. In the REPL you choose which action runs next. Create a resource <em>after</em> the timeout, then confirm it.</p>
+<section class="exercise"><h3>Exercise 4.2: Step through the model in the REPL (no checker)</h3><p>The <dfn id="term-repl">REPL</dfn> (read-eval-print loop) is an interactive Quint prompt: you type an expression or an action, and it prints the result. In the REPL you choose which action runs next. Let&#39;s use it to create a resource <em>after</em> the timeout, and then confirm it.</p>
 <ol>
 <li><p>Start the REPL with the model of <code>gateway.qnt</code> loaded:</p>
 <pre><code class="language-bash">quint -r exercises/04/gateway.qnt::gateway
