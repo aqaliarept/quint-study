@@ -11,17 +11,19 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 15 of 27</p>
 <h1>Durable locks: transaction locks vs committed state</h1>
 <p><em>After this lesson you can explain why a database transaction cannot guard a call to the provider, and replace the transaction lock with a committed Busy state.</em></p>
-<p><strong>Context.</strong> A request for a resource must be sent at most once. While one service instance calls the provider, no other service instance may start a request for the same resource record.</p>
-<p><strong>Problem.</strong> How does a service instance keep the resource record to itself while it calls the provider? The database already keeps the resource record, so the database is the natural place to guard the call.</p>
-<p><strong>Solution 1: a row lock.</strong> Use the database&#39;s <dfn id="term-row-lock">row locks</dfn> to guard the call to the provider. In PostgreSQL each resource record is a row of a table. A row lock is held by one open transaction and keeps other transactions from changing that row:</p>
+<h2>Keeping the resource record to ourselves</h2>
+<p>A request for a resource must be sent at most once. While one service instance calls the provider, no other service instance may start a request for the same resource record. So how does a service instance keep the resource record to itself while it calls the provider? The database already keeps the resource record, so the database is the natural place to guard the call.</p>
+<h3>Solution 1: a row lock</h3>
+<p>Databases have had locks for a long time, so let&#39;s use one. The database&#39;s <dfn id="term-row-lock">row locks</dfn> guards the call to the provider. In PostgreSQL each resource record is a row of a table. A row lock is held by one open transaction and keeps other transactions from changing that row:</p>
 <pre><code>BEGIN
 SELECT ... FOR UPDATE      -- lock the record
 check epoch, call the provider&#39;s API
 UPDATE ... SET state = &#39;done&#39;
 COMMIT                     -- unlock
 </code></pre>
-<p>PostgreSQL releases row locks <a href="https://www.postgresql.org/docs/current/explicit-locking.html">at transaction end</a>, and a transaction also ends when its session ends. A <dfn id="term-session">session</dfn> is one service instance&#39;s connection to the database, and it ends on a crash, a network cut, an idle timeout or a database restart. When a session ends, the server <dfn id="term-rollback">rolls back</dfn> its open transaction, which undoes its changes, and releases its locks.</p>
-<p><strong>The model.</strong> The model in <code>exercises/15/dblock.qnt</code> holds both solutions in one file, with the same state. Exercise 15.1 uses solution 1, and exercise 15.2 adds solution 2:</p>
+<p>This is a familiar pattern, and it looks safe: while the transaction is open, no other service instance can lock the row, so no other service instance can start a request. The question is how long &quot;while the transaction is open&quot; lasts. PostgreSQL releases row locks <a href="https://www.postgresql.org/docs/current/explicit-locking.html">at transaction end</a>, and a transaction also ends when its session ends. A <dfn id="term-session">session</dfn> is one service instance&#39;s connection to the database, and it ends on a crash, a network cut, an idle timeout or a database restart. When a session ends, the server <dfn id="term-rollback">rolls back</dfn> its open transaction, which undoes its changes, and releases its locks.</p>
+<h2>The model</h2>
+<p>The model in <code>exercises/15/dblock.qnt</code> holds both solutions in one file, with the same state. Exercise 15.1 uses solution 1, and exercise 15.2 adds solution 2:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -55,7 +57,8 @@ COMMIT                     -- unlock
 
 
 
-<p><strong>Model assumptions.</strong> The model assumes:</p>
+<p>The property we care about is <code>noDuplicateResource</code>: in plain English, the provider never creates the resource twice.</p>
+<p>The model makes these assumptions:</p>
 <ul>
 <li>one resource, so one resource record;</li>
 <li>two service instances, modelled one by one: <code>instances</code> has an entry for each service instance, and <code>inFlight</code> and <code>ok</code> hold the numbers of the service instances;</li>
@@ -93,20 +96,22 @@ COMMIT                     -- unlock
 <li><code>providerCreates(1)</code>: <code>provider = [created |-&gt; 1]</code></li>
 <li><code>providerCreates(2)</code>: <code>provider = [created |-&gt; 2]</code></li>
 </ol>
+<p>In words: service instance 2 locks the row and sends its request. Its session ends, and the database rolls back the transaction and frees the lock. Service instance 1 now finds an unlocked <code>Idle</code> row, locks it and sends a request of its own. The provider receives both requests and creates the resource twice.</p>
 <p>Other runs can print another order or other service instances. Every trace has <code>sessionEnds</code> between two <code>serviceLocks</code>.</p>
-<p><strong>What the database still knows.</strong> Nothing. The resource record is still <code>Idle</code> after the session ends, because the transaction never committed anything. The lock was the only record of the request, and <code>sessionEnds</code> removed it. The service instance did not notice: the request had already left. Checking <code>connection.isValid()</code> before the call does not help, because the session can end right after the check, as in lesson 12.</p>
+<p><strong>What the database still knows.</strong> Nothing. The resource record is still <code>Idle</code> after the session ends, because the transaction never committed anything. The lock was the only record of the request, and <code>sessionEnds</code> removed it. The service instance did not notice: the request had already left.</p>
+<p>You might think that service instance 2 could check <code>connection.isValid()</code> before the call. Unfortunately the session can end right after the check, as in lesson 12.</p>
 <p>So the claim on the resource record must outlive the session: it must be a committed value.</p>
 </details></section>
 
 
 
 <h2>Solution 2: two short transactions</h2>
-<p><strong>Solution 2.</strong> Commit the claim before the call, and record the outcome in a second transaction:</p>
+<p>If the lock disappears with the session, we need a claim that does not depend on the session. So let&#39;s commit the claim before the call, and record the outcome in a second transaction:</p>
 <pre><code>1.  UPDATE ... SET state = &#39;BUSY&#39; WHERE state = &#39;IDLE&#39;;   COMMIT
 2.  call the provider&#39;s API          -- no lock, no open transaction
 3.  UPDATE ... SET state = &#39;DONE&#39; WHERE ...;              COMMIT
 </code></pre>
-<p>The lock is now a committed <strong>value</strong>. It is not tied to a session, so the end of a session does not remove it. A lock stored this way is a <dfn id="term-durable-lock">durable lock</dfn>.</p>
+<p>The lock is now a committed <strong>value</strong>. It is not tied to a session, so the end of a session does not remove it. A lock stored this way is a <dfn id="term-durable-lock">durable lock</dfn>. Notice also that no transaction is open during the call to the provider. Let&#39;s check whether that is enough.</p>
 <section class="exercise"><h3>Exercise 15.2: Test solution 2</h3><ol>
 <li><p>In <code>exercises/15/dblock.qnt</code>, write the actions <code>serviceReserves</code> and <code>serviceCompletes</code>. The step <code>step</code> uses them.</p>
 </li>
@@ -154,7 +159,7 @@ action serviceCompletes(p) = all {
   provider&#39; = provider,
 }
 </code></pre>
-<p><strong>Idea.</strong> The action <code>serviceReserves</code> has the same guards as <code>serviceLocks</code>. The difference is the update: it writes <code>record: Busy</code> and leaves <code>lockedBy</code> at 0.</p>
+<p><strong>Why it holds.</strong> The action <code>serviceReserves</code> has the same guards as <code>serviceLocks</code>. Only the update differs: it writes <code>record: Busy</code> and leaves <code>lockedBy</code> at 0.</p>
 <ul>
 <li>The action <code>sessionEnds</code> only resets <code>database.lockedBy</code>, so it cannot undo <code>Busy</code>.</li>
 <li>While the resource record is <code>Busy</code>, the guard <code>database.record == Idle</code> blocks every further <code>serviceReserves</code>.</li>
@@ -165,7 +170,8 @@ action serviceCompletes(p) = all {
 
 
 
-<p><strong>Which faults each solution survives.</strong></p>
+<h2>Which faults does each solution survive?</h2>
+<p>The model has one fault, the end of a session. In a real system there are more, and it is worth going through them one by one:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -205,7 +211,7 @@ action serviceCompletes(p) = all {
 <td>lost (lesson 25)</td>
 </tr>
 </tbody></table></div>
-<p><strong>Trade-off.</strong> A lock that is never removed automatically keeps the protocol safe, but it can block the resource forever. Someone has to release it, after checking that no request is <dfn id="term-in-flight">in flight</dfn>, that is, sent and still without a final outcome.</p>
+<p>The committed <code>Busy</code> survives every fault in the table except the loss of a committed write. That safety has a price. A lock that is never removed automatically keeps the protocol safe, but it can block the resource forever. Someone has to release it, after checking that no request is <dfn id="term-in-flight">in flight</dfn>, that is, sent and still without a final outcome.</p>
 <div class="quiz"><p><strong>When must <code>Busy</code> be committed?</strong></p><button type="button" data-ok>Before the request leaves</button><button type="button">Along with the reply</button><button type="button">After the request succeeds</button><p class="why" role="status">Any other order allows a moment in which a request is in progress and the database has no record of it.</p></div>
 
 
