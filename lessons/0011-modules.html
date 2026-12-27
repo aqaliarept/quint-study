@@ -11,10 +11,11 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 11 of 27</p>
 <h1>Modules and imports</h1>
 <p><em>After this lesson you can split a model into modules, combine components that own variables, and keep tests in their own module.</em></p>
-<p>A <dfn id="term-module">module</dfn> is a named group of definitions. It is written with the keyword <code>module</code>, a name, and the definitions between braces. So far every model was one module in one file. Real Quint projects split a model into several modules: a module for shared types, one module per component, separate modules for tests. The Malachite consensus specification, for example, keeps its types, its protocol logic, its state machine and its tests in separate files. From lesson 12 on, the course models are split in the same way.</p>
-<p>The examples use a small delivery model with three parcels, a depot and a courier with a van.</p>
+<p>So far every model in this course was one module in one file. That works well while a model is small. As it grows, one file holds the types, the logic of every component and the tests, and it becomes hard to see which part depends on which.</p>
+<p>Real Quint projects therefore split a model into several modules: a module for shared types, one module per component, separate modules for tests. The Malachite consensus specification, for example, keeps its types, its protocol logic, its state machine and its tests in separate files. From lesson 12 on, we split the course models in the same way.</p>
+<p>A <dfn id="term-module">module</dfn> is a named group of definitions. You write it with the keyword <code>module</code>, a name, and the definitions between braces. In the examples we use a small delivery model with three parcels, a depot and a courier with a van.</p>
 <h2>A module per file</h2>
-<p>A file usually holds one module with the same name as the file. The file <code>types.qnt</code> holds the module <code>types</code>:</p>
+<p>A file usually holds one module with the same name as the file. Let&#39;s say we keep the shared values of the delivery model in the file <code>types.qnt</code>. It holds the module <code>types</code>:</p>
 <pre><code class="language-quint">module types {
   pure val Parcels = Set(1, 2, 3)   // the parcel numbers
   pure val VanSize = 2              // how many parcels fit in the van
@@ -22,7 +23,7 @@
 </code></pre>
 <p>The commands <code>quint run</code>, <code>quint test</code> and <code>quint verify</code> use the module that has the name of the file. This module is the <dfn id="term-main-module">main module</dfn>. If no module has that name, Quint stops with the error <code>QNT405</code>: the main module was not found. The option <code>--main</code> names the module to use instead.</p>
 <h2>Importing every name</h2>
-<p>The depot needs <code>Parcels</code>. An <dfn id="term-import">import</dfn> makes the definitions of another module usable in this one. Its file imports every name of the module <code>types</code> from the file <code>types.qnt</code>:</p>
+<p>The depot needs <code>Parcels</code>. To use it there, you write an <dfn id="term-import">import</dfn>, which makes the definitions of another module usable in this one. The file of the depot imports every name of the module <code>types</code> from the file <code>types.qnt</code>:</p>
 <pre><code class="language-quint">module depot {
   import types.* from &quot;./types&quot;
 
@@ -40,17 +41,17 @@
 </code></pre>
 <p>The path after <code>from</code> is relative to the importing file and has no <code>.qnt</code> ending. After the import, <code>Parcels</code> can be used as if it were defined in <code>depot</code>.</p>
 <h2>Importing one name</h2>
-<p>An import can also name a single definition. This is a <dfn id="term-selective-import">selective import</dfn>:</p>
+<p>The courier needs only the size of the van. An import can also name a single definition. This is a <dfn id="term-selective-import">selective import</dfn>:</p>
 <pre><code class="language-quint">import types.VanSize from &quot;./types&quot;
 </code></pre>
 <p>Only <code>VanSize</code> is then visible. A selective import shows at a glance which names a module depends on.</p>
 <h2>Importing under a name</h2>
-<p>The import with <code>as</code> keeps the names of the imported module apart:</p>
+<p>Sooner or later two modules define the same name. The import with <code>as</code> keeps the names of the imported module apart:</p>
 <pre><code class="language-quint">import courier as C from &quot;./courier&quot;
 </code></pre>
 <p>The definitions of <code>courier</code> are then written with the prefix <code>C::</code>, for example <code>C::init</code>, <code>C::take(p)</code> and <code>C::van</code>. This form is needed when two imported modules define the same names. The depot and the courier both define <code>init</code> and <code>stutter</code>, so a module that imports both with <code>.*</code> does not typecheck.</p>
 <h2>Components that own variables</h2>
-<p>The depot owns <code>stock</code>, and the courier owns <code>van</code> and <code>delivered</code>. A module that imports both has all three variables, and every step of that module must assign all three. Each component therefore has an action <code>stutter</code> that keeps its own variables. A step in which only the courier acts combines its action with the depot&#39;s <code>stutter</code>:</p>
+<p>The depot owns <code>stock</code>, and the courier owns <code>van</code> and <code>delivered</code>. A module that imports both has all three variables, and every step of that module must assign all three. The trouble is a step in which only one component acts. So each component has an action <code>stutter</code> that keeps its own variables, and a step in which only the courier acts combines its action with the depot&#39;s <code>stutter</code>:</p>
 <pre><code class="language-quint">module system {
   import types.* from &quot;./types&quot;
   import depot as D from &quot;./depot&quot;
@@ -69,8 +70,8 @@
 </code></pre>
 <p>In the action <code>load</code>, both components act in the same step: the depot hands the parcel over, and the van takes it. Either of them can block the step, because <code>all</code> needs every part to be true.</p>
 <h2>Import a module with variables in one place</h2>
-<p>A module with variables must be imported along one path only.</p>
-<aside class="example"><p class="example-title">Example: The depot imported along two paths</p><p>Suppose the courier also imports the depot to read <code>D::stock</code>, and the system imports both.</p>
+<p>You might want the courier to look at the depot directly, by importing it. Unfortunately a module with variables must be imported along one path only.</p>
+<aside class="example"><p class="example-title">Example: The depot imported along two paths</p><p>Suppose the courier also imports the depot to read <code>D::stock</code>, and the system imports both. Here is what each command does:</p>
 <ul>
 <li><p>The command <code>quint typecheck</code> accepts the model.</p>
 </li>
@@ -86,20 +87,20 @@
 
 
 
-<p>The rule for the course models:</p>
+<p>In the course models we follow this rule:</p>
 <ul>
 <li>A module without variables, such as <code>types</code>, may be imported by any module.</li>
 <li>A module with variables is imported only by the module that combines the components.</li>
 <li>When one component needs a value of another, the combining module passes it as an action parameter.</li>
 </ul>
 <h2>Passing names on</h2>
-<p>Names that a module imports are not visible to the modules that import it. A test module that imports <code>system</code> cannot use <code>Parcels</code>, unless <code>system</code> passes the names on:</p>
+<p>Names that a module imports are not visible to the modules that import it. Let&#39;s say a test module imports <code>system</code> and wants to use <code>Parcels</code>. It cannot, unless <code>system</code> passes the names on:</p>
 <pre><code class="language-quint">import types.* from &quot;./types&quot;
 export types.*
 </code></pre>
 <p>The line with <code>export</code> makes every name of <code>types</code> part of <code>system</code> for any module that imports <code>system</code>. Large specifications use this to build layers: the CometBFT mempool specification has the layers <code>p2p</code>, <code>mempool</code> and <code>flood</code>, and each layer exports the one below it.</p>
 <h2>Several modules in one file</h2>
-<p>A file may hold more than one module. A module defined in the same file is imported without <code>from</code>:</p>
+<p>A file may hold more than one module, which is handy for a model and its tests. You import a module defined in the same file without <code>from</code>:</p>
 <pre><code class="language-quint">module systemTest {
   import system.*
 
@@ -154,8 +155,8 @@ export types.*
 <td>27</td>
 </tr>
 </tbody></table></div>
-<h2>Exercises</h2>
-<p>The files in <code>exercises/11/</code> hold the delivery model of this lesson. The modules <code>types</code> and <code>depot</code> are complete.</p>
+<h2>Building the delivery model</h2>
+<p>Now let&#39;s build the delivery model ourselves. The files in <code>exercises/11/</code> hold it, and the modules <code>types</code> and <code>depot</code> are complete. We start with the courier, then combine it with the depot, and finally put the tests in a module of their own.</p>
 <section class="exercise"><h3>Exercise 11.1: Import one name</h3><ol>
 <li><p>Open <code>exercises/11/courier.qnt</code> and complete three parts:</p>
 <ul>
