@@ -11,17 +11,18 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 1 of 27</p>
 <h1>Modeling a protocol as a state machine</h1>
 <p><em>After this lesson you can write a small state machine in Quint, run it, and check every state it can reach.</em></p>
-<p><strong>What Quint is.</strong> Quint is a language for specifying and checking distributed protocols: consensus algorithms, replication, leader election, and protocols such as the provisioning protocol of this course. In such a protocol several components act at the same time, and any of them can crash or lose a message at any moment. A bug can need a rare order of events, which tests seldom produce and which can still happen in production. Teams that build these protocols write a Quint model of the protocol and let the tools search all orders of events for one that breaks it. Published examples are the specifications of the Malachite and ChonkyBFT consensus protocols and of the CometBFT mempool (lesson 11).</p>
-<p>Quint uses the logic of TLA+, Leslie Lamport&#39;s language for the same purpose, with a syntax close to a programming language. A model describes the system&#39;s <dfn id="term-state">state</dfn>: the values it stores at one moment. It also describes the allowed <dfn id="term-transition">transitions</dfn>: the changes from one state to the next. The tools check the model against the <dfn id="term-property">properties</dfn> you require, which are conditions that the system must satisfy.</p>
-<p>The tools work in two ways. A <dfn id="term-simulation">simulation</dfn> (<code>quint run</code>) runs random executions of the model. <dfn id="term-model-checking">Model checking</dfn> (<code>quint verify</code>) visits every <dfn id="term-reachable-state">reachable state</dfn>. A reachable state is a state that some sequence of transitions leads to from the start. When model checking finds no violation, the property holds in every state of that model. This is a proof for the sizes that the model fixes, for example two service instances and three requests, and not for every size.</p>
+<h2>Why write a model at all?</h2>
+<p>Quint is a language for specifying and checking distributed protocols: consensus algorithms, replication, leader election, and protocols such as the provisioning protocol we build in this course. In such a protocol several components act at the same time, and any of them can crash or lose a message at any moment. A bug can need a rare order of events. Tests seldom produce that order, and it can still happen in production. Teams that build these protocols therefore write a Quint model of the protocol and let the tools search all orders of events for one that breaks it. Published examples are the specifications of the Malachite and ChonkyBFT consensus protocols and of the CometBFT mempool (lesson 11).</p>
+<p>Quint uses the logic of TLA+, Leslie Lamport&#39;s language for the same purpose, with a syntax close to a programming language. A model describes the system&#39;s <dfn id="term-state">state</dfn>: the values it stores at one moment. It also describes the allowed <dfn id="term-transition">transitions</dfn>: the changes from one state to the next. The tools then check the model against the <dfn id="term-property">properties</dfn> you require, which are conditions that the system must satisfy.</p>
+<p>The tools work in two ways. A <dfn id="term-simulation">simulation</dfn> (<code>quint run</code>) runs random executions of the model. <dfn id="term-model-checking">Model checking</dfn> (<code>quint verify</code>) visits every <dfn id="term-reachable-state">reachable state</dfn>, that is, every state that some sequence of transitions leads to from the start. When model checking finds no violation, the property holds in every state of that model. Keep in mind what &quot;that model&quot; means: the proof covers the sizes that the model fixes, for example two service instances and three requests, and says nothing about other sizes.</p>
 <h2>The Quint language</h2>
-<p><strong>Structure of a model.</strong> Every Quint model defines three things:</p>
+<p><strong>Structure of a model.</strong> Every Quint model you write defines three things:</p>
 <ul>
 <li><strong>State:</strong> the <dfn id="term-state-variable">state variables</dfn>, the values that the system stores (<code>var</code>).</li>
 <li><dfn id="term-initial-state">Initial state</dfn>: the starting values of the state variables (<code>action init</code>).</li>
 <li><strong>Transitions:</strong> the <dfn id="term-action">actions</dfn> that may change them (<code>action step</code>). An action is one kind of step that the system can take.</li>
 </ul>
-<aside class="example"><p class="example-title">Example: A minimal lock</p><p>A minimal lock, complete:</p>
+<aside class="example"><p class="example-title">Example: A minimal lock</p><p>Let&#39;s say we want to describe a lock that can be free or held, and count how often it was acquired. Here is the complete model:</p>
 <pre><code class="language-quint">module lock {
   type Phase = Free | Held          // the possible values
   var phase: Phase                  // state: what is remembered
@@ -45,14 +46,14 @@
 
 <ul>
 <li>The line <code>phase == Free</code> is a <dfn id="term-guard">guard</dfn>: a condition on the current state that must be true for the action to happen. The line <code>phase&#39; = Held</code> is an <dfn id="term-update">update</dfn>: it sets the value of <code>phase</code> in the next state.</li>
-<li>The line <code>type Phase = Free | Held</code> defines a type with exactly these two values. A typo such as <code>Hled</code> is a compile error. With strings such as <code>&quot;HELD&quot;</code> the typo <code>&quot;HLED&quot;</code> compiles, and a guard that compares with it is never true.</li>
+<li>The line <code>type Phase = Free | Held</code> defines a type with exactly these two values. A typo such as <code>Hled</code> is a compile error. You might think strings would do just as well. Unfortunately, with strings such as <code>&quot;HELD&quot;</code> the typo <code>&quot;HLED&quot;</code> compiles, and a guard that compares with it is never true.</li>
 <li><a href="https://quint.sh/docs/lang#block-conjunctions"><code>all { }</code></a>: every line must hold.</li>
 <li><a href="https://quint.sh/docs/lang#block-disjunctions"><code>any { }</code></a>: one of the listed actions happens, and the model does not specify which. This is how a model covers every schedule.</li>
-<li>Each action must assign <strong>every</strong> variable. For an unchanged variable, write <code>uses&#39; = uses</code>.</li>
+<li>Each action must assign <strong>every</strong> variable. For an unchanged variable, you write <code>uses&#39; = uses</code>.</li>
 </ul>
 <p>A model also states the properties to check. An <dfn id="term-invariant">invariant</dfn> is a property that must hold in every reachable state, for example <code>uses &gt;= 0</code> in the lock.</p>
-<h2>How Quint runs a model</h2>
-<p><strong>An action is a boolean expression.</strong> Quint evaluates it in the current state, and the result is true or false. The rules:</p>
+<h2>How does Quint run a model?</h2>
+<p><strong>An action is a boolean expression.</strong> Quint evaluates an action in the current state, and the result is true or false. The rules:</p>
 <ul>
 <li>A comparison such as <code>phase == Free</code> is true or false, depending on the current state.</li>
 <li>An assignment such as <code>phase&#39; = Held</code> is always true. It also fixes the value of <code>phase</code> in the next state.</li>
@@ -71,12 +72,12 @@
 
 
 <p>In the lock, <code>step = any { acquire, release }</code> lists two actions. In a state where <code>phase</code> is <code>Free</code>, only <code>acquire</code> is true, and where it is <code>Held</code>, only <code>release</code>. When several actions are enabled, the model does not say which one is taken.</p>
-<p><strong>What the tools do with this.</strong> Both tools start from <code>init</code> and take steps, in different ways:</p>
+<p><strong>What the tools do with this.</strong> Both tools start from <code>init</code> and take steps, but they choose the steps differently:</p>
 <ul>
 <li>The command <code>quint run</code> repeats one rule: pick one enabled action at random and take it. The result is one <dfn id="term-trace">trace</dfn>: the sequence of states from the initial state to the last step. By default it produces 10,000 traces of up to 20 steps each (options <code>--max-samples</code> and <code>--max-steps</code>). A trace ends early when no action is enabled. A state that no trace reached is not checked.</li>
-<li>The command <code>quint verify --backend=tlc</code> runs <dfn id="term-tlc">TLC</dfn>, a <dfn id="term-model-checker">model checker</dfn>: a program that visits every reachable state of a model and checks the properties in each one. TLC takes every enabled action in every state it has found. It adds new states to its list and does not explore a state twice. It stops when no new state appears, so it has visited every reachable state once. This works only when the model has finitely many states. The lock does not: <code>uses</code> grows without bound. Lesson 14 deals with this.</li>
+<li>The command <code>quint verify --backend=tlc</code> runs <dfn id="term-tlc">TLC</dfn>, a <dfn id="term-model-checker">model checker</dfn>: a program that visits every reachable state of a model and checks the properties in each one. TLC takes every enabled action in every state it has found. It adds new states to its list and does not explore a state twice. It stops when no new state appears, so it has visited every reachable state once. The trouble is that this works only when the model has finitely many states. The lock does not: <code>uses</code> grows without bound. Lesson 14 deals with this.</li>
 </ul>
-<p>The two diagrams below show a model with six states, s0 to s5. Each arrow is one enabled action.</p>
+<p>To see the difference, let&#39;s look at a model with six states, s0 to s5. In the two diagrams below, each arrow is one enabled action.</p>
 <figure class="fsm"><svg viewBox="0 0 620 270" role="img" aria-label="quint run follows one path per trace"><defs><marker id="fsm1-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="fsm1-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="fsm1-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="e new" d="M129.7,93.0 Q160.0,80.0 190.3,67.0" marker-end="url(#fsm1-n)"/><path class="e skip" d="M129.7,127.0 Q160.0,140.0 190.3,153.0" marker-end="url(#fsm1-a)"/><path class="e skip" d="M272.0,50.0 Q305.0,50.0 338.0,50.0" marker-end="url(#fsm1-a)"/><path class="e new" d="M251.3,67.0 Q305.0,110.0 358.8,153.0" marker-end="url(#fsm1-n)"/><path class="e skip" d="M272.0,170.0 Q305.0,170.0 338.0,170.0" marker-end="url(#fsm1-a)"/><path class="e skip" d="M422.0,66.8 Q455.0,80.0 488.0,93.2" marker-end="url(#fsm1-a)"/><path class="e new" d="M422.0,153.2 Q455.0,140.0 488.0,126.8" marker-end="url(#fsm1-n)"/><path class="e skip" d="M515.6,127.0 Q310.0,370.0 104.4,127.0" marker-end="url(#fsm1-a)"/><path class="e" d="M18,110 L46,110" marker-end="url(#fsm1-a)"/><g class="n new"><rect x="48" y="93" width="84" height="34" rx="8"/><text x="90" y="115" text-anchor="middle">s0</text></g><g class="n new"><rect x="188" y="33" width="84" height="34" rx="8"/><text x="230" y="55" text-anchor="middle">s1</text></g><g class="n skip"><rect x="188" y="153" width="84" height="34" rx="8"/><text x="230" y="175" text-anchor="middle">s2</text></g><g class="n skip"><rect x="338" y="33" width="84" height="34" rx="8"/><text x="380" y="55" text-anchor="middle">s3</text></g><g class="n new"><rect x="338" y="153" width="84" height="34" rx="8"/><text x="380" y="175" text-anchor="middle">s4</text></g><g class="n new"><rect x="488" y="93" width="84" height="34" rx="8"/><text x="530" y="115" text-anchor="middle">s5</text></g><text class="lbl new" x="160.0" y="74.0" text-anchor="middle"><tspan x="160.0" dy="0">1</tspan></text><text class="lbl new" x="305.0" y="104.0" text-anchor="middle"><tspan x="305.0" dy="0">2</tspan></text><text class="lbl new" x="455.0" y="134.0" text-anchor="middle"><tspan x="455.0" dy="0">3</tspan></text></svg><figcaption><strong><code>quint run</code>: one trace.</strong> Each step picks one enabled action, so a trace follows one path, here s0, s1, s4, s5 (green, numbered by step). The dashed states and arrows are not visited by this trace. Other traces may take other paths. States that no trace reaches are not checked.</figcaption></figure>
 
 
@@ -88,23 +89,23 @@
 
 
 <h2>The running example: provisioning</h2>
-<p>The course models a service that creates cloud resources such as VMs, disks and databases. Creating resources on request is called <dfn id="term-provisioning">provisioning</dfn>. Creating one has a cost and side effects, so a duplicate create is a real bug. The model of this lesson records the work on one resource, and each lesson extends it. In lesson 27 it becomes a complete provisioning protocol.</p>
-<p><strong>Why provisioning is hard.</strong> A provisioning service depends on two components that it cannot make reliable.</p>
+<p>Throughout the course we model a service that creates cloud resources such as VMs, disks and databases. Creating resources on request is called <dfn id="term-provisioning">provisioning</dfn>. Creating a resource costs money and has side effects, so a duplicate create is a real bug. The model of this lesson records the work on one resource, and each lesson extends it. In lesson 27 it becomes a complete provisioning protocol.</p>
+<p><strong>Why is provisioning hard?</strong> It sounds simple: you get a request, you call the provider, you record the result. The trouble is that a provisioning service depends on two components that it cannot make reliable.</p>
 <p><em>1. The runtime environment.</em> A <dfn id="term-service-instance">service instance</dfn> is one running copy of the service program, with its own memory. The service runs as several service instances at the same time, for three reasons:</p>
 <ul>
 <li><strong>Availability.</strong> With a single service instance, the service stops whenever that instance crashes, its machine fails, or it is replaced during a deployment. With several service instances, the others continue the work.</li>
 <li><strong>Updates without downtime.</strong> A new version is rolled out one service instance at a time, so service instances of the old and the new version run side by side for a while.</li>
 <li><strong>Load.</strong> One service instance can handle only a limited number of requests. More service instances handle more.</li>
 </ul>
-<p>The price is that several service instances can work on the same resource at the same time, and each of them can fail on its own. Most of this course is about keeping that safe.</p>
-<p>The service instances run on a cloud-native platform such as Kubernetes. Kubernetes runs each service instance in a <dfn id="term-pod">pod</dfn>, its unit for running containers on a machine. The platform itself fails:</p>
+<p>These are good reasons to run several copies. The price is that several service instances can work on the same resource at the same time, and each of them can fail on its own. Most of this course is about keeping that safe.</p>
+<p>The service instances run on a cloud-native platform such as Kubernetes. Kubernetes runs each service instance in a <dfn id="term-pod">pod</dfn>, its unit for running containers on a machine. Unfortunately, the platform itself fails:</p>
 <ul>
 <li>Service instances are restarted, rescheduled or killed at any time, and lose their memory (lessons 7 and 20).</li>
 <li><dfn id="term-leader-election">Leader election</dfn> picks one service instance, the <dfn id="term-leader">leader</dfn>, to do the work. The leader holds a <dfn id="term-lease">lease</dfn>: a lock with an expiry time, which the leader must renew before it expires. A leader that is paused, or cut off from the other service instances by the network, keeps acting after its lease expires. So two service instances can act as leader at once (lessons 9, 12 and 18).</li>
 <li>A service instance whose pod was deleted from the Kubernetes API <a href="https://kubernetes.io/docs/tasks/run-application/force-delete-stateful-set-pod/">may still be running</a> (lesson 9).</li>
 <li>Even the database has limits. A database lock ends when the connection of the service instance that holds it ends (lesson 15), and switching to a copy of the database after a crash can lose recent writes (lesson 25).</li>
 </ul>
-<p><em>2. The cloud provider API.</em> Every create is a network call to a system the service does not control:</p>
+<p><em>2. The cloud provider API.</em> Every create is a network call to a system that the service does not control:</p>
 <ul>
 <li>A timeout or a lost reply does not tell whether the resource was created (lessons 6, 7 and 21).</li>
 <li>A request can still take effect after the service instance that sent it stops waiting for it (lesson 18).</li>
@@ -149,8 +150,9 @@
 
 
 <p>Later lessons add parts to this map: the network as a part of its own (lesson 6), the coordination service that keeps the lease of the leader (lesson 9), the gateway (lesson 18), the operator (lesson 21) and workers (lesson 24).</p>
-<p><strong>Requirement.</strong> A robust provisioning protocol must stay correct when any of these failures happens, in any order, together with the others. Some real systems accept a duplicate resource and remove it later, for example when drift detection finds a resource that no record describes. The protocol in this course does not allow that: it must never create a resource twice, and never lose track of one it created. The number of combinations is too large to check by hand or by testing. The model represents each failure as an action, and model checking checks the invariants against all orders in which the actions can happen.</p>
-<p><strong>Model assumptions.</strong> The conclusions of a model hold for the real system only under its assumptions. The model of exercise 1.1 assumes:</p>
+<p><strong>What we require.</strong> A robust provisioning protocol must stay correct when any of these failures happens, in any order, together with the others. Some real systems accept a duplicate resource and remove it later, for example when drift detection finds a resource that no record describes. The protocol we build does not allow that: it must never create a resource twice, and never lose track of one it created. In plain English, each resource exists at most once at the provider, and the service has a record of every resource that it created.</p>
+<p>The number of combinations is too large to check by hand or by testing. So the model represents each failure as an action, and model checking checks the invariants against all orders in which the actions can happen.</p>
+<p><strong>Model assumptions.</strong> The conclusions of a model hold for the real system only under its assumptions, so we state them every time. The model of exercise 1.1 assumes:</p>
 <ul>
 <li>one resource, so one resource record;</li>
 <li>one service, which keeps running in every trace;</li>
@@ -238,7 +240,7 @@ action providerCreates = all {
   created&#39; = created + 1,
 }
 </code></pre>
-<p><strong>Idea.</strong> Each action has one guard and assigns both variables. <code>serviceReserves</code> changes only the resource record in the database, so <code>created</code> keeps its value. <code>providerCreates</code> is the step in which the provider makes the resource, so it is the only action that increments <code>created</code>.</p>
+<p><strong>Idea.</strong> Each action has one guard and assigns both variables. The action <code>serviceReserves</code> changes only the resource record in the database, so <code>created</code> keeps its value. The action <code>providerCreates</code> is the step in which the provider makes the resource, so it is the only action that increments <code>created</code>.</p>
 <p><strong>What the check tests.</strong> Four scenarios: <code>serviceReserves</code> leads from <code>Idle</code> to <code>Busy</code> with <code>created == 0</code>; <code>providerCreates</code> is disabled in the initial state; <code>serviceReserves</code> then <code>providerCreates</code> ends in <code>Created</code> with <code>created == 1</code>; <code>serviceReserves</code> is disabled in <code>Created</code>. Without the guard <code>phase == Busy</code>, the second scenario fails. Without <code>phase == Idle</code>, the fourth fails.</p>
 <p><strong>Result.</strong> TLC finds 3 distinct states. No action is enabled in <code>Created</code>, so every trace of <code>quint run</code> has 3 states (<code>Trace length statistics: max=3, min=3</code>).</p>
 </details></section>
@@ -280,7 +282,7 @@ action providerCreates = all {
 
 action step = any { serviceReserves, providerCreates }   // fix 2: was `serviceReserves or providerCreates`
 </code></pre>
-<p><code>quint typecheck</code> reports the errors in this order. Each fix exposes the next one.</p>
+<p>The command <code>quint typecheck</code> reports the errors in this order. Each fix exposes the next one.</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -339,8 +341,8 @@ action step = any { serviceReserves, providerCreates }   // fix 2: was `serviceR
 action step = any { serviceReserves, providerCreates, serviceDestroys }
 </code></pre>
 <p><strong>Idea.</strong> The guard <code>phase == Created</code> allows <code>serviceDestroys</code> only when a resource exists. The update returns <code>phase</code> to <code>Idle</code> and removes the resource from <code>created</code>. Adding <code>serviceDestroys</code> to <code>step</code> is required: <code>quint run</code> and <code>quint verify</code> execute only the actions listed in <code>step</code>.</p>
-<p><strong>What the check tests.</strong> <code>serviceReserves</code>, <code>providerCreates</code>, <code>serviceDestroys</code> ends in <code>Idle</code> with <code>created == 0</code>. <code>serviceDestroys</code> is disabled in <code>Busy</code>. A third check requires a state with <code>phase == Idle</code> and <code>created == 0</code> after more than two steps. Only <code>serviceDestroys</code> leads back to <code>Idle</code>, so this check fails if <code>serviceDestroys</code> is missing from <code>step</code>.</p>
-<p><strong>Why the trace is longer.</strong> In 1.1 no action is enabled after <code>Created</code>, so every trace stops there after 3 states. <code>serviceDestroys</code> adds a transition out of <code>Created</code>, so the cycle <code>Idle</code>, <code>Busy</code>, <code>Created</code>, <code>Idle</code> repeats until the simulator&#39;s default limit of 20 steps. <code>quint run</code> reports <code>Trace length statistics: max=21, min=21</code>: the initial state plus 20 steps.</p>
+<p><strong>What the check tests.</strong> The sequence <code>serviceReserves</code>, <code>providerCreates</code>, <code>serviceDestroys</code> ends in <code>Idle</code> with <code>created == 0</code>. The action <code>serviceDestroys</code> is disabled in <code>Busy</code>. A third check requires a state with <code>phase == Idle</code> and <code>created == 0</code> after more than two steps. Only <code>serviceDestroys</code> leads back to <code>Idle</code>, so this check fails if <code>serviceDestroys</code> is missing from <code>step</code>.</p>
+<p><strong>Why the trace is longer.</strong> In 1.1 no action is enabled after <code>Created</code>, so every trace stops there after 3 states. The action <code>serviceDestroys</code> adds a transition out of <code>Created</code>, so the cycle <code>Idle</code>, <code>Busy</code>, <code>Created</code>, <code>Idle</code> repeats until the simulator&#39;s default limit of 20 steps. The command <code>quint run</code> reports <code>Trace length statistics: max=21, min=21</code>: the initial state plus 20 steps.</p>
 </details></section>
 
 
