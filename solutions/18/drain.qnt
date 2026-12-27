@@ -124,9 +124,8 @@ module drain {
     provider.log.indices().forall(i => provider.log.indices().forall(j =>
       i < j implies provider.log[i] <= provider.log[j]))
 
-  // (c) The price: Frozen, something is pending, but nothing is left at the provider
-  //     and no reply is under way. The gateway waits for a message that will
-  //     never come.
+  // (c) Frozen, something is pending, but nothing is left at the provider
+  //     and no reply is under way.
   observation stuck = and {
     gateway.mode == Frozen, gateway.pending != Set(),
     provider.atApi == Set(), network.replies == Set(),

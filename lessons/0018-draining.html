@@ -12,7 +12,7 @@
 <h1>Draining in-flight requests before a leader change</h1>
 <p><em>After this lesson you can change leaders without overlap, and state the cost.</em></p>
 <h2>What about requests already sent?</h2>
-<p>Fencing stops <em>new</em> requests. Unfortunately it does nothing about requests that a service instance has already sent, and those can still take effect after a leader change. Let&#39;s compare the usual mechanisms. A <dfn id="term-gateway">gateway</dfn> in the table is a program between the service instances and the provider: every request of a service instance to the provider must pass through it.</p>
+<p>Fencing stops <em>new</em> requests. It does nothing about requests that a service instance has already sent, and those can still take effect after a leader change. The table compares the usual mechanisms. A <dfn id="term-gateway">gateway</dfn> in the table is a program between the service instances and the provider: every request of a service instance to the provider must pass through it.</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -94,6 +94,7 @@
 <li>the gateway may freeze at any time while it is open, so any event can start a change of leader;</li>
 <li>the epochs are 1 to 3, and <code>gatewayAdmits</code> needs fewer than 4 entries in the log, so that the model has finitely many states.</li>
 </ul>
+<p>The property we care about is <code>noStaleEffect</code> of lesson 12: the epochs in <code>provider.log</code> never decrease. In plain English, no request of an old leader takes effect at the provider after a request of a newer leader.</p>
 <section class="exercise"><h3>Exercise 18.1: Build the gateway</h3><ol>
 <li><p>Open <code>exercises/18/drain.qnt</code> and complete <code>gatewayAdmits</code>, <code>gatewayActivates</code> and <code>stuck</code>.</p>
 </li>
@@ -107,15 +108,15 @@
 </code></pre>
 <p><strong>Expected:</strong> <code>[ok] No violation found</code>.</p>
 </li>
-<li><p>Run the variant that activates after a timeout:</p>
+<li><p>A drain waits for every reply, and a reply can take a long time. A gateway could instead activate the next epoch after a timeout, which puts a bound on the wait. The step <code>impatientStep</code> adds this action, <code>gatewayActivatesAfterTimeout</code>. Predict whether <code>noStaleEffect</code> holds with it, then check:</p>
 <pre><code class="language-bash">quint verify exercises/18/drain.qnt --backend=tlc --invariant=noStaleEffect --step=impatientStep
 </code></pre>
-<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. In the trace, the old request takes effect after the new one.</p>
+<p><strong>Expected:</strong> either <code>[ok] No violation found</code>, or <code>[violation] Found an issue</code> with a counterexample. If TLC prints a counterexample, read it from the last state backwards: which entries of <code>provider.log</code> break the order, and which action made that possible?</p>
 </li>
-<li><p>Observe the cost of draining:</p>
+<li><p>Ask TLC for a state that satisfies <code>stuck</code>:</p>
 <pre><code class="language-bash">quint verify exercises/18/drain.qnt --backend=tlc --observation=stuck
 </code></pre>
-<p><strong>Expected:</strong> <code>[observed]</code> and a trace of 4 steps to the stuck state, for example one that ends with <code>replyLost(1)</code>.</p>
+<p><strong>Expected:</strong> either <code>[observed] Observed stuck, which stopped the run</code> with a trace, or <code>[not observed] No reachable state satisfies stuck</code>. If TLC prints a trace, which event in it leaves the gateway waiting?</p>
 </li>
 </ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
@@ -151,7 +152,7 @@ observation stuck = and {
 }
 </code></pre>
 <p><strong>Idea.</strong> The gateway admits with <code>gatewayAdmits</code>, which lets only the active epoch through, one request at a time, and only while the gateway is <code>Open</code>. The action <code>gatewayActivates</code> checks the gateway&#39;s own books, <code>gateway.pending</code>. It does not look at <code>provider.atApi</code>, because the gateway cannot see what the provider is still processing. A request leaves <code>pending</code> only through <code>gatewayConfirms</code>, which needs its reply. So when <code>gatewayActivates</code> runs, every admitted request has already taken effect, and every later effect belongs to the new epoch. TLC checks all 219 reachable states and reports <code>[ok]</code> for <code>noStaleEffect</code>.</p>
-<p><strong>What TLC finds for <code>impatientStep</code>.</strong> Activating after a timeout looks like a reasonable way to avoid waiting forever. TLC finds, for example, this sequence:</p>
+<p><strong>What TLC finds for <code>impatientStep</code>.</strong> TLC reports <code>[violation]</code>. One trace that TLC prints (other runs can differ):</p>
 <ol>
 <li>The gateway admits the request of epoch 1 (<code>gatewayAdmits(1)</code>).</li>
 <li>The gateway freezes (<code>gatewayFreezes</code>).</li>
@@ -161,14 +162,14 @@ observation stuck = and {
 <li>The provider executes the request of epoch 1 (<code>providerExecutes(1)</code>).</li>
 </ol>
 <p>The outcome: the log is <code>[2, 1]</code>, so the old request took effect after the new one. Other runs print a longer trace that first moves to epoch 2 with a normal <code>gatewayActivates</code> and ends with the log <code>[3, 2]</code>. The mechanism is the same.</p>
-<p><strong><code>stuck</code>.</strong> The conditions on <code>atApi</code> and <code>replies</code> separate this state from normal draining. While either is non-empty, a reply can still arrive and <code>gatewayConfirms</code> can empty <code>pending</code>. The test &quot;stuck is precise&quot; in <code>./check 18.1</code> checks this: after <code>gatewayAdmits(1)</code>, <code>gatewayFreezes</code>, <code>providerExecutes(1)</code> the reply is under way and <code>stuck</code> must be false. TLC reaches <code>stuck</code> in 4 steps, for example:</p>
+<p><strong><code>stuck</code>.</strong> The conditions on <code>atApi</code> and <code>replies</code> separate this state from normal draining. While either is non-empty, a reply can still arrive and <code>gatewayConfirms</code> can empty <code>pending</code>. The test &quot;stuck is precise&quot; in <code>./check 18.1</code> checks this: after <code>gatewayAdmits(1)</code>, <code>gatewayFreezes</code>, <code>providerExecutes(1)</code> the reply is under way and <code>stuck</code> must be false. TLC reports <code>[observed]</code>. One trace that TLC prints (other runs can differ, and some are longer):</p>
 <ol>
 <li>The gateway admits the request of epoch 1 (<code>gatewayAdmits(1)</code>).</li>
 <li>The gateway freezes (<code>gatewayFreezes</code>).</li>
 <li>The provider executes the request (<code>providerExecutes(1)</code>).</li>
 <li>The network loses the reply (<code>replyLost(1)</code>).</li>
 </ol>
-<p>The gateway is frozen, the request is still in <code>pending</code>, and no reply is on its way. Other runs can print another 4-step order. From there no action is enabled except the step that keeps every variable unchanged:</p>
+<p>The gateway is frozen, the request is still in <code>pending</code>, and no reply is on its way. From there no action is enabled except the step that keeps every variable unchanged:</p>
 <ul>
 <li>The action <code>gatewayAdmits</code> needs <code>Open</code>.</li>
 <li>The action <code>gatewayActivates</code> needs an empty <code>pending</code>.</li>
@@ -179,7 +180,7 @@ observation stuck = and {
 
 
 <h2>Can&#39;t we just time out?</h2>
-<p>The observation <code>stuck</code> shows the price of draining: if one reply is lost, the gateway waits forever. A common fix is to release after a fixed time, for example two minutes. You might think that a generous timeout is safe enough. With a timeout, however, the gateway&#39;s wait behaves like a lease: <code>pending</code> is cleared whether or not the request has finished. The old request may then take effect <em>during</em> the new one, or long <em>after</em> it, when a paused service instance resumes. A longer timeout makes this less frequent, but it can still happen. An HTTP timeout only limits how long the service instance waits; the provider can keep processing the request after that.</p>
+<p>The observation <code>stuck</code> shows the price of draining: if one reply is lost, the gateway waits forever. A common fix is to release after a fixed time, for example two minutes, as <code>impatientStep</code> does. <strong>Isn&#39;t a generous timeout safe enough?</strong> With a timeout, the gateway&#39;s wait behaves like a lease: <code>pending</code> is cleared whether or not the request has finished. The old request may then take effect <em>during</em> the new one, or long <em>after</em> it, when a paused service instance resumes. A longer timeout makes this less frequent, but it can still happen. An HTTP timeout only limits how long the service instance waits; the provider can keep processing the request after that.</p>
 <h2>Safety, takeover and delays</h2>
 <p>Here is the uncomfortable conclusion. With a <dfn id="term-black-box-api">black-box API</dfn>, an API that the service cannot change and knows only through its replies, we know of no design that provides all three of these:</p>
 <ol>
@@ -215,7 +216,7 @@ observation stuck = and {
 <h2>Read next</h2>
 <p><a href="https://aws.amazon.com/builders-library/leader-election-in-distributed-systems/">Amazon Builders&#39; Library: Leader election in distributed systems</a></p>
 <p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
-<nav><a href="0017-gatekeeper.html">← Epoch and counter checks in the database</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0019-protocol.html">Assembling the full protocol →</a></nav>
+<nav><a href="0017-gatekeeper.html">← The database as gatekeeper</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0019-protocol.html">Assembling the full protocol →</a></nav>
 </main>
 <script src="../assets/course.js"></script>
 </body>
