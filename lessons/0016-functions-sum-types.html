@@ -21,7 +21,7 @@
 </ul>
 <p>The models in this course need no other string operations.</p>
 <h2>Functions</h2>
-<p>Let&#39;s say we want to know how many seats are left after <code>sold</code> sales. You write a <code>pure def</code> with parameters, which is a <dfn id="term-function">function</dfn>: it computes a value from its arguments and may not read the state.</p>
+<p>To compute how many seats are left after <code>sold</code> sales, write a <code>pure def</code> with parameters, which is a <dfn id="term-function">function</dfn>: it computes a value from its arguments and may not read the state.</p>
 <pre><code class="language-quint">pure def seatsLeft(sold: int): int = 3 - sold
 </code></pre>
 <p>Each parameter has a type, and the type after <code>)</code> is the type of the result. The call <code>seatsLeft(1)</code> is 2.</p>
@@ -223,13 +223,13 @@ observation sameNameTwice = s.last == Rejected(&quot;has a ticket&quot;)
 
 
 
-<div class="quiz"><p><strong>What is <code>match Rejected(&quot;late&quot;) { | Ticket(n) =&gt; n | _ =&gt; 0 }</code>?</strong></p><button type="button" data-ok>The number 0</button><button type="button">The string &quot;late&quot;</button><button type="button">A type error</button><p class="why" role="status"><code>Rejected(&quot;late&quot;)</code> is not a <code>Ticket</code>, so the case <code>_</code> applies.</p></div>
+<div class="quiz"><p><strong>What is <code>match Rejected(&quot;late&quot;) { | Ticket(n) =&gt; n | _ =&gt; 0 }</code>?</strong></p><button type="button" data-ok>The number 0</button><button type="button">The string &quot;late&quot;</button><button type="button">A type error</button><p class="why" role="status">The reply <code>Rejected(&quot;late&quot;)</code> is not a <code>Ticket</code>, so the case <code>_</code> applies.</p></div>
 
 
 
 
 
-<div class="quiz"><p><strong>Which may read the state <code>s</code>?</strong></p><button type="button" data-ok><code>def</code> and module <code>val</code></button><button type="button">only <code>pure def</code> functions</button><button type="button">only <code>pure val</code> constants</button><p class="why" role="status"><code>pure</code> means that the value depends only on the arguments. <code>def</code> and <code>val</code> may read the state.</p></div>
+<div class="quiz"><p><strong>Which may read the state <code>s</code>?</strong></p><button type="button" data-ok><code>def</code> and module <code>val</code></button><button type="button">only <code>pure def</code> functions</button><button type="button">only <code>pure val</code> constants</button><p class="why" role="status">The keyword <code>pure</code> means that the value depends only on the arguments. The definitions <code>def</code> and <code>val</code> may read the state.</p></div>
 
 
 
