@@ -181,7 +181,7 @@
 <li><p>Visit every reachable state with the TLC model checker:</p>
 <pre><code class="language-bash">quint verify exercises/01/direct.qnt --backend=tlc
 </code></pre>
-<p><strong>Expected:</strong> <code>2 distinct states found</code>, then <code>[ok] No violation found</code>. The model has no properties yet, so TLC only counts the states. Lesson 2 adds the first property for it to check.</p>
+<p><strong>Expected:</strong> a line <code>2 states generated, 2 distinct states found, 0 states left on queue</code>, then <code>[ok] No violation found</code>. The model has no properties yet, so TLC only counts the states. Lesson 2 adds the first property for it to check.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 1.1
@@ -204,6 +204,42 @@
 
 
 
+<h2>Reading the output of quint verify</h2>
+<p>Step 3 of exercise 1.1 printed about fifty lines for a model with two states. Most of them come from the tools that Quint starts, and only a few lines say something about your model. Here is the output with the uninteresting parts cut, marked <code>...</code>:</p>
+<pre><code>[TLC] Compiling to TLA+ (via Apalache)...
+...
+[TLC] Running TLC model checker...
+...
+Running breadth-first search Model-Checking with fp 16 and seed 6548812548292940915 with 8 workers on 8 cores ...
+Parsing file /tmp/quint-tlc-KyeOxg/direct.tla
+...
+Starting... (2026-12-27 17:19:22)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-12-27 17:19:22.
+Model checking completed. No error has been found.
+  Estimates of the probability that TLC did not check all reachable states
+  because two distinct states had the same fingerprint:
+  calculated (optimistic):  val = 0.0
+2 states generated, 2 distinct states found, 0 states left on queue.
+The depth of the complete state graph search is 2.
+...
+[ok] No violation found (544ms).
+</code></pre>
+<p>Let&#39;s go through it from the top.</p>
+<p><strong>Translation.</strong> TLC does not read Quint. The lines up to <code>[TLC] Running TLC model checker...</code> belong to Apalache, a second tool that translates the model into TLA+, the language that TLC checks. Warnings in this part, for example about <code>protobuf</code> or about the garbage collector of the Java VM, say nothing about your model. The lines <code>Parsing file</code>, <code>Semantic processing</code> and <code>Linting</code> show TLC reading the translated model <code>direct.tla</code> and the standard modules it uses.</p>
+<p><strong>The search.</strong> <code>Running breadth-first search</code> says how TLC visits the states: first the initial states, then every state one step away, then every state two steps away, and so on. The <code>seed</code> changes from run to run, and so do the numbers of workers and cores, which depend on your machine.</p>
+<p><strong>The initial states.</strong> <code>1 distinct state generated</code> means that <code>init</code> allows exactly one state: <code>{ memory: Idle, created: 0 }</code>.</p>
+<p><strong>The count.</strong> The line <code>2 states generated, 2 distinct states found, 0 states left on queue</code> is the one to read:</p>
+<ul>
+<li><em>states generated</em> counts every state that TLC computed: the initial states and, for each state it visited, every state that an action leads to. A state that is reached on two paths is counted twice.</li>
+<li><em>distinct states found</em> counts the <dfn id="term-distinct-state">distinct states</dfn>: the different states. TLC visits each of them once, however many paths lead to it.</li>
+<li><em>states left on queue</em> counts the states that TLC has found but not yet visited. 0 means that the search is complete: every reachable state was checked.</li>
+</ul>
+<p>For the model of exercise 1.1, the two states are <code>{ memory: Idle, created: 0 }</code> and <code>{ memory: Created, created: 1 }</code>. In the second state no action is enabled, so the search ends there.</p>
+<p>The two counts differ when a model can come back to a state. In a lock with the variable <code>phase</code> only, <code>acquire</code> leads from <code>Free</code> to <code>Held</code> and <code>release</code> leads back to <code>Free</code>. TLC prints <code>3 states generated, 2 distinct states found</code>: it computed <code>Free</code> twice, once as the initial state and once after <code>release</code>, and counted it once.</p>
+<p><strong>The depth.</strong> <code>The depth of the complete state graph search is 2</code> is the number of states on the longest path that TLC had to follow, the initial state included. Here the path is the initial state and the state after the call.</p>
+<p><strong>The fingerprint.</strong> TLC does not store every state it has seen. It stores a <dfn id="term-fingerprint">fingerprint</dfn>, a 64-bit hash of the state, and compares fingerprints to decide whether a state is new. Two different states could have the same fingerprint, and TLC would then skip one of them. The line <code>val = 0.0</code> is its estimate of the probability that this happened. For the models in this course it is 0 or very close to 0.</p>
+<p><strong>The result.</strong> <code>[ok] No violation found</code> means that no property failed in any of the 2 states. The model of exercise 1.1 has no properties yet, so here <code>[ok]</code> only says that TLC visited every reachable state. From lesson 2 on, it means that every invariant holds in every one of them.</p>
 <h2>More practice</h2>
 <section class="exercise"><h3>Exercise 1.2: Fix three common errors</h3><p>The file <code>exercises/01/repair.qnt</code> holds the lock from the beginning of this lesson, and it does not compile. It has three errors.</p>
 <ol>
