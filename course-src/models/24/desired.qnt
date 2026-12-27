@@ -1,7 +1,7 @@
-// Exercise 24.1: idempotent, and still wrong.
+// Exercise 24.1: two workers, one desired state.
 // Two workers (service instances without a leader) read the desired state and apply it:
 // "ensure version v".
-// Applying the same version twice is harmless. Run the model to see what isn't,
+// Applying the same version twice is harmless. Run TLC on the starter first,
 // then add ONE guard to `workerApplies`. The provider compares versions atomically
 // (like ETag / If-Match). Run: ./check 24.1
 module desired {
