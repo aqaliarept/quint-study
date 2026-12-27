@@ -246,7 +246,7 @@ module provisioning {
     }
   }
 
-  // An operator resets an Unknown resource record by hand, without evidence.
+  // An operator resets an Unknown resource record by hand, so that the work can start again.
   action operatorResets(r) = all {
     database.records.get(r).phase == Unknown,
     coordination' = coordination,
@@ -260,7 +260,7 @@ module provisioning {
     provider' = provider,
   }
 
-  action unsafeStep = {
+  action resetStep = {
     nondet r = Resources.oneOf()
     any { step, operatorResets(r) }
   }
@@ -277,7 +277,7 @@ module provisioning {
     database.records.get("vm").phase == Unknown and database.records.get("disk").phase == Created
 //T
   // TODO: init, the actions, step, operatorResets(r),
-  //       unsafeStep, two invariants and two observations.
+  //       resetStep, two invariants and two observations.
   // Start with init and instanceRequestsLease, typecheck, then grow one action at a time.
   action init = all {
     coordination' = coordination,

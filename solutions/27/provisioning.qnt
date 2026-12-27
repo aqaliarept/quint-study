@@ -245,7 +245,7 @@ module provisioning {
     }
   }
 
-  // An operator resets an Unknown resource record by hand, without evidence.
+  // An operator resets an Unknown resource record by hand, so that the work can start again.
   action operatorResets(r) = all {
     database.records.get(r).phase == Unknown,
     coordination' = coordination,
@@ -259,7 +259,7 @@ module provisioning {
     provider' = provider,
   }
 
-  action unsafeStep = {
+  action resetStep = {
     nondet r = Resources.oneOf()
     any { step, operatorResets(r) }
   }

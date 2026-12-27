@@ -24,7 +24,7 @@ module provisioning {
   var provider: { created: str -> int }
 
   // TODO: init, the actions, step, operatorResets(r),
-  //       unsafeStep, two invariants and two observations.
+  //       resetStep, two invariants and two observations.
   // Start with init and instanceRequestsLease, typecheck, then grow one action at a time.
   action init = all {
     coordination' = coordination,

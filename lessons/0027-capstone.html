@@ -166,8 +166,8 @@ service.ready.filter(t =&gt; t.resource == &quot;vm&quot;)       // the ready to
 </tr>
 <tr>
 <td>R9</td>
-<td><code>operatorResets(r)</code>, <code>unsafeStep</code></td>
-<td>An operator sets an <code>Unknown</code> resource record back to <code>Idle</code>, attempt unchanged. The action <code>unsafeStep</code> is <code>step</code> plus this reset.</td>
+<td><code>operatorResets(r)</code>, <code>resetStep</code></td>
+<td>An operator sets an <code>Unknown</code> resource record back to <code>Idle</code>, attempt unchanged. The action <code>resetStep</code> is <code>step</code> plus this reset.</td>
 </tr>
 <tr>
 <td>R10</td>
@@ -206,7 +206,7 @@ service.ready.filter(t =&gt; t.resource == &quot;vm&quot;)       // the ready to
 <li>a token is used once: it moves from <code>ready</code> to <code>inFlight</code> and then to <code>ok</code> or <code>failed</code>. The network delivers each request and each reply once;</li>
 <li>the faults are a lost token in <code>ready</code>, a lost reply and a timeout. A lost request stays in <code>inFlight</code>;</li>
 <li>the provider either creates the resource or refuses the request. It treats every request as a new one (lesson 23 adds idempotency keys);</li>
-<li>only the steps of the protocol change the resource records and call the provider. The reset of an <code>Unknown</code> resource record, <code>operatorResets</code>, exists only in <code>unsafeStep</code>;</li>
+<li>only the steps of the protocol change the resource records and call the provider. The reset of an <code>Unknown</code> resource record, <code>operatorResets</code>, exists only in <code>resetStep</code>;</li>
 <li>at most 2 epochs (<code>MaxEpoch</code>) and 2 attempts for each resource (<code>MaxAttempt</code>), so that the model has finitely many states.</li>
 </ul>
 <section class="exercise"><h3>Exercise 27.1: Build it</h3><p>Suggested order: <code>init</code> and <code>instanceRequestsLease</code>; <code>leaseExpires</code> and <code>serviceActivates</code>; <code>serviceReserves</code>; the network; confirmations; faults; properties. Include in <code>step</code> an action that assigns every variable its current value, as in the earlier lessons, so that the system may remain in any state.</p>
@@ -221,7 +221,7 @@ service.ready.filter(t =&gt; t.resource == &quot;vm&quot;)       // the ready to
 <li><p>Run random traces of the configuration <code>p2r2</code>:</p>
 <pre><code class="language-bash">quint run exercises/27/provisioning.qnt --main=p2r2 --max-steps=40
 </code></pre>
-<p><strong>Expected:</strong> a trace from <code>[State 0]</code> to <code>[State 40]</code>, then <code>[ok] No violation found</code>. Once the invariants exist, the output also lists <code>Checked invariants: noDuplicateResource, effectBudget</code>. Under <code>Observations:</code>, one line for each observation says in how many of the 10000 traces it was observed. For the finished model, <code>activationGap</code> is observed in about 64% of the traces and <code>isolatedFailure</code> in about 8%. An observation at <code>0.00%</code> points to an action that is never enabled: check its guard.</p>
+<p><strong>Expected:</strong> a trace from <code>[State 0]</code> to <code>[State 40]</code>, then <code>[ok] No violation found</code>. Once the invariants exist, the output also lists <code>Checked invariants: noDuplicateResource, effectBudget</code>. Under <code>Observations:</code>, one line for each observation says in how many of the 10000 traces it was observed. For the finished model, <code>activationGap</code> is observed in roughly 60% of the traces and <code>isolatedFailure</code> in roughly 7%; the numbers vary from run to run. An observation at <code>0.00%</code> points to an action that is never enabled: check its guard.</p>
 </li>
 <li><p>Add an observation that shows the new action is reachable. Repeat steps 1 to 4 for each action, then write the properties.</p>
 </li>
@@ -231,7 +231,7 @@ service.ready.filter(t =&gt; t.resource == &quot;vm&quot;)       // the ready to
 <p><strong>Expected:</strong> <code>16833 distinct states found</code>, then <code>[ok] No violation found</code>.</p>
 </li>
 <li><p>Check the operator&#39;s reset with TLC:</p>
-<pre><code class="language-bash">quint verify exercises/27/provisioning.qnt --main=p2r2 --backend=tlc --invariant=noDuplicateResource --step=unsafeStep
+<pre><code class="language-bash">quint verify exercises/27/provisioning.qnt --main=p2r2 --backend=tlc --invariant=noDuplicateResource --step=resetStep
 </code></pre>
 <p><strong>Expected:</strong> <code>[violation] Found an issue</code>. In the last state, the map <code>created</code> in the variable <code>provider</code> holds 2 for one resource.</p>
 </li>
@@ -422,16 +422,19 @@ invariant effectBudget = Resources.forall(r =&gt;
 <td>14</td>
 </tr>
 </tbody></table></div>
-<p><strong>Activation gap.</strong> You might expect the gap between a new lease and its activation to be a problem. After <code>instanceRequestsLease(2)</code> and before <code>serviceActivates(2)</code>, <code>dbEpoch</code> still holds service instance 1&#39;s epoch, so service instance 1 can still reserve. The observation <code>activationGap</code> shows that this state is reachable. It is safe all the same: the <code>Busy</code> resource record of each resource prevents a second request in this state, independent of which service instance is active.</p>
-<p><strong>Results.</strong> The check with <code>--invariant=&#39;noDuplicateResource and effectBudget&#39;</code> gives [ok] with 16,833 distinct states. In plain English: in this configuration, no resource is created twice, and for each resource at most one creation exists or is still possible. With <code>--step=unsafeStep</code>, the operator&#39;s reset breaks this, and TLC finds this trace:</p>
+<p><strong>Is the activation gap a problem?</strong> After <code>instanceRequestsLease(2)</code> and before <code>serviceActivates(2)</code>, <code>dbEpoch</code> still holds service instance 1&#39;s epoch, so service instance 1 can still reserve. The observation <code>activationGap</code> shows that this state is reachable. It is safe all the same: the <code>Busy</code> resource record of each resource prevents a second request in this state, independent of which service instance is active.</p>
+<p><strong>Results.</strong> The check with <code>--invariant=&#39;noDuplicateResource and effectBudget&#39;</code> gives <code>[ok]</code> with 16,833 distinct states. In plain English: in this configuration, no resource is created twice, and for each resource at most one creation exists or is still possible. With <code>--step=resetStep</code>, the operator&#39;s reset breaks this. One trace that TLC prints (other runs can differ):</p>
 <ol>
 <li>Service instance 1 acquires the lease (<code>instanceRequestsLease(1)</code>).</li>
 <li>Service instance 1 activates its epoch in the database (<code>serviceActivates(1)</code>).</li>
 <li>Service instance 1 reserves the vm and gets the token of attempt 1 (<code>serviceReserves(1, &quot;vm&quot;)</code>).</li>
-<li>The token of attempt 1 is sent, and the provider creates the vm (<code>serviceSends</code> and <code>providerCreates</code> for attempt 1).</li>
+<li>The token of attempt 1 is sent (<code>serviceSends</code> for attempt 1).</li>
+<li>The provider creates the vm (<code>providerCreates</code> for attempt 1).</li>
 <li>The timeout fires, and the resource record of the vm becomes <code>Unknown</code> (<code>timeoutFires(&quot;vm&quot;)</code>).</li>
 <li>The operator resets the resource record of the vm to <code>Idle</code> (<code>operatorResets(&quot;vm&quot;)</code>).</li>
-<li>The vm is reserved again, the token of attempt 2 is sent, and the provider creates the vm (<code>serviceReserves</code>, <code>serviceSends</code> and <code>providerCreates</code> for attempt 2).</li>
+<li>The vm is reserved again and gets the token of attempt 2 (<code>serviceReserves</code>).</li>
+<li>The token of attempt 2 is sent (<code>serviceSends</code> for attempt 2).</li>
+<li>The provider creates the vm a second time (<code>providerCreates</code> for attempt 2).</li>
 </ol>
 <p>At the end, <code>provider.created.get(&quot;vm&quot;)</code> is 2. The operator&#39;s reset looks harmless, since the vm is in <code>Unknown</code> and nobody seems to be working on it. Unfortunately the first request has already created the vm. The reset leaves the attempt counter at 1, so the next reservation issues attempt 2, the token <code>{ resource: &quot;vm&quot;, attempt: 2 }</code>, and the provider, which treats every request as new, creates the vm a second time.</p>
 <p><strong>R10.</strong> The second configuration:</p>
@@ -450,7 +453,7 @@ invariant effectBudget = Resources.forall(r =&gt;
 <ol>
 <li><p>Open <code>exercises/27/monitor.qnt</code> and write the rest of the monitor, as in exercise 19.3:</p>
 <ul>
-<li>The actions <code>init</code>, <code>step</code> and <code>unsafeStep</code>. Each also sets <code>prevDatabase</code> and <code>prevNetwork</code>.</li>
+<li>The actions <code>init</code>, <code>step</code> and <code>resetStep</code>. Each also sets <code>prevDatabase</code> and <code>prevNetwork</code>.</li>
 <li>The invariants <code>createdIsFinal</code> (R11) and <code>leavesUnknownOnlyOnFailure</code> (R12).</li>
 </ul>
 </li>
@@ -460,9 +463,9 @@ invariant effectBudget = Resources.forall(r =&gt;
 <p><strong>Expected:</strong> <code>[ok] No violation found</code>.</p>
 </li>
 <li><p>Check R12 with the operator&#39;s reset:</p>
-<pre><code class="language-bash">quint verify exercises/27/monitor.qnt --backend=tlc --invariant=leavesUnknownOnlyOnFailure --step=unsafeStep
+<pre><code class="language-bash">quint verify exercises/27/monitor.qnt --backend=tlc --invariant=leavesUnknownOnlyOnFailure --step=resetStep
 </code></pre>
-<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. TLC labels every step of the monitor <code>unsafeStep</code>, so look at the last state. There, <code>prevDatabase</code> has a resource record in <code>Unknown</code>, the protocol variable <code>monitor_P_database</code> has the same resource record in <code>Idle</code>, and <code>failed</code> in <code>prevNetwork</code> has no entry for that resource record. If TLC reports <code>[ok]</code>, check that <code>unsafeStep</code> of the monitor calls <code>P::unsafeStep</code>.</p>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. TLC labels every step of the monitor <code>resetStep</code>, so look at the last state. There, <code>prevDatabase</code> has a resource record in <code>Unknown</code>, the protocol variable <code>monitor_P_database</code> has the same resource record in <code>Idle</code>, and <code>failed</code> in <code>prevNetwork</code> has no entry for that resource record. If TLC reports <code>[ok]</code>, check that <code>resetStep</code> of the monitor calls <code>P::resetStep</code>.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 27.2
@@ -489,10 +492,10 @@ action step = all {
   prevNetwork&#39; = P::network,
   P::step,
 }
-action unsafeStep = all {
+action resetStep = all {
   prevDatabase&#39; = P::database,
   prevNetwork&#39; = P::network,
-  P::unsafeStep,
+  P::resetStep,
 }
 
 invariant createdIsFinal = P::Resources.forall(r =&gt;
@@ -502,12 +505,12 @@ invariant leavesUnknownOnlyOnFailure = P::Resources.forall(r =&gt;
   (prevDatabase.records.get(r).phase == P::Unknown and P::database.records.get(r).phase == P::Idle) implies
     prevNetwork.failed.contains({ resource: r, attempt: prevDatabase.records.get(r).attempt }))
 </code></pre>
-<p><strong>How the monitor works.</strong> Both rules are about one step, so they compare <code>prevDatabase</code> and <code>prevNetwork</code> with the protocol&#39;s <code>P::database</code>. The constant <code>Resources</code> of the configuration is reached as <code>P::Resources</code>. In the protocol only <code>serviceReadsRefusal</code> moves a resource record from <code>Unknown</code> to <code>Idle</code>, and its guard needs the failure of the resource record&#39;s current attempt. TLC reports <code>[ok]</code> with 71,833 distinct states. A state of the monitor holds the current protocol state and the previous database and network, so the monitor has more states than the protocol: 71,833 against 16,833. With <code>unsafeStep</code>, TLC finds a trace in which <code>operatorResets</code> moves a resource record to <code>Idle</code> without a failure.</p>
+<p><strong>How the monitor works.</strong> Both rules are about one step, so they compare <code>prevDatabase</code> and <code>prevNetwork</code> with the protocol&#39;s <code>P::database</code>. The constant <code>Resources</code> of the configuration is reached as <code>P::Resources</code>. In the protocol only <code>serviceReadsRefusal</code> moves a resource record from <code>Unknown</code> to <code>Idle</code>, and its guard needs the failure of the resource record&#39;s current attempt. TLC reports <code>[ok]</code> with 71,833 distinct states. A state of the monitor holds the current protocol state and the previous database and network, so the monitor has more states than the protocol: 71,833 against 16,833. With <code>resetStep</code>, TLC finds a trace in which <code>operatorResets</code> moves a resource record to <code>Idle</code> without a failure.</p>
 <p><strong>What the check tests.</strong></p>
 <ul>
 <li>The command <code>quint run</code> must reach a state where <code>prevDatabase.dbEpoch == 1</code>.</li>
 <li>TLC checks R11 and R12 with <code>step</code>.</li>
-<li>TLC must find a violation of R12 with <code>unsafeStep</code>.</details></li>
+<li>TLC must find a violation of R12 with <code>resetStep</code>.</details></li>
 </ul>
 </section>
 

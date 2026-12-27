@@ -7,7 +7,7 @@ module monitor {
   var prevDatabase: { dbEpoch: int, records: str -> P::ResourceRecord }
   var prevNetwork: { inFlight: Set[P::Token], ok: Set[P::Token], failed: Set[P::Token] }
 
-  // TODO: init, step and unsafeStep, each of which also sets prevDatabase and prevNetwork;
+  // TODO: init, step and resetStep, each of which also sets prevDatabase and prevNetwork;
   //       the invariants createdIsFinal and leavesUnknownOnlyOnFailure.
   action init = all {
     P::init,

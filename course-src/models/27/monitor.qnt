@@ -26,10 +26,10 @@ module monitor {
     prevNetwork' = P::network,
     P::step,
   }
-  action unsafeStep = all {
+  action resetStep = all {
     prevDatabase' = P::database,
     prevNetwork' = P::network,
-    P::unsafeStep,
+    P::resetStep,
   }
 
   // R11: a created resource stays created.
@@ -41,7 +41,7 @@ module monitor {
     (prevDatabase.records.get(r).phase == P::Unknown and P::database.records.get(r).phase == P::Idle) implies
       prevNetwork.failed.contains({ resource: r, attempt: prevDatabase.records.get(r).attempt }))
 //T
-  // TODO: init, step and unsafeStep, each of which also sets prevDatabase and prevNetwork;
+  // TODO: init, step and resetStep, each of which also sets prevDatabase and prevNetwork;
   //       the invariants createdIsFinal and leavesUnknownOnlyOnFailure.
   action init = all {
     P::init,

@@ -25,10 +25,10 @@ module monitor {
     prevNetwork' = P::network,
     P::step,
   }
-  action unsafeStep = all {
+  action resetStep = all {
     prevDatabase' = P::database,
     prevNetwork' = P::network,
-    P::unsafeStep,
+    P::resetStep,
   }
 
   // R11: a created resource stays created.
