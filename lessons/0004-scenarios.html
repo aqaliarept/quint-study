@@ -13,7 +13,7 @@
 <p><em>After this lesson you can write protocol scenarios as tests, and step through a model in the REPL.</em></p>
 <h2>Checking a scenario you already know</h2>
 <p>Random simulation and model checking find executions that you did not anticipate. Often, though, you already have a particular execution in mind: a sequence diagram from a design review, or the trace of a bug that you fixed last week. You want to check that this exact sequence of steps is possible, and that it ends in the state you expect. For that, Quint has the <dfn id="term-run">run</dfn>, written with the keyword <code>run</code>. We also call it a <dfn id="term-scenario-test">scenario test</dfn>.</p>
-<aside class="example"><p class="example-title">Example: A test for the lock</p><p>Let&#39;s say we want to check, for the lock of lesson 1, that you can acquire it and release it once, but not release it a second time. You write:</p>
+<aside class="example"><p class="example-title">Example: A test for the lock</p><p>To check, for the lock of lesson 1, that you can acquire it and release it once, but not release it a second time, write this test:</p>
 <pre><code class="language-quint">run lockTest =
   init
     .then(acquire)
@@ -25,7 +25,7 @@
 
 
 
-<p>Here is what each part does:</p>
+<p>When you change the model later, you want the test to fail at the step that no longer works. Each call in the chain checks one step:</p>
 <ul>
 <li>The call <code>.then(a)</code> takes a step. If <code>a</code> is disabled, the test fails.</li>
 <li>The call <code>.expect(p)</code> checks the state just reached.</li>
