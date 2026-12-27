@@ -14,13 +14,13 @@
 <h2>One leader, with an expiry date</h2>
 <p>Our service runs as several service instances in Kubernetes, all with the same code. We want exactly one of them, the leader, to do the work. The usual way to arrange this is a lease: leadership with an expiry time.</p>
 <p>The lease is kept by a <dfn id="term-coordination-service">coordination service</dfn>, a system outside the service instances. In Kubernetes this is the API server with its Lease objects. A service instance becomes the leader by acquiring the lease: it writes its name into the Lease object, and the API accepts the write only while nobody holds the lease. The leader then renews the lease before it expires. If the leader stops renewing, say because it crashed, the lease runs out and another service instance can take it.</p>
-<p>This is a good design, and it works most of the time. The trouble is the phrase &quot;if the leader stops renewing&quot;. A leader can stop renewing without stopping work. It may be paused by garbage collection for a few seconds, frozen together with its VM, or cut off from the network. When it wakes up, it has no idea that time has passed, and it carries on as leader. The Kubernetes client library is honest about this: its leader election <a href="https://pkg.go.dev/k8s.io/client-go/tools/leaderelection">&quot;does not guarantee that only one client is acting as a leader (a.k.a. fencing)&quot;</a>. Two leaders acting at the same time is called <dfn id="term-split-brain">split-brain</dfn>.</p>
+<p>This is a good design, and it works most of the time. The weak point is the phrase &quot;if the leader stops renewing&quot;. A leader can stop renewing without stopping work. It may be paused by garbage collection for a few seconds, frozen together with its VM, or cut off from the network. When it wakes up, it has no idea that time has passed, and it carries on as leader. The Kubernetes client library is honest about this: its leader election <a href="https://pkg.go.dev/k8s.io/client-go/tools/leaderelection">&quot;does not guarantee that only one client is acting as a leader (a.k.a. fencing)&quot;</a>. Two leaders acting at the same time is called <dfn id="term-split-brain">split-brain</dfn>.</p>
 <p>In this lesson we build a small model of the lease, find that old leader in it, and then look for a rule that keeps it out of trouble.</p>
 <h2>The model</h2>
 <p>The interesting thing about a lease is that two parts of the system have an opinion about who the leader is. So the model keeps two separate values:</p>
 <ul>
-<li><code>leaseOwner</code>: the service instance that holds the lease, kept by the coordination service;</li>
-<li><code>believesLeader</code>: whether a service instance believes that it is the leader, kept in the memory of each service instance.</li>
+<li>the field <code>leaseOwner</code>: the service instance that holds the lease, kept by the coordination service;</li>
+<li>the field <code>believesLeader</code>: whether a service instance believes that it is the leader, kept in the memory of each service instance.</li>
 </ul>
 <p>Usually they agree. When they don&#39;t, we have a problem: a service instance that believes it is the leader but does not hold the lease is a <dfn id="term-zombie">zombie</dfn>, a former leader that can still act after losing its lease.</p>
 <p>Until now, one variable <code>service</code> stood for all service instances together. That is no longer enough: the whole point is that two service instances can believe different things. From this lesson each service instance has a state of its own. The variable <code>instances</code> is a map from service instance to its state (lesson 8), and an action of one service instance takes the service instance as a parameter.</p>
@@ -57,13 +57,13 @@
 <p>We make these assumptions:</p>
 <ul>
 <li>two service instances, 1 and 2, modelled one by one: <code>instances</code> has an entry for each service instance;</li>
-<li><code>instanceRequestsLease(p)</code> is one step: the request of service instance <code>p</code>, the decision of the coordination service and the answer to <code>p</code> happen together;</li>
+<li>the action <code>instanceRequestsLease(p)</code> is one step: the request of service instance <code>p</code>, the decision of the coordination service and the answer to <code>p</code> happen together;</li>
 <li>a refusal reaches the service instance that asked, so that service instance knows that it is not the leader;</li>
 <li>the expiry changes the coordination service only. The old leader keeps <code>believesLeader</code> and goes on believing that it holds the lease until it requests the lease again;</li>
 <li>every service instance keeps running in every trace;</li>
 <li>the model keeps only the coordination service and what each service instance believes (lesson 12 adds the writes of the leaders).</li>
 </ul>
-<p>Now let&#39;s build it. The one decision that matters is what happens when the lease expires, and in particular who finds out.</p>
+<p>The one decision that matters in the model is what happens when the lease expires, and in particular who finds out.</p>
 <section class="exercise"><h3>Exercise 9.1: Request and expire without notifying the old leader</h3><ol>
 <li><p>Open <code>exercises/09/lease.qnt</code> and complete the actions <code>instanceRequestsLease</code> and <code>leaseExpires</code>, the observation <code>zombieExists</code> and the invariant <code>ownerKnows</code>. The key decision is what <code>leaseExpires</code> does <strong>not</strong> change.</p>
 </li>
@@ -112,9 +112,9 @@ invariant ownerKnows = coordination.leaseOwner != 0
   implies instances.get(coordination.leaseOwner).believesLeader
 </code></pre>
 <p><strong>Who finds out.</strong> Nobody. The action <code>leaseExpires</code> changes only <code>coordination.leaseOwner</code>, because the lease lives in the coordination service and the expiry is a change there. Nothing sends a message to the old leader, so <code>instances</code> keeps its old value. Right after <code>instanceRequestsLease(1)</code>, <code>leaseExpires</code>, service instance 1 still believes that it is the leader, and <code>zombieExists</code> holds. After a further <code>instanceRequestsLease(2)</code>, both service instances believe that they are the leader. That is split-brain, in four steps.</p>
-<p><strong>Doesn&#39;t the refusal fix it?</strong> You might think so: the zombie asks again, is refused, and stops. Unfortunately the zombie only learns that it lost when it asks, and a paused or disconnected service instance does not ask anything. It acts on its old belief for as long as it is paused or cut off. Worse, a write it sent just before the refusal can arrive after it. Asking the coordination service makes the window smaller; it does not close it.</p>
-<p><strong>A tempting mistake.</strong> It is easy to let <code>leaseExpires</code> also set <code>believesLeader</code> of the old owner to <code>false</code>. That model is tidier, and it is wrong: it delivers a message that a paused or disconnected service instance never receives. <code>zombieExists</code> then never holds, and we have modelled away exactly the case we care about.</p>
-<p><strong>The invariant.</strong> <code>ownerKnows</code> says that the service instance that holds the lease knows it. The condition <code>coordination.leaseOwner != 0</code> comes first, because 0 is not a key of <code>instances</code>. The reverse does not hold: a service instance that believes it is the leader may not hold the lease. That is the zombie.</p>
+<p><strong>Doesn&#39;t the refusal fix it?</strong> You might think so: the zombie asks again, is refused, and stops. Unfortunately the zombie only learns that it lost when it asks, and a paused or disconnected service instance does not ask anything. It acts on its old belief for as long as it is paused or cut off. Worse, a write it sent just before the refusal can arrive after it. Asking again shortens the time in which the zombie acts, but it can still write during that time.</p>
+<p><strong>A tempting mistake.</strong> It is easy to let <code>leaseExpires</code> also set <code>believesLeader</code> of the old owner to <code>false</code>. That model is tidier, and it is wrong: it delivers a message that a paused or disconnected service instance never receives. The observation <code>zombieExists</code> then never holds, and we have modelled away exactly the case we care about.</p>
+<p><strong>The invariant.</strong> The invariant <code>ownerKnows</code> says that the service instance that holds the lease knows it. The condition <code>coordination.leaseOwner != 0</code> comes first, because 0 is not a key of <code>instances</code>. The reverse does not hold: a service instance that believes it is the leader may not hold the lease. That is the zombie.</p>
 </details></section>
 
 
@@ -124,13 +124,13 @@ invariant ownerKnows = coordination.leaseOwner != 0
 <p>The rule has the form &quot;become the leader only after you have evidence that the old leader has stopped&quot;. The hard part is the word <em>evidence</em>. Let&#39;s try two kinds and see what TLC makes of them. Before each check, write down what you expect: the interesting moments are the ones where you were wrong.</p>
 <h3>A quick note on pods</h3>
 <p>A service instance runs in a container of a Kubernetes pod (lesson 1). Kubernetes stores a <dfn id="term-pod-object">pod object</dfn> for the pod in its API, with a name and a UID. If the container restarts, the pod object keeps its name and UID, but the copy of the service inside is new, with empty memory. If you need to identify one running copy exactly, let the service instance generate a random ID at startup and use that as its owner ID.</p>
-<h3>Solution 1: ask Kubernetes</h3>
+<h2>Solution 1: ask Kubernetes</h2>
 <p>The obvious place to ask is the Kubernetes API. It knows every pod in the cluster, and it is the same API that holds our lease. So here is the rule:</p>
 <blockquote>
 <p>A service instance becomes the new leader only after a direct read of the Kubernetes API returns 404 for the pod object of the old leader.</p>
 </blockquote>
 <p>A 404 means that the API stores no such pod object. We like this rule: it is cheap, it uses a system we already depend on, and it sounds right. A pod that does not exist cannot be running, can it?</p>
-<p>Let&#39;s model it. The file <code>exercises/09/podcheck.qnt</code> keeps the lease next to two views of the service instances: what the Kubernetes API stores, and what is really running. Pods are not static, so the model also includes three things that happen to pods in any cluster. One of them may turn out to matter; we are not going to say which.</p>
+<p>We model it in <code>exercises/09/podcheck.qnt</code>, which keeps the lease next to two views of the service instances: what the Kubernetes API stores, and what is really running. Pods are not static, so the model also includes three things that happen to pods in any cluster. One of them may turn out to matter; we are not going to say which.</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -252,8 +252,8 @@ invariant ownerKnows = coordination.leaseOwner != 0
 </tr>
 </tbody></table></div>
 <p>After step 4, both service instances act as leader. The rule did exactly what we asked of it, and we still have split-brain.</p>
-<p>The other two pod events are innocent. <code>kubeletStopsPod</code> removes the pod object only after the container has stopped, so its 404 tells the truth. <code>containerRestarts</code> keeps the pod object, so the check simply waits. The force delete is the only event that separates the record from the reality.</p>
-<p><strong>What the check read, and what it needed.</strong> The check read a record in the Kubernetes API. What it needed to know was whether the old leader is still running. Those are different questions, and they have different answers exactly when a pod is <dfn id="term-force-delete">force-deleted</dfn>: the pod object is removed <a href="https://kubernetes.io/docs/tasks/run-application/force-delete-stateful-set-pod/">without waiting for the kubelet to confirm</a> that the container has stopped. You might hope that a fully consistent read fixes this. Unfortunately it does not: it reads the pod object correctly, and the pod object says nothing about the container.</p>
+<p>The other two pod events are innocent. The action <code>kubeletStopsPod</code> removes the pod object only after the container has stopped, so its 404 tells the truth. The action <code>containerRestarts</code> keeps the pod object, so the check simply waits. The force delete is the only event that separates the record from the reality.</p>
+<p><strong>What the check read, and what it needed.</strong> The check read a record in the Kubernetes API. What it needed to know was whether the old leader is still running. Those are different questions, and they have different answers exactly when a pod is <dfn id="term-force-delete">force-deleted</dfn>: the pod object is removed <a href="https://kubernetes.io/docs/tasks/run-application/force-delete-stateful-set-pod/">without waiting for the kubelet to confirm</a> that the container has stopped. A fully consistent read does not help either: it reads the pod object correctly, and the pod object says nothing about the container.</p>
 <p>So the evidence has to come from somewhere else. It has to come from the machine that runs the old leader.</p>
 </details></section>
 
@@ -269,7 +269,7 @@ invariant ownerKnows = coordination.leaseOwner != 0
 <blockquote>
 <p>A service instance becomes the new leader only after the hypervisor confirms that the machine of the old leader is powered off.</p>
 </blockquote>
-<p>This sounds much stronger, but &quot;sounds stronger&quot; is what we said about solution 1. Let&#39;s check it. The file <code>exercises/09/poweroff.qnt</code> has the actions of exercise 9.2 and, in addition, the hypervisor:</p>
+<p>This sounds much stronger, but &quot;sounds stronger&quot; is what we said about solution 1. So we check it with TLC as well. The file <code>exercises/09/poweroff.qnt</code> has the actions of exercise 9.2 and, in addition, the hypervisor:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -349,7 +349,7 @@ invariant ownerKnows = coordination.leaseOwner != 0
 
 
 <h2>So what should you do?</h2>
-<p>It depends on what the leader is for. If leadership only avoids duplicated work, a lease on its own is fine: an occasional second leader wastes some effort and nothing worse. If two leaders can corrupt something, you need evidence that the old one has stopped, and that evidence must come from the machine. A record in an API, however consistent, describes the machine and does not control it.</p>
+<p>It depends on what the leader is for. If leadership only avoids duplicated work, a lease on its own is fine: an occasional second leader wastes some effort and nothing worse. If two leaders can corrupt something, you need evidence that the old one has stopped, and that evidence must come from the machine. A pod object can be deleted while its container keeps running, so a read of the API cannot prove that the old leader has stopped.</p>
 <p>Even a confirmed power-off is not the end of the story. The confirmation takes time, and the old leader may have sent a request just before it was switched off; that request can still arrive later. Lesson 12 deals with that case by making the receiver of a request reject requests from an old leader.</p>
 <div class="quiz"><p><strong>A container restarts inside the same pod. Which ID changes?</strong></p><button type="button">The pod name</button><button type="button">The pod UID</button><button type="button" data-ok>The process ID</button><p class="why" role="status">The pod object, its name and its UID stay the same. The new copy of the service runs as a new process. To identify an owner exactly, add a random ID that the service instance generates at startup.</p></div>
 
