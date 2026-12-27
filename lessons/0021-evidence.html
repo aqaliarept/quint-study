@@ -12,7 +12,7 @@
 <h1>Manual recovery from Unknown</h1>
 <p><em>After this lesson you can write a safe manual recovery procedure.</em></p>
 <h2>Who decides that it is safe?</h2>
-<p>Leaving <code>Unknown</code> requires evidence, which is often collected by a person. Crossplane works this way. When it cannot determine the creation result, it stops and asks you to remove the <code>external-create-pending</code> annotation <a href="https://docs.crossplane.io/latest/managed-resources/managed-resources/">&quot;if it is safe to proceed&quot;</a>.</p>
+<p>Leaving <code>Unknown</code> requires evidence. In practice a person often collects it. Crossplane works this way. When it cannot determine the creation result, it stops and asks you to remove the <code>external-create-pending</code> annotation <a href="https://docs.crossplane.io/latest/managed-resources/managed-resources/">&quot;if it is safe to proceed&quot;</a>.</p>
 <p>The <dfn id="term-operator">operator</dfn> is the person who runs the service and can change the resource record by hand. The operator checks the provider&#39;s console. If the resource exists, the case is easy: the operator verifies that it is theirs, records its ID and sets <code>Created</code>. This is called <dfn id="term-adoption">adoption</dfn>. The hard case is an empty console. What may the operator do if the console shows no resource?</p>
 <h3>Solution 1: the console is empty, so reset</h3>
 <p>If the provider&#39;s console shows no resource, nothing was created, and the operator sets the resource record back to <code>Idle</code>. A new attempt can then start. This is what most of us would do: the console is the provider&#39;s own view of what exists, and it shows nothing.</p>
@@ -81,15 +81,16 @@
 
 <p><strong>What TLC finds.</strong> One trace that TLC prints:</p>
 <ol>
-<li><code>serviceReserves</code></li>
-<li><code>timeoutFires</code></li>
-<li><code>operatorResetsAfterLooking</code>: <code>provider.created</code> is 0, and the service instance still holds its permission</li>
-<li><code>serviceSends</code></li>
-<li><code>providerCreates</code></li>
-<li><code>serviceReserves</code></li>
-<li><code>serviceSends</code></li>
-<li><code>providerCreates</code>: <code>provider = [inFlight |-&gt; 0, created |-&gt; 2]</code></li>
+<li>The service instance reserves the resource record and gets a permission (<code>serviceReserves</code>).</li>
+<li>The timeout fires, and the resource record becomes <code>Unknown</code> (<code>timeoutFires</code>).</li>
+<li>The operator looks at the console, finds <code>provider.created</code> at 0 and resets the resource record (<code>operatorResetsAfterLooking</code>). The service instance still holds its permission.</li>
+<li>The service instance sends its request (<code>serviceSends</code>).</li>
+<li>The provider creates the resource (<code>providerCreates</code>).</li>
+<li>The service instance reserves again for a new attempt (<code>serviceReserves</code>).</li>
+<li>The service instance sends the new request (<code>serviceSends</code>).</li>
+<li>The provider creates a second resource (<code>providerCreates</code>): <code>provider = [inFlight |-&gt; 0, created |-&gt; 2]</code>.</li>
 </ol>
+<p>Two resources now exist for one resource record.</p>
 <p><strong>Where the request was.</strong> With the service instance: it held the permission and had not sent yet. Other runs print a trace in which <code>serviceSends</code> comes before the reset; then the request is at the provider, accepted and not finished. In both cases the console showed no resource, because nothing had been created yet.</p>
 <aside class="example"><p class="example-title">Example: The console was empty too early</p><div class="trace"><script type="application/json">[{"a":"service reserves","s":{"resource record":"Busy","service instance may send":"yes","at the provider":"nothing","resources":"0"},"n":"Then the service instance is paused before it sends."},
 {"a":"timeout fires","s":{"resource record":"Unknown"}},
@@ -102,7 +103,7 @@
 
 
 
-<p>The console told the truth: nothing existed when the operator looked. Unfortunately, an empty console says only what exists now, and a reset needs evidence that no request of the old attempt can still arrive.</p>
+<p>The console told the truth: nothing existed when the operator looked. But an empty console says only what exists now, and a reset needs evidence that no request of the old attempt can still arrive.</p>
 </details></section>
 
 
@@ -163,7 +164,7 @@ action operatorResetsCarefully = all {
 }
 </code></pre>
 <p><strong>Idea.</strong> A reset is safe only if no request of the old attempt can still create a resource. There are two places such a request can be: a permission still held by the service instance (<code>service.ready</code>), and a request at the provider (<code>provider.inFlight</code>). The action <code>operatorKillsInstance</code> sets <code>ready</code> to 0 and nothing increases it again until the next <code>serviceReserves</code>. After that, <code>inFlight</code> can only decrease, so a quiet provider stays quiet. The condition <code>provider.created == 0</code> then shows that the old attempt created nothing.</p>
-<p><strong>Why the service instance must be confirmed dead first.</strong> You might think that the order of the two checks does not matter, as long as both are done. Unfortunately, if the operator checks the provider first and it shows no activity, a live service instance can still send immediately afterwards. Evidence is valid only if nothing can invalidate it later. TLC shows this for two variants:</p>
+<p><strong>Why the service instance must be confirmed dead first.</strong> You might think that the order of the two checks does not matter, as long as both are done. Unfortunately if the operator checks the provider first and it shows no activity, a live service instance can still send immediately afterwards. A quiet provider proves nothing while a live service instance still holds a permission, because it can send right after the check. TLC shows this for two variants:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -186,6 +187,14 @@ action operatorResetsCarefully = all {
 
 
 <p>One caveat about the model. The actions <code>operatorSeesQuietProvider</code> and <code>operatorAdopts</code> read the state of the provider, which is allowed because each one represents a query to the provider. If you model your own system this way, do so only where the real provider offers such a query.</p>
+<h2>So what should you do?</h2>
+<p>When a resource record is stuck in <code>Unknown</code>, the operator works through three steps, in this order:</p>
+<ol>
+<li>Confirm that the sender has stopped: the old service instance is dead, or cannot use its permission.</li>
+<li>Confirm that the provider is quiet: it reports no operation in progress, or it cancelled the operation with a guarantee.</li>
+<li>Then look at the provider. If the resource exists and is yours, adopt it: record its ID and set <code>Created</code>. If nothing exists, reset the resource record to <code>Idle</code>.</li>
+</ol>
+<p>An expired lease, a 404 for the pod or an empty console on its own does not justify a reset.</p>
 <div class="quiz"><p><strong>Which fact can justify a reset on its own?</strong></p><button type="button">The lease has expired</button><button type="button">The pod returns 404</button><button type="button" data-ok>Neither of those facts</button><p class="why" role="status">Nor can the age of the resource record, a new epoch or a lost database connection. None of them says what the request will do.</p></div>
 
 
