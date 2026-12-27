@@ -11,13 +11,13 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 27 of 27</p>
 <h1>Capstone: a complete provisioning protocol</h1>
 <p><em>After this lesson you can design and verify a complete provisioning protocol.</em></p>
-<h2>Putting it together</h2>
+<h2>The complete protocol</h2>
 <p>We have now looked at the provisioning protocol piece by piece: leases, epochs, tokens, timeouts, the database, the provider. Each lesson tested one idea in a small model. In this lesson you put them together into one model and check that the pieces still work when they meet. The model is close to lesson 19, with two differences:</p>
 <ol>
 <li><strong>Acquiring the lease and activation are separate</strong> (lesson 17). The coordination service (Kubernetes) grants an epoch, and the service instance registers it in the database (PostgreSQL) later. Until then, the database still accepts the old leader.</li>
 <li><strong>One resource record per resource</strong> (lesson 24). A <code>vm</code> stuck in <code>Unknown</code> must not block the <code>disk</code>.</li>
 </ol>
-<p>A model of this size is easier to work with in several files, so we split it into modules, as the specifications in lesson 11 are:</p>
+<p>A model of this size is easier to work with in several files, so we split it into modules, as the specifications in lesson 11 do:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -74,7 +74,7 @@ service.ready.filter(t =&gt; t.resource == &quot;vm&quot;)       // the ready to
 <tr>
 <td><code>service</code></td>
 <td>the memory of the service</td>
-<td><code>ready</code>: tokens that the database issued and no service instance has sent yet. The model does not attribute them to one service instance</td>
+<td><code>ready</code>: tokens that the database issued and no service instance has sent yet, shared by all service instances</td>
 </tr>
 <tr>
 <td><code>network</code></td>
@@ -92,7 +92,6 @@ service.ready.filter(t =&gt; t.resource == &quot;vm&quot;)       // the ready to
 
 
 <h2>Requirements</h2>
-<p>The requirements below say what each action does and which properties the model must have.</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -426,15 +425,15 @@ invariant effectBudget = Resources.forall(r =&gt;
 <p><strong>Activation gap.</strong> You might expect the gap between a new lease and its activation to be a problem. After <code>instanceRequestsLease(2)</code> and before <code>serviceActivates(2)</code>, <code>dbEpoch</code> still holds service instance 1&#39;s epoch, so service instance 1 can still reserve. The observation <code>activationGap</code> shows that this state is reachable. It is safe all the same: the <code>Busy</code> resource record of each resource prevents a second request in this state, independent of which service instance is active.</p>
 <p><strong>Results.</strong> The check with <code>--invariant=&#39;noDuplicateResource and effectBudget&#39;</code> gives [ok] with 16,833 distinct states. In plain English: in this configuration, no resource is created twice, and for each resource at most one creation exists or is still possible. With <code>--step=unsafeStep</code>, the operator&#39;s reset breaks this, and TLC finds this trace:</p>
 <ol>
-<li><code>instanceRequestsLease(1)</code></li>
-<li><code>serviceActivates(1)</code></li>
-<li><code>serviceReserves(1, &quot;vm&quot;)</code></li>
-<li><code>serviceSends</code> and <code>providerCreates</code> for attempt 1</li>
-<li><code>timeoutFires(&quot;vm&quot;)</code></li>
-<li><code>operatorResets(&quot;vm&quot;)</code></li>
-<li><code>serviceReserves</code>, <code>serviceSends</code> and <code>providerCreates</code> for attempt 2</li>
+<li>Service instance 1 acquires the lease (<code>instanceRequestsLease(1)</code>).</li>
+<li>Service instance 1 activates its epoch in the database (<code>serviceActivates(1)</code>).</li>
+<li>Service instance 1 reserves the vm and gets the token of attempt 1 (<code>serviceReserves(1, &quot;vm&quot;)</code>).</li>
+<li>The token of attempt 1 is sent, and the provider creates the vm (<code>serviceSends</code> and <code>providerCreates</code> for attempt 1).</li>
+<li>The timeout fires, and the resource record of the vm becomes <code>Unknown</code> (<code>timeoutFires(&quot;vm&quot;)</code>).</li>
+<li>The operator resets the resource record of the vm to <code>Idle</code> (<code>operatorResets(&quot;vm&quot;)</code>).</li>
+<li>The vm is reserved again, the token of attempt 2 is sent, and the provider creates the vm (<code>serviceReserves</code>, <code>serviceSends</code> and <code>providerCreates</code> for attempt 2).</li>
 </ol>
-<p>At the end, <code>provider.created.get(&quot;vm&quot;)</code> is 2. The operator&#39;s reset looks harmless, since the vm is in <code>Unknown</code> and nobody seems to be working on it. Unfortunately the first request has already created the vm. Because the reset keeps attempt 1, the next <code>serviceReserves</code> issues the new token <code>{ resource: &quot;vm&quot;, attempt: 2 }</code>, and the provider creates the vm a second time.</p>
+<p>At the end, <code>provider.created.get(&quot;vm&quot;)</code> is 2. The operator&#39;s reset looks harmless, since the vm is in <code>Unknown</code> and nobody seems to be working on it. Unfortunately the first request has already created the vm. The reset leaves the attempt counter at 1, so the next reservation issues attempt 2, the token <code>{ resource: &quot;vm&quot;, attempt: 2 }</code>, and the provider, which treats every request as new, creates the vm a second time.</p>
 <p><strong>R10.</strong> The second configuration:</p>
 <pre><code class="language-quint">module p2r1 {
   import provisioning(ServiceInstances = Set(1, 2), Resources = Set(&quot;vm&quot;), MaxEpoch = 2, MaxAttempt = 2).*
