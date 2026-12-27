@@ -93,7 +93,7 @@ Voters.forall(v =&gt; ballot.get(v) != 0)     // every voter has voted
 </code></pre>
 <p>In plain English: there is an option <code>o</code> such that every voter chose <code>o</code>. The inner lambda can use <code>o</code> from the outer one.</p>
 <h2>Definitions</h2>
-<p>Expressions like these get long, and you will want to use them in several places. A <dfn id="term-definition">definition</dfn>, written with <code>def</code>, names an expression that may read the state and may take parameters:</p>
+<p>Expressions like these get long, and you will want to use them in several places. A <dfn id="term-definition">definition</dfn>, written with <code>def</code>, names an expression that may read the state and may take parameters. In the exercises the vote is one record <code>s</code> with the fields <code>ballot</code> and <code>open</code> (lesson 5), so the definition reads <code>s.ballot</code>:</p>
 <pre><code class="language-quint">def hasVoted(v) = s.ballot.get(v) != 0
 </code></pre>
 <p>Guards, updates and invariants can use <code>hasVoted(v)</code> like any other expression. A <code>pure val</code> may not read the state; a <code>def</code> may.</p>
@@ -181,7 +181,7 @@ action castVote(v, o) = all {
 <li><p>Check that a unanimous vote is reachable:</p>
 <pre><code class="language-bash">quint verify exercises/08/votes.qnt --backend=tlc --observation=unanimous
 </code></pre>
-<p><strong>Expected:</strong> <code>[observed]</code> and a trace in which all three voters choose the same option. TLC also prints <code>Error: Invariant q_noObservation0 is violated</code>. This line is how Quint checks an observation (lesson 3), not an error in the model. If it prints <code>[not observed]</code>, check the order of the two quantifiers.</p>
+<p><strong>Expected:</strong> <code>[observed]</code> and a trace in which all three voters choose the same option. TLC also prints <code>Error: Invariant q_noObservation0 is violated</code>, as in lesson 3. If it prints <code>[not observed]</code>, check the order of the two quantifiers.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 8.2
