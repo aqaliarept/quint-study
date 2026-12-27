@@ -12,8 +12,8 @@
 <h1>Records, sets and nondeterministic choice</h1>
 <p><em>After this lesson you can keep collections of values in sets, group related values into records, and model a step whose values the model leaves open with nondeterministic choice.</em></p>
 <h2>Sets</h2>
-<p>A <dfn id="term-set">set</dfn> is a collection of values without order and without duplicates. The type <code>Set[int]</code> is a set of integers.</p>
-<aside class="example"><p class="example-title">Example: A library with two sets</p><p>This library has three books, numbered 1 to 3. Each book is either on the shelf or lent out, so the state is two sets:</p>
+<p>So far every variable held a single value: a phase, a counter, a flag. Real systems keep collections: the service instances that are running, the requests in flight, the resources that exist. In Quint you keep a collection in a <dfn id="term-set">set</dfn>, a collection of values without order and without duplicates. The type <code>Set[int]</code> is a set of integers.</p>
+<aside class="example"><p class="example-title">Example: A library with two sets</p><p>Let&#39;s say we want to model a library with three books, numbered 1 to 3. Each book is either on the shelf or lent out, so we keep the state in two sets:</p>
 <pre><code class="language-quint">var onShelf: Set[int]
 var lent: Set[int]
 
@@ -25,11 +25,12 @@ action lendBook1 = all {
   lent&#39; = lent.union(Set(1)),
 }
 </code></pre>
-<p>The action <code>lendBook1</code> lends book 1. Its guard requires book 1 on the shelf, and its update moves the book from one set to the other. These operations do not change a set. Each returns a new set, and the new set takes effect through <code>onShelf&#39;</code> and <code>lent&#39;</code>.</p>
+<p>The action <code>lendBook1</code> lends book 1. Its guard requires book 1 on the shelf, and its update moves the book from one set to the other. If you come from a language with mutable collections, note that these operations do not change a set. Each returns a new set, and the new set takes effect through <code>onShelf&#39;</code> and <code>lent&#39;</code>.</p>
 </aside>
 
 
 
+<p>The operations you need most often are these:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -76,7 +77,7 @@ action lendBook1 = all {
 </tbody></table></div>
 <p>Two sets are equal, <code>S == T</code>, when they have the same elements, in any order. So <code>S.intersect(T) == Set()</code> means that <code>S</code> and <code>T</code> have no element in common.</p>
 <h2>Records</h2>
-<p>A <dfn id="term-record">record</dfn> groups several values under named <dfn id="term-field">fields</dfn>: each field has a name and holds one value. This Quint record is a data type, and it is a different thing from the resource record of lesson 1. This type groups the two sets of the library, a counter of all loans made since the start, and a flag for the opening hours:</p>
+<p>As a model grows, a list of separate variables becomes hard to read. A <dfn id="term-record">record</dfn> groups several values under named <dfn id="term-field">fields</dfn>: each field has a name and holds one value. This Quint record is a data type, and it is a different thing from the resource record of lesson 1. For the library, we can group the two sets, a counter of all loans made since the start, and a flag for the opening hours into one type:</p>
 <pre><code class="language-quint">type State = { open: bool, onShelf: Set[int], lent: Set[int], loans: int }
 var s: State
 </code></pre>
@@ -85,12 +86,12 @@ var s: State
 <p><strong>Writing every field.</strong> A record value names every field. When the whole state is one record, an action can assign it without <code>all</code>:</p>
 <pre><code class="language-quint">action init = s&#39; = { open: true, onShelf: Set(1, 2, 3), lent: Set(), loans: 0 }
 </code></pre>
-<p><strong>Changing some fields.</strong> These two expressions build the same record:</p>
+<p><strong>Changing some fields.</strong> Most actions change only one or two fields. Writing out every field each time is tedious, so Quint gives you a shorthand. These two expressions build the same record:</p>
 <pre><code class="language-quint">{ ...s, loans: s.loans + 1 }
 { open: s.open, onShelf: s.onShelf, lent: s.lent, loans: s.loans + 1 }
 </code></pre>
 <p>The <dfn id="term-spread">spread</dfn> <code>...s</code> copies every field of <code>s</code>. A field written next to it replaces the copied value. The other fields keep their values, so the action needs no line like <code>onShelf&#39; = onShelf</code> for them. The spread may also come after the fields.</p>
-<aside class="example"><p class="example-title">Example: <code>lendBook1</code> on the record</p><p>This is <code>lendBook1</code> on the record. The spread copies <code>open</code>, the only field that lending does not change:</p>
+<aside class="example"><p class="example-title">Example: <code>lendBook1</code> on the record</p><p>Here is <code>lendBook1</code> again, written for the record. The spread copies <code>open</code>, the only field that lending does not change:</p>
 <pre><code class="language-quint">action lendBook1 = all {
   s.open, s.onShelf.contains(1),
   s&#39; = { ...s,
@@ -104,7 +105,7 @@ var s: State
 
 
 <h2>Parameters and <code>nondet</code></h2>
-<p>An action can take a <dfn id="term-parameter">parameter</dfn>, a value that the caller passes in.</p>
+<p>You might have noticed that <code>lendBook1</code> handles book 1 only. With three books, you would need three nearly identical actions, and with a hundred books a hundred of them. The answer is a <dfn id="term-parameter">parameter</dfn>, a value that the caller passes in to the action.</p>
 <aside class="example"><p class="example-title">Example: Lending any book</p><p>The actions <code>lend(b)</code> and <code>giveBack(b)</code> work for any book <code>b</code>:</p>
 <pre><code class="language-quint">action lend(b) = all {
   s.open, s.onShelf.contains(b),
@@ -129,14 +130,14 @@ action step = {
 
 
 
-<p>The line <code>nondet b = Set(1, 2, 3).oneOf()</code> is a <dfn id="term-nondeterministic-choice">nondeterministic choice</dfn>: it chooses the value of <code>b</code> for this step, and the model does not say which value. The command <code>quint run</code> picks a random value in each step. The command <code>quint verify</code> tries every value, so the check covers each book.</p>
+<p>But who passes in the book? The line <code>nondet b = Set(1, 2, 3).oneOf()</code> is a <dfn id="term-nondeterministic-choice">nondeterministic choice</dfn>: it chooses the value of <code>b</code> for this step, and the model does not say which value. The command <code>quint run</code> picks a random value in each step. The command <code>quint verify</code> tries every value, so the check covers each book.</p>
 <p>The <code>nondet</code> line comes before <code>any</code>, because the value must exist before the actions that use it. All actions in the <code>any</code> receive the same <code>b</code>, and one of them happens.</p>
-<p><strong>Named values.</strong> The keyword <code>pure val</code> defines a <dfn id="term-named-value">named value</dfn>: a name for a value that does not change.</p>
+<p><strong>Named values.</strong> If you write <code>Set(1, 2, 3)</code> in several places, you have to change each of them when the number of books changes. The keyword <code>pure val</code> defines a <dfn id="term-named-value">named value</dfn>: a name for a value that does not change.</p>
 <pre><code class="language-quint">pure val Books = 1.to(3)
 </code></pre>
-<p>It does not depend on the state. The choice <code>nondet b = Books.oneOf()</code> uses it like any other set.</p>
-<h2>Choosing from the state</h2>
-<p>The choice <code>Books.oneOf()</code> picks from a fixed set. A step can also pick from a set in the state, for example a book that is lent out right now. That set may be empty, and <code>oneOf()</code> on an empty set has nothing to choose: the block that contains the <code>nondet</code> line is disabled. If that line stands at the top of <code>step</code>, every action in the <code>any</code> is disabled with it. So put the choice inside the branch that uses it, and state the condition as a guard:</p>
+<p>A named value does not depend on the state. You can then write the choice as <code>nondet b = Books.oneOf()</code> and use <code>Books</code> like any other set.</p>
+<h2>What if there is nothing to choose?</h2>
+<p>The choice <code>Books.oneOf()</code> picks from a fixed set. A step can also pick from a set in the state, for example a book that is lent out right now. This is often more natural, because it chooses only among the values that make sense. The trouble is that a set in the state may be empty, and <code>oneOf()</code> on an empty set has nothing to choose: the block that contains the <code>nondet</code> line is disabled. If that line stands at the top of <code>step</code>, every action in the <code>any</code> is disabled with it. So put the choice inside the branch that uses it, and state the condition as a guard:</p>
 <aside class="example"><p class="example-title">Example: Giving back a lent book</p><pre><code class="language-quint">action step = any {
   { nondet b = Books.oneOf() lend(b) },
   all { s.lent != Set(), { nondet b = s.lent.oneOf() giveBack(b) } },
@@ -148,7 +149,7 @@ action step = {
 
 
 <h2>Exercises</h2>
-<p>Exercises 5.1 and 5.2 use a car park with three spots. Exercises 5.3 and 5.4 use a service desk with three tickets.</p>
+<p>In exercises 5.1 and 5.2 you model a car park with three spots, and in exercises 5.3 and 5.4 a service desk with three tickets.</p>
 <p><strong>Model assumptions.</strong> The model of exercises 5.3 and 5.4 assumes:</p>
 <ul>
 <li>the desk serves at most 5 times in a run: <code>serve</code> requires <code>s.total &lt; 5</code>. In exercise 5.4 a served ticket can go back to the queue, and without this bound <code>total</code> would grow without limit and the model would have infinitely many states.</li>
