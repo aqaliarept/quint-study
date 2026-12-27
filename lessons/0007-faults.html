@@ -145,14 +145,7 @@
 <p>A <code>202 Accepted</code> is a reply, but the provider is still working on the request. It is neither a success nor a refusal, so it confirms nothing. A reply is <dfn id="term-final-reply">final</dfn> only when the request can have no further effect.</p>
 <h3>Old replies</h3>
 <p>A reply carries the token of the request that it answers. The resource record waits for one request at a time: <code>serviceReserves</code> needs the phase <code>Idle</code>, and the phase returns to <code>Idle</code> only after a request has failed. While the phase is <code>Busy</code> or <code>Unknown</code>, the resource record waits for the request of the last token issued, and <code>counter</code> holds that token.</p>
-<p>A reply with an older token answers a request that has already finished. That sounds harmless, but consider this sequence of events:</p>
-<ol>
-<li>The service reserves token 1 and sends request 1. The provider refuses it.</li>
-<li>The service reads the refusal. The phase becomes <code>Idle</code>.</li>
-<li>The service reserves token 2. The phase is <code>Busy</code> and <code>counter</code> is 2.</li>
-<li>The network delivers the refusal for token 1 a second time.</li>
-</ol>
-<p>The refusal in step 4 says nothing about request 2, which can still create a resource. If the service took it as the answer to request 2, it would return to <code>Idle</code> too early. So the resource record accepts a reply only when its token equals <code>counter</code>. Exercise 7.2 shows what the model allows without this check.</p>
+<p>A reply with an older token answers a request that has already finished. The resource record accepts a reply only when its token equals <code>counter</code>. Exercise 7.2 shows what the model allows without this check.</p>
 <p>We make these assumptions in the model of this lesson:</p>
 <ul>
 <li>one resource, so one resource record;</li>
@@ -196,9 +189,14 @@
 </tbody></table></div>
 <p>The actions <code>serviceReserves</code>, <code>serviceSends</code>, <code>providerCreates</code> and <code>serviceReadsSuccess</code> are complete.</p>
 <ol>
-<li><p>For each of the three faults, decide which part of the state it destroys and what the service instances learn from it.</p>
+<li><p>For each of the three faults, decide which part of the state it changes, if any, and what the service instances learn from it.</p>
 </li>
 <li><p>Open <code>exercises/07/faults.qnt</code> and write <code>serviceCrashesBeforeSend</code>, <code>replyLost</code> and <code>timeoutFires</code>. The comment above each action describes only the real fault.</p>
+</li>
+<li><p>Check the invariant in every reachable state:</p>
+<pre><code class="language-bash">quint verify exercises/07/faults.qnt --backend=tlc --invariant=noDuplicateResource
+</code></pre>
+<p><strong>Expected:</strong> either <code>[ok] No violation found</code>, or <code>[violation] Found an issue</code> with a counterexample.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 7.1
@@ -284,12 +282,13 @@ action timeoutFires = all {
 </tr>
 </tbody></table></div>
 <p>The resource record in the database is the same in both states. With only these actions, neither state has a transition back to <code>Idle</code>, because no refusal can arrive. Exercise 7.2 adds the refusal.</p>
+<p><strong>The invariant.</strong> TLC reports <code>[ok]</code> for <code>noDuplicateResource</code>. Without a refusal, the resource record never returns to <code>Idle</code>, so <code>serviceReserves</code> runs at most once and only one request is ever sent.</p>
 </details></section>
 
 
 
 <h2>A refusal, and the same refusal again</h2>
-<p>Exercise 7.1 left the resource record stuck in <code>Unknown</code>. The way out is a refusal from the provider. A refusal proves that the request can never create the resource. The trouble is that the network may deliver it twice, and we want to know what a second copy can do.</p>
+<p>Exercise 7.1 left the resource record stuck in <code>Unknown</code>. The way out is a refusal from the provider. A refusal proves that the request can never create the resource. The network may deliver it twice, so what can a second copy do?</p>
 <section class="exercise"><h3>Exercise 7.2: Definitive failure</h3><ol>
 <li><p>In the same file, <code>exercises/07/faults.qnt</code>, write <code>providerRefuses</code> and <code>serviceReadsRefusal</code>. For <code>serviceReadsRefusal</code>, decide three things from the rules in &quot;Leaving Busy and Unknown&quot;: which refusals the resource record may accept, in which phases, and what happens to the refusal after a service instance reads it, given that the network can deliver it again.</p>
 </li>
@@ -301,7 +300,7 @@ action timeoutFires = all {
 <li><p>See what the token check protects. In <code>serviceReadsRefusal</code>, delete the condition <code>t == database.counter</code>, and run the same command again:</p>
 <pre><code class="language-bash">quint verify exercises/07/faults.qnt --backend=tlc --invariant=noDuplicateResource
 </code></pre>
-<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. In the trace, <code>serviceReadsRefusal</code> runs a second time with an old token while a newer request is in <code>inFlight</code>, and the last state has <code>provider = [created |-&gt; 2]</code>. Put the condition back before you continue.</p>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code> and a counterexample. Read it from the last state backwards: which step would the deleted condition have blocked, and which request was still under way at that step? Put the condition back before you continue.</p>
 </li>
 <li><p>Check that the resource record can still reach <code>Created</code>:</p>
 <pre><code class="language-bash">quint verify exercises/07/faults.qnt --backend=tlc --observation=provisioned
@@ -343,7 +342,7 @@ action serviceReadsRefusal(t) = all {
 <p><strong>Why <code>network.failed.contains(t)</code> is required.</strong> Replace the guard with the following, so that a timeout alone unlocks the resource record:</p>
 <pre><code class="language-quint">t == database.counter, database.phase == Unknown,
 </code></pre>
-<p>TLC then reports a violation with this sequence of events:</p>
+<p>TLC then reports a violation. One trace that it prints (other runs can differ):</p>
 <ol>
 <li>The service reserves token 1 and sends request 1.</li>
 <li>The timeout fires (<code>timeoutFires</code>).</li>
@@ -352,7 +351,15 @@ action serviceReadsRefusal(t) = all {
 <li>The provider creates a resource for each request (<code>providerCreates(2)</code> and <code>providerCreates(1)</code>), so <code>created</code> is 2.</li>
 </ol>
 <p>Request 1 was still in <code>inFlight</code> when the resource record returned to <code>Idle</code>, and the provider created two resources.</p>
-<p><strong>Why <code>t == database.counter</code> is required.</strong> After <code>serviceReadsRefusal(1)</code>, refusal 1 is still in <code>failed</code>. Without the token check, step 3 finds a run such as this one:</p>
+<p><strong>Why <code>t == database.counter</code> is required.</strong> A reply with an older token sounds harmless, but consider this sequence of events:</p>
+<ol>
+<li>The service reserves token 1 and sends request 1. The provider refuses it.</li>
+<li>The service reads the refusal. The phase becomes <code>Idle</code>.</li>
+<li>The service reserves token 2. The phase is <code>Busy</code> and <code>counter</code> is 2.</li>
+<li>The network delivers the refusal for token 1 a second time.</li>
+</ol>
+<p>The refusal in step 4 says nothing about request 2, which can still create a resource. If the service took it as the answer to request 2, it would return to <code>Idle</code> too early.</p>
+<p>After <code>serviceReadsRefusal(1)</code>, refusal 1 is still in <code>failed</code>. Without the token check, step 3 of the exercise finds a run such as this one, in which <code>serviceReadsRefusal</code> runs a second time with an old token while a newer request is in <code>inFlight</code>, and the last state has <code>provider = [created |-&gt; 2]</code>:</p>
 <ol>
 <li>The service reserves token 1 and sends request 1. The provider refuses it (<code>providerRefuses(1)</code>), and the service reads the refusal (<code>serviceReadsRefusal(1)</code>): the resource record is back in <code>Idle</code>.</li>
 <li>The service reserves token 2 and sends request 2.</li>
