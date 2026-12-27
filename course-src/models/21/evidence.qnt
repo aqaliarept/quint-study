@@ -1,7 +1,7 @@
-// Exercise 21.1: releasing an Unknown resource record by hand.
+// Exercises 21.1 and 21.2: releasing an Unknown resource record by hand.
 // An operator looks at the provider: no resource there. Is it safe to unlock?
-// 1. See what goes wrong: quint run exercises/21/evidence.qnt --step=naiveStep
-// 2. Complete the two guards of the careful procedure. Run: ./check 21.1
+// 21.1: `lookStep` is solution 1: the console is empty, so reset. Test it with TLC.
+// 21.2: complete the two guards of solution 2. Run: ./check 21.1, then ./check 21.2
 module evidence {
   type Phase = Idle | Busy | Unknown | Created
 
@@ -148,7 +148,7 @@ module evidence {
   }
 
   // "I looked, there is nothing there."
-  action operatorResetsNaively = all {
+  action operatorResetsAfterLooking = all {
     database.phase == Unknown, provider.created == 0,
     database' = {
       ...database,
@@ -169,7 +169,7 @@ module evidence {
     },
   }
   action step = any { common, operatorKillsInstance, operatorSeesQuietProvider, operatorResetsCarefully }
-  action naiveStep = any { common, operatorResetsNaively }
+  action lookStep = any { common, operatorResetsAfterLooking }
 
   invariant noDuplicateResource = provider.created <= 1
   observation recovered = database.phase == Created and database.attempts > 1

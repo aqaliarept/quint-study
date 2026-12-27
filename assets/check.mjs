@@ -262,7 +262,9 @@ const X = {
     tlc('sending while unsure is not safe', ['--invariant=oneEffect', '--step=hastyStep'], { expect: 'violation' }),
     tlc('resuming after a restart is not safe', ['--invariant=oneEffect', '--step=resumeStep'], { expect: 'violation' }) ] },
   '21.1': { file: '21/evidence.qnt', checks: [
-    broken('the naive reset creates a duplicate', 'noDuplicateResource', { step: 'naiveStep' }),
+    broken('the reset after looking creates a duplicate', 'noDuplicateResource', { step: 'lookStep' }),
+    tlc('TLC finds the duplicate of solution 1', ['--invariant=noDuplicateResource', '--step=lookStep'], { expect: 'violation' }) ] },
+  '21.2': { file: '21/evidence.qnt', checks: [
     tests('a quiet provider means little while a service instance may still send', 'run aTest = init.then(serviceReserves).then(timeoutFires).then(operatorSeesQuietProvider.fail())'),
     tests('the full procedure unlocks the resource record', 'run aTest = init.then(serviceReserves).then(timeoutFires).then(operatorKillsInstance).then(operatorSeesQuietProvider).then(operatorResetsCarefully).expect(database.phase == Idle)'),
     tests('no reset without both pieces of evidence', 'run aTest = init.then(serviceReserves).then(timeoutFires).then(operatorResetsCarefully.fail())\n run bTest = init.then(serviceReserves).then(timeoutFires).then(operatorKillsInstance).then(operatorResetsCarefully.fail())'),
