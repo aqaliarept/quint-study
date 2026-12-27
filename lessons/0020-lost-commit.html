@@ -11,7 +11,8 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 20 of 27</p>
 <h1>Lost COMMIT replies</h1>
 <p><em>After this lesson you can handle a lost database reply without sending twice.</em></p>
-<p><strong>Problem.</strong> So far, a reservation either succeeded or failed. There is a third case:</p>
+<h2>A third outcome</h2>
+<p>So far, a reservation either succeeded or failed. Unfortunately, there is a third case:</p>
 <aside class="example"><p class="example-title">Example: The reply to COMMIT is lost</p><pre><code>service instance            database
  │ ── COMMIT ──────────────►  │  committed: Busy, number 101
  │        ✕ ◄── ok ────────── │
@@ -22,9 +23,10 @@
 
 
 
-<p><strong>Question.</strong> The service instance holds the number 101 and does not know whether its commit succeeded. May it send its request?</p>
-<p><strong>Solution 1: send anyway.</strong> The clause <code>RETURNING counter</code> returned 101, and a lost reply is rare. The service instance sends its request with that number.</p>
-<p><strong>The model.</strong> The state of <code>exercises/20/commit.qnt</code>:</p>
+<p>So here is the question for this lesson. The service instance holds the number 101 and does not know whether its commit succeeded. May it send its request?</p>
+<h3>Solution 1: send anyway</h3>
+<p>The clause <code>RETURNING counter</code> returned 101, and a lost reply is rare. So the service instance sends its request with that number. This is the simplest rule, and in the common case, where the commit did happen, it does the right thing.</p>
+<p>Let&#39;s model it. The state of <code>exercises/20/commit.qnt</code>:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -93,12 +95,12 @@
 </tr>
 </tbody></table></div>
 <p>The actions <code>commitAcknowledged</code>, <code>commitAckLost</code> and <code>commitNeverHappened</code> are the three outcomes of a commit. In the last two the service instance ends in <code>Unsure</code>, so it cannot tell them apart. The guard <code>service.sent &lt; 2</code> in the two send actions allows at most 2 requests in all. A duplicate needs only 2, and the bound keeps the model finite, so TLC also finishes for <code>unsureSendStep</code> and <code>resumeStep</code> (lesson 14). The bound reads <code>service.sent</code> instead of <code>provider.created</code>, because no guard of the service may read the provider&#39;s state (lesson 6).</p>
-<p>The step <code>unsureSendStep</code> adds solution 1, the action <code>serviceSendsWhileUnsure</code>. The invariant <code>oneEffect</code> counts requests in flight together with resources that exist, and it must never exceed 1.</p>
+<p>The step <code>unsureSendStep</code> adds solution 1, the action <code>serviceSendsWhileUnsure</code>. The invariant <code>oneEffect</code> counts requests in flight together with resources that exist, and it must never exceed 1. In plain English, at no moment can more than one resource exist or be on its way, because every request in flight will become a resource.</p>
 <figure class="fsm map"><svg viewBox="0 0 760 300" role="img" aria-label="The parts of the system in lesson 20: the memory of each service instance and the resource record"><defs><marker id="map10-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ma" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map10-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mb" d="M0,0 L10,5 L0,10 z"/></marker><marker id="map10-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mn" d="M0,0 L10,5 L0,10 z"/></marker></defs><path class="e " d="M116.0,195.5 L116.0,104.5" marker-end="url(#map10-a)"/><path class="e new" d="M144.0,104.5 L144.0,195.5" marker-end="url(#map10-n)"/><path class="e " d="M219.6,235.0 L348.4,235.0" marker-end="url(#map10-a)"/><path class="e " d="M491.6,235.0 L595.0,235.0" marker-end="url(#map10-a)"/><g class="n part "><rect x="53" y="25.5" width="154" height="79" rx="8"/><text class="name" x="130" y="46.5" text-anchor="middle">Database</text><text class="sub" x="130" y="63.5" text-anchor="middle">survives restarts</text><path class="sep" d="M61,71.5 L199,71.5"/><text class="item " x="67" y="86.5">resource record</text></g><g class="n part "><rect x="40.39999999999999" y="195.5" width="179.20000000000002" height="79" rx="8"/><text class="name" x="130" y="216.5" text-anchor="middle">Service instances</text><text class="sub" x="130" y="233.5" text-anchor="middle">copies of the service</text><path class="sep" d="M48.39999999999999,241.5 L211.60000000000002,241.5"/><text class="item new" x="54.39999999999999" y="256.5">memory</text></g><g class="n part "><rect x="348.4" y="195.5" width="143.2" height="79" rx="8"/><text class="name" x="420" y="216.5" text-anchor="middle">Network</text><text class="sub" x="420" y="233.5" text-anchor="middle">carries requests</text><path class="sep" d="M356.4,241.5 L483.59999999999997,241.5"/><text class="item " x="362.4" y="256.5">inFlight</text></g><g class="n part "><rect x="595" y="195.5" width="130" height="79" rx="8"/><text class="name" x="660" y="216.5" text-anchor="middle">Provider</text><text class="sub" x="660" y="233.5" text-anchor="middle">the cloud API</text><path class="sep" d="M603,241.5 L717,241.5"/><text class="item " x="609" y="256.5">created</text></g><text class="lbl " x="109.0" y="146.5" text-anchor="end"><tspan x="109.0" dy="0">COMMIT,</tspan><tspan x="109.0" dy="15">read the resource record</tspan></text><text class="lbl new" x="151.0" y="146.5" text-anchor="start"><tspan x="151.0" dy="0">commit reply,</tspan><tspan x="151.0" dy="15">can be lost</tspan></text><text class="lbl " x="284.0" y="228.0" text-anchor="middle"><tspan x="284.0" dy="0">send</tspan></text><text class="lbl " x="543.3" y="228.0" text-anchor="middle"><tspan x="543.3" dy="0">request</tspan></text></svg><figcaption><strong>The parts of the system, lesson 20.</strong> New in colour: the memory of each service instance (<code>memory</code>), which a restart erases, and the reply of the database to <code>COMMIT</code>, which can be lost. The resource record holds the number of the service instance that reserved it, or 0 for <code>Idle</code>. The model has no replies from the provider. The field <code>service.sent</code> only bounds the model and is not shown.</figcaption></figure>
 
 
 
-<p><strong>Model assumptions.</strong> The model assumes:</p>
+<p>We make these assumptions:</p>
 <ul>
 <li>one resource, so one resource record. The resource record holds the number of the service instance that reserved it, and this number plays the role of the <code>request_id</code>;</li>
 <li>two service instances, modelled one by one, each with its own memory;</li>
@@ -127,15 +129,22 @@
 </ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
-<p><strong>What TLC finds.</strong> One trace that TLC prints: <code>serviceCommits(1)</code>, <code>commitAcknowledged(1)</code>, <code>serviceSends(1)</code>, <code>serviceCommits(2)</code>, <code>commitNeverHappened(2)</code>, <code>serviceSendsWhileUnsure(2)</code>. It ends with <code>network = [inFlight |-&gt; 2]</code>.</p>
+<p><strong>What TLC finds.</strong> One trace that TLC prints:</p>
+<ol>
+<li><code>serviceCommits(1)</code>, <code>commitAcknowledged(1)</code>: service instance 1 reserves the resource record and gets the reply.</li>
+<li><code>serviceSends(1)</code>: service instance 1 sends its request.</li>
+<li><code>serviceCommits(2)</code>, <code>commitNeverHappened(2)</code>: service instance 2 asks, and its commit never happens.</li>
+<li><code>serviceSendsWhileUnsure(2)</code>: service instance 2 sends anyway.</li>
+</ol>
+<p>The trace ends with <code>network = [inFlight |-&gt; 2]</code>: two requests, and one reservation.</p>
 <p><strong>What happened to the commit.</strong> It never happened: <code>commitNeverHappened(2)</code> and <code>commitAckLost(2)</code> leave service instance 2 in the same memory, <code>Unsure</code>. Solution 1 sends in both cases, so it sends without a permission whenever the commit failed. The number from <code>RETURNING</code> is not valid until the commit is confirmed.</p>
-<p><strong><code>oneEffect</code>.</strong> It counts requests in flight together with resources that exist. It fails when the second request is sent, before the provider creates anything.</p>
+<p><strong><code>oneEffect</code>.</strong> Because it counts requests in flight together with resources that exist, it fails when the second request is sent, before the provider creates anything.</p>
 </details></section>
 
 
 
 <h2>Solution 2: read the resource record again</h2>
-<p><strong>Solution 2.</strong> The service instance sends a request only after it knows that its commit succeeded. If the reply to the commit is lost, the service instance reconnects and reads the resource record. To identify its own reservation, the service instance stores in the resource record a <code>request_id</code> that it chose <em>before</em> the request.</p>
+<p>The trouble with solution 1 is that it guesses. Solution 2 replaces the guess with a read: the service instance sends a request only after it knows that its commit succeeded. If the reply to the commit is lost, the service instance reconnects and reads the resource record. To identify its own reservation, the service instance stores in the resource record a <code>request_id</code> that it chose <em>before</em> the request.</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -156,7 +165,7 @@
 <td>the service instance stays blocked</td>
 </tr>
 </tbody></table></div>
-<p>The service instance number plays the role of the <code>request_id</code> in the model.</p>
+<p>The service instance number plays the role of the <code>request_id</code> in the model. Let&#39;s check whether the read is enough.</p>
 <section class="exercise"><h3>Exercise 20.2: Test solution 2</h3><ol>
 <li><p>Open <code>exercises/20/commit.qnt</code> and complete <code>serviceFindsOwnRecord</code> and <code>serviceFindsOtherRecord</code>.</p>
 </li>
@@ -191,13 +200,13 @@ action serviceFindsOtherRecord(p) = all {
   provider&#39; = provider,
 }
 </code></pre>
-<p><strong>Idea.</strong> Both actions require <code>Unsure</code>. Only a service instance that knows it has not sent may turn a reservation into a permission. <code>Unsure</code> means the service instance asked, lost the answer, and has not sent. <code>Sent</code> and <code>Restarted</code> are excluded, which the test &quot;only an unsure service instance may recheck&quot; checks. The resource record decides the rest: <code>database.record == p</code> means the commit happened, so the service instance may send. Any other value, including 0, means the service instance has no permission and starts over.</p>
+<p><strong>Idea.</strong> Both actions require <code>memory</code> to be <code>Unsure</code>. Only a service instance that knows it has not sent may turn a reservation into a permission. A service instance in <code>Unsure</code> has asked, lost the answer, and not sent. Service instances in <code>Sent</code> and <code>Restarted</code> are excluded, which the test &quot;only an unsure service instance may recheck&quot; checks. The resource record decides the rest: <code>database.record == p</code> means the commit happened, so the service instance may send. Any other value, including 0, means the service instance has no permission and starts over.</p>
 </details></section>
 
 
 
 <h2>After a restart</h2>
-<p><strong>Shortcut.</strong> A service instance restarts, reads the resource record and finds its own reservation there. By solution 2 the resource record is its own, so it continues and sends. The step <code>resumeStep</code> adds this shortcut, the action <code>serviceResumesAfterRestart</code>.</p>
+<p>Solution 2 suggests a shortcut for restarts. A service instance restarts, reads the resource record and finds its own reservation there. By the rule of solution 2 the resource record is its own, so it continues and sends. This sounds like the same reasoning applied to one more case. The step <code>resumeStep</code> adds this shortcut, the action <code>serviceResumesAfterRestart</code>.</p>
 <section class="exercise"><h3>Exercise 20.3: Test the shortcut</h3><ol>
 <li><p>Predict whether <code>oneEffect</code> holds with the shortcut.</p>
 </li>
@@ -216,13 +225,21 @@ action serviceFindsOtherRecord(p) = all {
 </ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
-<p><strong>What TLC finds.</strong> One trace that TLC prints: <code>serviceCommits(1)</code>, <code>commitAcknowledged(1)</code>, <code>serviceSends(1)</code>, <code>serviceRestarts(1)</code>, <code>serviceResumesAfterRestart(1)</code>, <code>serviceSends(1)</code>. It ends with <code>network = [inFlight |-&gt; 2]</code>.</p>
-<p><strong>What the resource record tells.</strong> Service instance 1 had already sent its request. The resource record shows who was granted permission. It does not show whether that permission was already used. Only a service instance that knows it has not sent may use the permission. After a restart, treat the resource record as <code>Unknown</code>.</p>
+<p><strong>What TLC finds.</strong> One trace that TLC prints:</p>
+<ol>
+<li><code>serviceCommits(1)</code>, <code>commitAcknowledged(1)</code>: service instance 1 reserves the resource record and gets the reply.</li>
+<li><code>serviceSends(1)</code>: service instance 1 sends its request.</li>
+<li><code>serviceRestarts(1)</code>: service instance 1 restarts and forgets everything.</li>
+<li><code>serviceResumesAfterRestart(1)</code>, <code>serviceSends(1)</code>: it finds its own reservation and sends again.</li>
+</ol>
+<p>The trace ends with <code>network = [inFlight |-&gt; 2]</code>. Only one service instance was involved, and it sent twice.</p>
+<p><strong>What the resource record tells.</strong> Service instance 1 had already sent its request, and the resource record cannot tell it so. The record shows who was granted permission. It does not show whether that permission was already used. Only a service instance that knows it has not sent may use the permission. After a restart, treat the resource record as <code>Unknown</code>.</p>
 </details></section>
 
 
 
-<p>If you need retries at the business level, keep the full history:</p>
+<h2>So what should you do about retries?</h2>
+<p>If you need retries at the business level, keep the full history of each <code>request_id</code>:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -251,7 +268,8 @@ action serviceFindsOtherRecord(p) = all {
 <td>never automatically</td>
 </tr>
 </tbody></table></div>
-<p>Releasing is simpler. If the reply to <code>Busy → Done</code> is lost, the update can be repeated any number of times. It names the exact request and has the same result every time. Retry the database update. Do not resend the HTTP request to the provider.</p>
+<p>Releasing is simpler. If the reply to <code>Busy → Done</code> is lost,
+ the update can be repeated any number of times. It names the exact request and has the same result every time. Retry the database update. Do not resend the HTTP request to the provider.</p>
 <p><strong>Retries inside the HTTP client.</strong> Many HTTP client libraries retry a failed request on their own, for example after a connection reset. Such a retry is a second send of the same permission, and the protocol does not see it. Turn these automatic retries off for create requests, unless the provider&#39;s API is <dfn id="term-idempotent">idempotent</dfn>: a repeated request has the same effect as one request (lesson 23).</p>
 <div class="quiz"><p><strong>Why choose <code>request_id</code> before asking?</strong></p><button type="button">To sort the requests</button><button type="button" data-ok>To recognise it later</button><button type="button">To replace the epoch</button><p class="why" role="status">If the database generated the ID, a lost reply would also lose the ID.</p></div>
 
