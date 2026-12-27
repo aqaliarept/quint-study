@@ -240,7 +240,7 @@ invariant onlyIssuedEpochs = database.record.epoch &lt;= coordination.leaseEpoch
 
 
 
-<div class="quiz"><p><strong>Epoch 8 is active. The request of epoch 7 finishes. Who may record that?</strong></p><button type="button">Nobody at all</button><button type="button" data-ok>The old leader</button><button type="button">The new acquisition of the lease</button><p class="why" role="status">Completion must not compare with the current epoch, or the resource record could never be released. Store the epoch and number of the request with the resource record, and compare with those.</p></div>
+<div class="quiz"><p><strong>Epoch 8 is active. The request of epoch 7 finishes. Who may record that?</strong></p><button type="button">Nobody at all</button><button type="button" data-ok>The old leader</button><button type="button">The new leader</button><p class="why" role="status">Completion must not compare with the current epoch, or the resource record could never be released. Store the epoch and number of the request with the resource record, and compare with those.</p></div>
 
 
 

@@ -1,0 +1,176 @@
+// Exercise 9.3: solution 2. A service instance becomes the new leader only after the
+// hypervisor confirms that the machine of the old leader is powered off.
+// Complete the guard of serviceBecomesLeaderAfterPowerOff. Run: ./check 9.3
+module poweroff {
+  pure val ServiceInstances = Set(1, 2)
+
+  // Each service instance has its own entry in instances.
+  var coordination: { owner: int, last: int }             // the lease: owner (0 = nobody), last owner (0 = nobody yet)
+  var kubernetes: { objects: Set[int] }                   // pod objects in the Kubernetes API
+  var hypervisor: { confirmedOff: Set[int] }              // machines whose power-off the hypervisor confirmed
+  var instances: int -> { running: bool, acting: bool }   // reality: does the container run, does it act as leader
+
+  action init = all {
+    coordination' = {
+      owner: 0,
+      last: 0,
+    },
+    kubernetes' = { objects: ServiceInstances },
+    hypervisor' = { confirmedOff: Set() },
+    instances' = ServiceInstances.mapBy(_ => {
+      running: true,
+      acting: false,
+    }),
+  }
+
+  // Service instance p becomes the leader and starts to act.
+  action becomeLeader(p) = all {
+    instances.get(p).running,
+    coordination' = {
+      owner: p,
+      last: p,
+    },
+    kubernetes' = kubernetes,
+    hypervisor' = hypervisor,
+    instances' = instances.set(p, {
+      running: true,
+      acting: true,
+    }),
+  }
+
+  // A service instance acquires the lease for the first time.
+  action instanceAcquiresLeaseFirst(p) = all {
+    coordination.last == 0,
+    becomeLeader(p),
+  }
+
+  action leaseExpires = all {
+    coordination.owner != 0,
+    coordination' = {
+      ...coordination,
+      owner: 0,
+    },
+    kubernetes' = kubernetes,
+    hypervisor' = hypervisor,
+    instances' = instances,
+  }
+
+  // The pod events of exercise 9.2.
+  action kubeletStopsPod(p) = all {
+    kubernetes.objects.contains(p),
+    coordination' = coordination,
+    kubernetes' = { objects: kubernetes.objects.exclude(Set(p)) },
+    hypervisor' = hypervisor,
+    instances' = instances.set(p, {
+      running: false,
+      acting: false,
+    }),
+  }
+
+  action containerRestarts(p) = all {
+    instances.get(p).running,
+    coordination' = coordination,
+    kubernetes' = kubernetes,
+    hypervisor' = hypervisor,
+    instances' = instances.set(p, {
+      running: true,
+      acting: false,
+    }),
+  }
+
+  action operatorForceDeletes(p) = all {
+    kubernetes.objects.contains(p),
+    coordination' = coordination,
+    kubernetes' = { objects: kubernetes.objects.exclude(Set(p)) },
+    hypervisor' = hypervisor,
+    instances' = instances,
+  }
+
+  // The hypervisor powers off the machine of the last leader p, which stops p,
+  // and then confirms the power-off.
+  action hypervisorPowersOff(p) = all {
+    p == coordination.last,
+    not(hypervisor.confirmedOff.contains(p)),
+    coordination' = coordination,
+    kubernetes' = kubernetes,
+    hypervisor' = { confirmedOff: hypervisor.confirmedOff.union(Set(p)) },
+    instances' = instances.set(p, {
+      running: false,
+      acting: false,
+    }),
+  }
+
+  // Solution 2: the hypervisor confirmed that the machine of the last owner is off.
+  action serviceBecomesLeaderAfterPowerOff(p) = all {
+    coordination.owner == 0, coordination.last != 0, p != coordination.last,
+//S
+    hypervisor.confirmedOff.contains(coordination.last),
+//T
+    false, // TODO
+//E
+    becomeLeader(p),
+  }
+
+  action stay = all {
+    coordination' = coordination,
+    kubernetes' = kubernetes,
+    hypervisor' = hypervisor,
+    instances' = instances,
+  }
+
+  action step = {
+    nondet p = ServiceInstances.oneOf()
+    any {
+      instanceAcquiresLeaseFirst(p), leaseExpires,
+      kubeletStopsPod(p), containerRestarts(p), operatorForceDeletes(p),
+      hypervisorPowersOff(p),
+      serviceBecomesLeaderAfterPowerOff(p),
+      stay,
+    }
+  }
+
+  // A different hypervisor: it confirms the power-off when it accepts the request,
+  // and the machine stops later.
+  action hypervisorConfirmsEarly(p) = all {
+    p == coordination.last,
+    not(hypervisor.confirmedOff.contains(p)),
+    coordination' = coordination,
+    kubernetes' = kubernetes,
+    hypervisor' = { confirmedOff: hypervisor.confirmedOff.union(Set(p)) },
+    instances' = instances,
+  }
+
+  action machineStops(p) = all {
+    hypervisor.confirmedOff.contains(p),
+    instances.get(p).running,
+    coordination' = coordination,
+    kubernetes' = kubernetes,
+    hypervisor' = hypervisor,
+    instances' = instances.set(p, {
+      running: false,
+      acting: false,
+    }),
+  }
+
+  action earlyConfirmStep = {
+    nondet p = ServiceInstances.oneOf()
+    any {
+      instanceAcquiresLeaseFirst(p), leaseExpires,
+      kubeletStopsPod(p), containerRestarts(p), operatorForceDeletes(p),
+      hypervisorConfirmsEarly(p), machineStops(p),
+      serviceBecomesLeaderAfterPowerOff(p),
+      stay,
+    }
+  }
+
+  // A new leader acts after the machine of an earlier leader was powered off.
+  observation leaderAfterPowerOff = ServiceInstances.exists(p => and {
+    hypervisor.confirmedOff.contains(p),
+    coordination.owner != 0,
+    coordination.owner != p,
+  })
+
+  // At most one service instance acts as leader.
+  invariant oneActingLeader = ServiceInstances.forall(p => ServiceInstances.forall(q =>
+    (p != q and instances.get(p).acting) implies not(instances.get(q).acting)))
+}

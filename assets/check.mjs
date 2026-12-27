@@ -136,12 +136,16 @@ const X = {
     broken('ownerKnows notices an owner that does not know', 'ownerKnows', { step: 'corrupt', code: "action corrupt = all { coordination' = { leaseOwner: 1 }, instances' = Map(1 -> { believesLeader: false }, 2 -> { believesLeader: false }) }" }),
     tlc('ownerKnows holds in every reachable state', ['--invariant=ownerKnows']) ] },
   '9.2': { file: '09/podcheck.qnt', checks: [
-    tests('the pod check waits while the object exists', 'run aTest = init.then(instanceAcquiresLeaseFirst(1)).then(leaseExpires).then(serviceTakesOverAfterCheck(2).fail())'),
-    tests('the pod check allows takeover after a 404', 'run aTest = init.then(instanceAcquiresLeaseFirst(1)).then(leaseExpires).then(operatorForceDeletes(1)).then(serviceTakesOverAfterCheck(2)).expect(coordination.owner == 2)'),
-    broken('with the pod check, two leaders act', 'oneActingLeader'),
-    tests('a 404 is not enough for the power-off version', 'run aTest = init.then(instanceAcquiresLeaseFirst(1)).then(leaseExpires).then(operatorForceDeletes(1)).then(serviceTakesOverAfterPowerOff(2).fail())'),
-    reach('takeover after power-off happens', 'coordination.owner == 2 and hypervisor.confirmedOff.contains(1)', { step: 'powerOffStep' }),
-    tlc('with confirmed power-off, one leader acts in every state', ['--invariant=oneActingLeader', '--step=powerOffStep']) ] },
+    tests('the pod check waits while the object exists', 'run aTest = init.then(instanceAcquiresLeaseFirst(1)).then(leaseExpires).then(serviceBecomesLeaderAfterCheck(2).fail())'),
+    tests('after a graceful delete, the pod check lets one new leader in', 'run aTest = init.then(instanceAcquiresLeaseFirst(1)).then(leaseExpires).then(kubeletStopsPod(1)).then(serviceBecomesLeaderAfterCheck(2)).expect(coordination.owner == 2 and oneActingLeader)'),
+    tests('after a force delete, the pod check lets a second leader in', 'run aTest = init.then(instanceAcquiresLeaseFirst(1)).then(leaseExpires).then(operatorForceDeletes(1)).then(serviceBecomesLeaderAfterCheck(2)).expect(coordination.owner == 2 and not(oneActingLeader))'),
+    tlc('with the pod check, TLC finds two acting leaders', ['--invariant=oneActingLeader'], { expect: 'violation' }) ] },
+  '9.3': { file: '09/poweroff.qnt', checks: [
+    tests('a 404 is not enough for the power-off version', 'run aTest = init.then(instanceAcquiresLeaseFirst(1)).then(leaseExpires).then(operatorForceDeletes(1)).then(serviceBecomesLeaderAfterPowerOff(2).fail())'),
+    tests('a confirmed power-off lets a new leader in', 'run aTest = init.then(instanceAcquiresLeaseFirst(1)).then(leaseExpires).then(hypervisorPowersOff(1)).then(serviceBecomesLeaderAfterPowerOff(2)).expect(coordination.owner == 2 and leaderAfterPowerOff)'),
+    reach('a new leader after power-off is reachable', 'leaderAfterPowerOff'),
+    tlc('with confirmed power-off, one leader acts in every state', ['--invariant=oneActingLeader']),
+    tlc('with an early confirmation, TLC finds two acting leaders', ['--invariant=oneActingLeader', '--step=earlyConfirmStep'], { expect: 'violation' }) ] },
   '10.1': { file: '10/chat.qnt', checks: [
     tests('reply appends, and only after the other person', 'run aTest = init.then(start(1)).then(reply(2)).then(reply(1)).expect(s.log == List(1, 2, 1))\n run bTest = init.then(start(1)).then(reply(1).fail())\n run cTest = init.then(reply(1).fail())'),
     inv('turnsAlternate means: no two neighbours are equal', 'turnsAlternate iff s.log.indices().forall(i => s.log.indices().forall(j => j == i + 1 implies s.log[i] != s.log[j]))', { step: 'probe', code: "action probe = { nondet l = Set(List(), List(1), List(1, 1), List(1, 2), List(2, 1, 1), List(1, 2, 1), List(2, 2, 1, 2), List(1, 2, 1, 2)).oneOf() s' = { log: l } }" }),

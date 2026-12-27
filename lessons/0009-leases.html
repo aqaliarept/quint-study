@@ -114,13 +114,19 @@ invariant ownerKnows = coordination.leaseOwner != 0
 
 
 
-<h2>Checking the Kubernetes API for the old service instance</h2>
-<p><strong>Proposal.</strong> Take over only if a direct read of the Kubernetes API returns 404 for the pod of the old service instance.</p>
+
+
+<aside class="callout"><p class="callout-title">Quint on a real design problem</p><p>From here on, this lesson uses Quint the way an engineer uses it on a design problem. The next question has no answer given in advance. Each proposed solution becomes a model, and the checker decides about it: TLC either prints a trace that breaks the invariant, or checks every reachable state and finds none. A trace shows exactly how a solution fails, and the next solution is built from what that trace shows. Predict each result before you run the check.</p>
+</aside>
+
+
+
+<h2>Evidence that the old leader has stopped</h2>
+<p><strong>The incident.</strong> Two service instances acted as leader at the same time, and both sent requests to the provider. The lease of service instance 1 had expired, and service instance 2 had acquired it. Exercise 9.1 shows how this happens: after its lease expires, the old leader can go on acting, and nothing tells it to stop.</p>
+<p><strong>Problem.</strong> Before a service instance becomes the new leader, it needs evidence that the old leader has stopped. Which evidence proves that? This section tests two answers with the checker.</p>
 <p><strong>Service instance and pod object.</strong> A service instance runs in a container of a Kubernetes pod (lesson 1). Kubernetes stores a <dfn id="term-pod-object">pod object</dfn> for the pod in its API, with a name and a UID. If the container restarts, the pod object keeps its name and UID, but the copy of the service is new, with empty memory. To identify one running copy exactly, the service instance can generate a random ID at startup and use it as its owner ID.</p>
-<p><strong>Why it fails.</strong> The Kubernetes API stores pod objects. It does not report whether the copy of the service in the container is still running. When a pod is <dfn id="term-force-delete">force-deleted</dfn>, its pod object is removed <a href="https://kubernetes.io/docs/tasks/run-application/force-delete-stateful-set-pod/">without waiting for the kubelet to confirm</a> that the container has stopped. The <dfn id="term-kubelet">kubelet</dfn> is the Kubernetes agent on each machine that starts and stops the containers. A fully consistent read does not change this.</p>
-<p><strong>Cost.</strong> If the old leader hangs while its pod object still exists, takeover waits forever. If the Kubernetes API is unreachable, the only safe reaction is not to take over. This rule is called <dfn id="term-fail-closed">fail closed</dfn>: when a check cannot be done, the system refuses the action.</p>
-<p><strong>What works.</strong> Proof that the old machine cannot act, such as a confirmed power-off. This is known as <dfn id="term-stonith">STONITH</dfn>, &quot;shoot the other node in the head&quot;.</p>
-<section class="exercise"><h3>Exercise 9.2: Service instance check versus power-off</h3><p>The model in <code>exercises/09/podcheck.qnt</code> keeps the lease next to two views of the service instances: what the Kubernetes API stores, and what really runs.</p>
+<p><strong>Solution 1: the pod object is gone.</strong> A service instance becomes the new leader only after a direct read of the Kubernetes API returns 404 for the pod object of the old leader. A 404 means that the API stores no such pod object, so the old leader seems to be gone.</p>
+<p><strong>The model.</strong> The model in <code>exercises/09/podcheck.qnt</code> keeps the lease next to two views of the service instances: what the Kubernetes API stores, and what really runs. It includes three things that happen to pods in a cluster. One of them may be what the check misses.</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -137,43 +143,54 @@ invariant ownerKnows = coordination.leaseOwner != 0
 <td>the pod objects that the Kubernetes API stores</td>
 </tr>
 <tr>
-<td><code>hypervisor.confirmedOff</code></td>
-<td>the machines whose power-off the hypervisor confirmed</td>
-</tr>
-<tr>
-<td><code>instances.get(p).acting</code></td>
-<td>whether service instance <code>p</code> really acts as leader</td>
+<td><code>instances.get(p).running</code>, <code>instances.get(p).acting</code></td>
+<td>whether the container of service instance <code>p</code> runs, and whether it acts as leader</td>
 </tr>
 <tr>
 <td><code>becomeLeader(p)</code></td>
-<td>an action that makes <code>p</code> the owner and the last owner and sets its <code>acting</code> to <code>true</code>; the first acquisition of the lease, <code>instanceAcquiresLeaseFirst</code>, and both takeover actions end with it</td>
+<td>an action that makes <code>p</code> the owner and the last owner and sets its <code>acting</code> to <code>true</code>; only a running service instance can become the leader</td>
+</tr>
+<tr>
+<td><code>instanceAcquiresLeaseFirst(p)</code></td>
+<td>the first leader</td>
+</tr>
+<tr>
+<td><code>kubeletStopsPod(p)</code></td>
+<td>a graceful delete: the kubelet stops the container, and then the pod object is removed</td>
+</tr>
+<tr>
+<td><code>containerRestarts(p)</code></td>
+<td>the container restarts in the same pod; the new copy of the service has empty memory and does not act as leader</td>
+</tr>
+<tr>
+<td><code>operatorForceDeletes(p)</code></td>
+<td>an operator or a controller force-deletes the pod</td>
+</tr>
+<tr>
+<td><code>serviceBecomesLeaderAfterCheck(p)</code></td>
+<td>a new leader after the check of solution 1</td>
 </tr>
 </tbody></table></div>
-<p>The invariant <code>oneActingLeader</code> says that no two distinct service instances both have <code>acting</code> set to <code>true</code>: at most one service instance acts as leader.</p>
-<p><strong>Model assumptions.</strong> The model of exercise 9.2 assumes:</p>
+<p>The <dfn id="term-kubelet">kubelet</dfn> is the Kubernetes agent on each machine that starts and stops the containers. The invariant <code>oneActingLeader</code> says that no two distinct service instances both have <code>acting</code> set to <code>true</code>: at most one service instance acts as leader.</p>
+<p><strong>Model assumptions.</strong> The model assumes:</p>
 <ul>
 <li>two service instances, 1 and 2, each on a machine of its own;</li>
-<li>an operator or a controller force-deletes pods: <code>operatorForceDeletes(p)</code> removes the pod object and leaves the service instance running, which is the worst case of a force delete;</li>
-<li>the step <code>hypervisorPowersOff(p)</code> stops the service instance and records the confirmation of the hypervisor in one step, so a confirmation exists only for a machine that is off;</li>
-<li>every acquisition of the lease and every takeover is done by a service instance whose machine runs;</li>
+<li>each pod event is one step;</li>
 <li>the model counts only the service instances that act as leader.</li>
 </ul>
-<ol>
-<li><p>Open <code>exercises/09/podcheck.qnt</code> and complete the guards of both takeover actions, <code>serviceTakesOverAfterCheck</code> and <code>serviceTakesOverAfterPowerOff</code>.</p>
+<section class="exercise"><h3>Exercise 9.2: Test solution 1</h3><ol>
+<li><p>Open <code>exercises/09/podcheck.qnt</code> and complete the guard of <code>serviceBecomesLeaderAfterCheck</code>: the Kubernetes API stores no pod object for the last owner.</p>
 </li>
-<li><p>Predict which of the two takeovers is safe.</p>
+<li><p>Predict whether <code>oneActingLeader</code> holds.</p>
 </li>
-<li><p>Check the service instance check:</p>
+<li><p>Check it in every reachable state:</p>
 <pre><code class="language-bash">quint verify exercises/09/podcheck.qnt --backend=tlc --invariant=oneActingLeader
 </code></pre>
-<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. The trace ends with two service instances that act as leader.</p>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>.</p>
 </li>
-<li><p>Check the power-off with the option <code>--step=powerOffStep</code>:</p>
-<pre><code class="language-bash">quint verify exercises/09/podcheck.qnt --backend=tlc --invariant=oneActingLeader --step=powerOffStep
-</code></pre>
-<p><strong>Expected:</strong> <code>[ok] No violation found</code>.</p>
+<li><p>Read the trace. Which of the three pod events appears in it, and what does the old leader do at the moment of the check?</p>
 </li>
-<li><p>Compare both results with your prediction.</p>
+<li><p>In the trace, what did the check read, and what did it need to know?</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 9.2
@@ -183,22 +200,13 @@ invariant ownerKnows = coordination.leaseOwner != 0
 </ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
-<pre><code class="language-quint">action serviceTakesOverAfterCheck(p) = all {
+<pre><code class="language-quint">action serviceBecomesLeaderAfterCheck(p) = all {
   coordination.owner == 0, coordination.last != 0, p != coordination.last,
-  not(hypervisor.confirmedOff.contains(p)),
   not(kubernetes.objects.contains(coordination.last)),  // the Kubernetes API returns 404 for the last owner
   becomeLeader(p),
 }
-
-action serviceTakesOverAfterPowerOff(p) = all {
-  coordination.owner == 0, coordination.last != 0, p != coordination.last,
-  not(hypervisor.confirmedOff.contains(p)),
-  hypervisor.confirmedOff.contains(coordination.last),  // the hypervisor confirmed the power-off
-  becomeLeader(p),
-}
 </code></pre>
-<p><strong>Result.</strong> The service instance check is unsafe. The confirmed power-off is safe.</p>
-<p><strong>Counterexample for the service instance check.</strong> TLC reports <code>[violation]</code> with this trace:</p>
+<p><strong>Counterexample.</strong> TLC reports <code>[violation]</code> with this trace:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -228,14 +236,93 @@ action serviceTakesOverAfterPowerOff(p) = all {
 </tr>
 <tr>
 <td>4</td>
-<td><code>serviceTakesOverAfterCheck(2)</code></td>
+<td><code>serviceBecomesLeaderAfterCheck(2)</code></td>
 <td><code>{2}</code></td>
 <td>1 and 2</td>
 </tr>
 </tbody></table></div>
-<p>The action <code>operatorForceDeletes(1)</code> removes the pod object of service instance 1 from <code>kubernetes.objects</code> and leaves <code>instances</code> unchanged, because the pod object is deleted without the kubelet confirming that the container has stopped. The guard reads <code>kubernetes.objects</code>, sees the 404 and lets service instance 2 take over while service instance 1 is still acting. The invariant <code>oneActingLeader</code> fails in step 4.</p>
-<p><strong>Why power-off is safe.</strong> The action <code>hypervisorPowersOff(p)</code> is the only action that adds <code>p</code> to <code>hypervisor.confirmedOff</code>, and it sets <code>acting</code> of <code>p</code> to <code>false</code> in the same step. So <code>hypervisor.confirmedOff.contains(coordination.last)</code> implies that the last owner no longer acts, and the new leader is the only service instance that acts. TLC reports <code>[ok]</code> for <code>--step=powerOffStep</code> with 80 distinct states.</p>
-<p><strong>Cost.</strong> Without a confirmation, <code>serviceTakesOverAfterPowerOff</code> is never enabled, and no service instance becomes leader again. This is the fail-closed behaviour described above.</p>
+<p>The culprit is the force delete. The other two events are harmless: <code>kubeletStopsPod</code> removes the pod object only after the container has stopped, and <code>containerRestarts</code> keeps the pod object, so the check waits. The action <code>operatorForceDeletes(1)</code> removes the pod object of service instance 1 and leaves <code>instances</code> unchanged. The guard sees the 404 and lets service instance 2 in while service instance 1 is still acting.</p>
+<p><strong>What the check read.</strong> It read a record in the Kubernetes API. It needed to know whether the old leader still runs. When a pod is <dfn id="term-force-delete">force-deleted</dfn>, its pod object is removed <a href="https://kubernetes.io/docs/tasks/run-application/force-delete-stateful-set-pod/">without waiting for the kubelet to confirm</a> that the container has stopped. A fully consistent read does not change this: it reads the pod object correctly, and the pod object says nothing about the container. The evidence must come from the machine that runs the old leader.</p>
+</details></section>
+
+
+
+
+
+<div class="quiz"><p><strong>Which evidence survives the trace of exercise 9.2?</strong></p><button type="button" data-ok>A confirmed machine power-off</button><button type="button">The node marked NotReady</button><button type="button">No renewal for minutes</button><p class="why" role="status">The node status and the missed renewals are conclusions that other components draw about the machine. A machine that is cut off from the network can be marked NotReady and miss its renewals while its containers keep running. Only a power-off that the hypervisor confirms says that the machine cannot act.</p></div>
+
+
+
+<h2>Solution 2: a confirmed power-off</h2>
+<p><strong>Solution 2.</strong> A service instance becomes the new leader only after the hypervisor confirms that the machine of the old leader is powered off. This is known as <dfn id="term-stonith">STONITH</dfn>, &quot;shoot the other node in the head&quot;.</p>
+<p><strong>The model.</strong> The model in <code>exercises/09/poweroff.qnt</code> has the actions of exercise 9.2 and the hypervisor:</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Name</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>hypervisor.confirmedOff</code></td>
+<td>the machines whose power-off the hypervisor confirmed</td>
+</tr>
+<tr>
+<td><code>hypervisorPowersOff(p)</code></td>
+<td>the hypervisor powers off the machine of the last leader <code>p</code>, which stops <code>p</code>, and then confirms it</td>
+</tr>
+<tr>
+<td><code>serviceBecomesLeaderAfterPowerOff(p)</code></td>
+<td>a new leader after the check of solution 2</td>
+</tr>
+<tr>
+<td><code>leaderAfterPowerOff</code></td>
+<td>an observation: a new leader holds the lease after the machine of an earlier leader was powered off</td>
+</tr>
+<tr>
+<td><code>earlyConfirmStep</code></td>
+<td>the same model with a different hypervisor, which confirms the power-off when it accepts the request and stops the machine later (<code>hypervisorConfirmsEarly</code>, <code>machineStops</code>)</td>
+</tr>
+</tbody></table></div>
+<section class="exercise"><h3>Exercise 9.3: Test solution 2</h3><ol>
+<li><p>Check the starter first, before you change it:</p>
+<pre><code class="language-bash">quint verify exercises/09/poweroff.qnt --backend=tlc --invariant=oneActingLeader
+</code></pre>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code>. The guard of <code>serviceBecomesLeaderAfterPowerOff</code> is still <code>false</code>, so no new leader ever starts, and no state has two leaders.</p>
+</li>
+<li><p>Check that a new leader can start at all:</p>
+<pre><code class="language-bash">quint verify exercises/09/poweroff.qnt --backend=tlc --observation=leaderAfterPowerOff
+</code></pre>
+<p><strong>Expected:</strong> <code>[not observed] No reachable state satisfies leaderAfterPowerOff</code>. The <code>[ok]</code> of step 1 holds only because nothing happens.</p>
+</li>
+<li><p>Complete the guard of <code>serviceBecomesLeaderAfterPowerOff</code>: the hypervisor confirmed that the machine of the last owner is off.</p>
+</li>
+<li><p>Run both commands again.</p>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code> for the invariant, and <code>[observed] Observed leaderAfterPowerOff, which stopped the run</code> for the observation.</p>
+</li>
+<li><p>The proof rests on what the hypervisor confirms. Check the same guard with the hypervisor that confirms early:</p>
+<pre><code class="language-bash">quint verify exercises/09/poweroff.qnt --backend=tlc --invariant=oneActingLeader --step=earlyConfirmStep
+</code></pre>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. Find the step in which the confirmation arrives, and what the old leader does after it.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 9.3
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
+</li>
+</ol>
+<details><summary>Answer and explanation (open after your own attempt)</summary>
+
+<pre><code class="language-quint">action serviceBecomesLeaderAfterPowerOff(p) = all {
+  coordination.owner == 0, coordination.last != 0, p != coordination.last,
+  hypervisor.confirmedOff.contains(coordination.last),  // the hypervisor confirmed the power-off
+  becomeLeader(p),
+}
+</code></pre>
+<p><strong>Why the power-off is safe.</strong> The action <code>hypervisorPowersOff(p)</code> is the only action that adds <code>p</code> to <code>hypervisor.confirmedOff</code>, and it sets <code>acting</code> of <code>p</code> to <code>false</code> in the same step. So <code>hypervisor.confirmedOff.contains(coordination.last)</code> implies that the last owner no longer acts, and the new leader is the only service instance that acts. TLC checks this in every reachable state and reports <code>[ok]</code>.</p>
+<p><strong>Why both checks are needed.</strong> The invariant says that nothing bad happens. The observation says that the good thing, a new leader, can happen. In step 1 the invariant holds because nobody can become the leader. Only the observation shows the difference between that starter and the solution.</p>
+<p><strong>The early confirmation.</strong> TLC reports this trace: <code>instanceAcquiresLeaseFirst(1)</code>, <code>leaseExpires</code>, <code>hypervisorConfirmsEarly(1)</code>, <code>serviceBecomesLeaderAfterPowerOff(2)</code>. The confirmation arrives while service instance 1 still runs, and service instance 2 becomes the second leader before <code>machineStops(1)</code>. The guard is the same as in step 4; only the meaning of the confirmation changed. So solution 2 is safe only with a hypervisor that confirms a power-off after the machine has stopped. This is the requirement to check in the documentation of a real fencing agent.</p>
+<p><strong>Cost.</strong> Without a confirmation, <code>serviceBecomesLeaderAfterPowerOff</code> is never enabled, and no service instance becomes leader again. If the hypervisor is unreachable, the only safe reaction is not to become the leader. This rule is called <dfn id="term-fail-closed">fail closed</dfn>: when a check cannot be done, the system refuses the action. The check of solution 1 has the same cost: while the pod object of a hung old leader exists, no other service instance becomes the leader.</p>
 </details></section>
 
 

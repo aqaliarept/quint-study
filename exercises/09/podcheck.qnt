@@ -1,16 +1,13 @@
-// Exercise 9.2: "before taking over, ask Kubernetes whether the old service instance exists".
-// 1. Complete the guard of serviceTakesOverAfterCheck: the last owner's pod object is
-//    gone from the Kubernetes API (a 404). Run `quint run exercises/09/podcheck.qnt`.
-// 2. Complete serviceTakesOverAfterPowerOff: the hypervisor CONFIRMED that the last
-//    owner's machine is off. Run: ./check 9.2
+// Exercise 9.2: solution 1. A service instance becomes the new leader only after the
+// Kubernetes API returns 404 for the pod object of the old leader.
+// Complete the guard of serviceBecomesLeaderAfterCheck. Run: ./check 9.2
 module podcheck {
   pure val ServiceInstances = Set(1, 2)
 
   // Each service instance has its own entry in instances.
-  var coordination: { owner: int, last: int }  // the lease: owner (0 = nobody), last owner (0 = nobody yet)
-  var kubernetes: { objects: Set[int] }        // pod objects in the Kubernetes API
-  var hypervisor: { confirmedOff: Set[int] }   // machines whose power-off the hypervisor confirmed
-  var instances: int -> { acting: bool }       // reality: does the service instance act as leader
+  var coordination: { owner: int, last: int }             // the lease: owner (0 = nobody), last owner (0 = nobody yet)
+  var kubernetes: { objects: Set[int] }                   // pod objects in the Kubernetes API
+  var instances: int -> { running: bool, acting: bool }   // reality: does the container run, does it act as leader
 
   action init = all {
     coordination' = {
@@ -18,24 +15,30 @@ module podcheck {
       last: 0,
     },
     kubernetes' = { objects: ServiceInstances },
-    hypervisor' = { confirmedOff: Set() },
-    instances' = ServiceInstances.mapBy(_ => { acting: false }),
+    instances' = ServiceInstances.mapBy(_ => {
+      running: true,
+      acting: false,
+    }),
   }
 
   // Service instance p becomes the leader and starts to act.
   action becomeLeader(p) = all {
+    instances.get(p).running,
     coordination' = {
       owner: p,
       last: p,
     },
     kubernetes' = kubernetes,
-    hypervisor' = hypervisor,
-    instances' = instances.set(p, { acting: true }),
+    instances' = instances.set(p, {
+      running: true,
+      acting: true,
+    }),
   }
 
   // A service instance acquires the lease for the first time.
   action instanceAcquiresLeaseFirst(p) = all {
-    coordination.last == 0, not(hypervisor.confirmedOff.contains(p)), becomeLeader(p),
+    coordination.last == 0,
+    becomeLeader(p),
   }
 
   action leaseExpires = all {
@@ -45,39 +48,46 @@ module podcheck {
       owner: 0,
     },
     kubernetes' = kubernetes,
-    hypervisor' = hypervisor,
     instances' = instances,
   }
 
-  // The machine of service instance p is cut off. An operator or a controller removes its pod
-  // object without waiting for the kubelet, so the service instance may well keep running.
+  // Three things that happen to pods in a cluster.
+
+  // A graceful delete: the kubelet stops the container, and then the pod object is removed.
+  action kubeletStopsPod(p) = all {
+    kubernetes.objects.contains(p),
+    coordination' = coordination,
+    kubernetes' = { objects: kubernetes.objects.exclude(Set(p)) },
+    instances' = instances.set(p, {
+      running: false,
+      acting: false,
+    }),
+  }
+
+  // The container restarts in the same pod. The new copy of the service has empty memory,
+  // so it does not act as leader. The pod object stays.
+  action containerRestarts(p) = all {
+    instances.get(p).running,
+    coordination' = coordination,
+    kubernetes' = kubernetes,
+    instances' = instances.set(p, {
+      running: true,
+      acting: false,
+    }),
+  }
+
+  // An operator or a controller force-deletes the pod: the pod object is removed
+  // without waiting for the kubelet.
   action operatorForceDeletes(p) = all {
     kubernetes.objects.contains(p),
     coordination' = coordination,
     kubernetes' = { objects: kubernetes.objects.exclude(Set(p)) },
-    hypervisor' = hypervisor,
     instances' = instances,
   }
 
-  // The hypervisor powers off the machine of service instance p and confirms it.
-  action hypervisorPowersOff(p) = all {
-    not(hypervisor.confirmedOff.contains(p)),
-    coordination' = coordination,
-    kubernetes' = kubernetes,
-    hypervisor' = { confirmedOff: hypervisor.confirmedOff.union(Set(p)) },
-    instances' = instances.set(p, { acting: false }),
-  }
-
-  action serviceTakesOverAfterCheck(p) = all {
+  // Solution 1: the Kubernetes API returns 404 for the pod object of the last owner.
+  action serviceBecomesLeaderAfterCheck(p) = all {
     coordination.owner == 0, coordination.last != 0, p != coordination.last,
-    not(hypervisor.confirmedOff.contains(p)),
-    false, // TODO
-    becomeLeader(p),
-  }
-
-  action serviceTakesOverAfterPowerOff(p) = all {
-    coordination.owner == 0, coordination.last != 0, p != coordination.last,
-    not(hypervisor.confirmedOff.contains(p)),
     false, // TODO
     becomeLeader(p),
   }
@@ -85,26 +95,12 @@ module podcheck {
   action step = {
     nondet p = ServiceInstances.oneOf()
     any {
-      instanceAcquiresLeaseFirst(p), leaseExpires, operatorForceDeletes(p), hypervisorPowersOff(p),
-      serviceTakesOverAfterCheck(p),
+      instanceAcquiresLeaseFirst(p), leaseExpires,
+      kubeletStopsPod(p), containerRestarts(p), operatorForceDeletes(p),
+      serviceBecomesLeaderAfterCheck(p),
       all {
         coordination' = coordination,
         kubernetes' = kubernetes,
-        hypervisor' = hypervisor,
-        instances' = instances,
-      },
-    }
-  }
-
-  action powerOffStep = {
-    nondet p = ServiceInstances.oneOf()
-    any {
-      instanceAcquiresLeaseFirst(p), leaseExpires, operatorForceDeletes(p), hypervisorPowersOff(p),
-      serviceTakesOverAfterPowerOff(p),
-      all {
-        coordination' = coordination,
-        kubernetes' = kubernetes,
-        hypervisor' = hypervisor,
         instances' = instances,
       },
     }
