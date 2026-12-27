@@ -10,11 +10,11 @@
 <main>
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 6 of 27</p>
 <h1>Atomicity: splitting the network call</h1>
-<p><em>After this lesson you can explain why a network call modelled as one action can hide bugs, and model the call as a sequence of atomic actions that exposes them.</em></p>
+<p><em>After this lesson you can model a network call first as one action and then as a sequence of atomic actions, and compare what TLC finds in each.</em></p>
 <h2>One call, one action?</h2>
 <p>When our service creates a resource, three things happen: the service sends a create request, the provider creates the resource, and the service reads the reply. The simplest model puts all three into one action. It is short, it is easy to read, and for a first model it does the job.</p>
-<p>The trouble is what such an action assumes. In Quint an action is <dfn id="term-atomic">atomic</dfn>: it happens completely or not at all. Quint takes one action in each step, so other actions run only before or after it. A model that takes &quot;send, create and read the reply&quot; as one action therefore assumes that no crash, timeout or failover can happen between those events. In the real system they can. The merged action hides exactly the <dfn id="term-race-condition">races</dfn> we are looking for: bugs that appear only when events happen in a particular order.</p>
-<p>So in this lesson we split the request into its stages, and we model each move from one stage to the next as a separate action. Other actions, such as a timeout, can then run between two stages.</p>
+<p>Such an action also makes an assumption. In Quint an action is <dfn id="term-atomic">atomic</dfn>: it happens completely or not at all. Quint takes one action in each step, so other actions run only before or after it. A model that takes &quot;send, create and read the reply&quot; as one action therefore assumes that no crash, timeout or failover can happen between those events. Bugs that appear only when events happen in a particular order are called <dfn id="term-race-condition">races</dfn>.</p>
+<p>So in this lesson we also split the request into its stages, and we model each move from one stage to the next as a separate action. Other actions, such as a timeout, can then run between two stages. Exercise 6.2 checks the same protocol in both forms.</p>
 <h2>Which request does a reply answer?</h2>
 <p>Several requests for the same resource can be under way at the same time, for example a first attempt and a retry after a timeout. When a reply arrives, the service has to know which of them it answers. So each request carries a <dfn id="term-request-identifier">request identifier</dfn>, a value that names this request, and the provider returns the identifier in its reply.</p>
 <p>In our service, the request identifier is the resource together with a number. The number comes from a counter in the resource record. It starts at 0 and counts the create requests for that resource only. We store the counter in the database, because the database keeps it across restarts of the service.</p>
@@ -275,8 +275,8 @@ invariant singleUse = and {
 
 
 <h2>Is the atomic model safe?</h2>
-<p>Now let&#39;s go back to a model in which the call to the provider is one action, and add a timeout to it. When the timeout fires, the service gives up on the request and resets the resource record, so that a later attempt can start. This model passes its invariant. The question is whether that <code>[ok]</code> means what we would like it to mean.</p>
-<section class="exercise"><h3>Exercise 6.2: Find the bug in an atomic model</h3><p>The model in <code>exercises/06/atomic.qnt</code> resets after a timeout, and it passes its invariant.</p>
+<p>Now let&#39;s go back to a model in which the call to the provider is one action, and add a timeout to it. When the timeout fires, the service gives up on the request and resets the resource record, so that a later attempt can start. We check this model with TLC, then split the call into the stages above and check it again.</p>
+<section class="exercise"><h3>Exercise 6.2: Check the atomic model, then split it</h3><p>The model in <code>exercises/06/atomic.qnt</code> resets after a timeout.</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -303,24 +303,24 @@ invariant singleUse = and {
 <li><p>Run random traces of the atomic model:</p>
 <pre><code class="language-bash">quint run exercises/06/atomic.qnt
 </code></pre>
-<p><strong>Expected before the split:</strong> <code>[ok] No violation found</code>.</p>
+<p><strong>Expected before the split:</strong> either <code>[ok] No violation found</code>, or a trace followed by <code>[violation] Found an issue</code>.</p>
 </li>
 <li><p>Check every reachable state of the atomic model:</p>
 <pre><code class="language-bash">quint verify exercises/06/atomic.qnt --backend=tlc --invariant=noDuplicateResource
 </code></pre>
-<p><strong>Expected before the split:</strong> <code>[ok] No violation found</code>.</p>
+<p><strong>Expected before the split:</strong> either <code>[ok] No violation found</code>, or <code>[violation] Found an issue</code> with a counterexample.</p>
 </li>
 <li><p>Split <code>serviceCallsProvider</code> into three actions, as described in the file.</p>
 </li>
 <li><p>Run random traces again:</p>
 <pre><code class="language-bash">quint run exercises/06/atomic.qnt
 </code></pre>
-<p><strong>Expected after the split:</strong> a violation. The trace ends with <code>provider: { created: 2 }</code>, then <code>[violation] Found an issue</code> and <code>❌ noDuplicateResource</code>.</p>
+<p><strong>Expected after the split:</strong> either <code>[ok] No violation found</code>, or a trace followed by <code>[violation] Found an issue</code>.</p>
 </li>
 <li><p>Check every reachable state again:</p>
 <pre><code class="language-bash">quint verify exercises/06/atomic.qnt --backend=tlc --invariant=noDuplicateResource
 </code></pre>
-<p><strong>Expected after the split:</strong> a violation: <code>[violation] Found an issue</code> and a counterexample of about 8 states whose last state has <code>provider = [created |-&gt; 2]</code>. If it still prints <code>[ok] No violation found</code>, <code>serviceCallsProvider</code> is still in <code>step</code>, or one of the three new actions is missing from it.</p>
+<p><strong>Expected after the split:</strong> either <code>[ok] No violation found</code>, or <code>[violation] Found an issue</code> with a counterexample. Compare the result with step 3. If the two results differ, read the counterexample from the last state backwards: which actions lead there, and which of them could not run in between in the atomic model?</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 6.2
@@ -372,7 +372,8 @@ action step = {
 }
 </code></pre>
 <p><strong>Why the atomic model passes.</strong> The action <code>serviceCallsProvider</code> increments <code>provider.created</code> and sets <code>database.phase</code> to <code>Created</code> in the same step. No action leaves <code>Created</code>, so <code>provider.created</code> never exceeds 1. TLC reports <code>[ok]</code>.</p>
-<p><strong>Why the split model fails.</strong> The action <code>timeoutFiresAndResets</code> clears only <code>service.ready</code>. A token that was already sent is in <code>network.inFlight</code> or <code>network.ok</code>, and <code>providerCreates</code> for it stays enabled after the reset. TLC prints a counterexample of about 7 steps. Here is one of them:</p>
+<p><strong>Why the split model fails.</strong> After the split, <code>quint run</code> prints a trace that ends with <code>provider: { created: 2 }</code>, then <code>[violation] Found an issue</code> and <code>❌ noDuplicateResource</code>. TLC prints <code>[violation] Found an issue</code> and a counterexample of about 8 states whose last state has <code>provider = [created |-&gt; 2]</code>. If TLC still prints <code>[ok] No violation found</code> after the split, <code>serviceCallsProvider</code> is still in <code>step</code>, or one of the three new actions is missing from it.</p>
+<p>The action <code>timeoutFiresAndResets</code> clears only <code>service.ready</code>. A token that was already sent is in <code>network.inFlight</code> or <code>network.ok</code>, and <code>providerCreates</code> for it stays enabled after the reset. TLC prints a counterexample of about 7 steps. Here is one of them:</p>
 <ol>
 <li>The service reserves the resource record and gets token 1 (<code>serviceReserves</code>).</li>
 <li>The service sends request 1 (<code>serviceSends(1)</code>).</li>
@@ -402,7 +403,7 @@ action step = {
 
 
 <h2>Read next</h2>
-<p><a href="https://quint.sh/docs/lang#sets">Quint language manual: Sets</a></p>
+<p><a href="https://quint.sh/docs/lang#operators-on-actions">Quint language manual: Operators on actions</a></p>
 <p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
 <nav><a href="0005-records-sets.html">← Records, sets and nondeterministic choice</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0007-faults.html">Modeling faults as actions →</a></nav>
 </main>

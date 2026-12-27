@@ -1,10 +1,10 @@
-// Exercise 6.2: the bug that a convenient model hides.
-// `serviceCallsProvider` sends, creates and reads the reply in ONE step, and the invariant passes.
-// 1. Run `quint run exercises/06/atomic.qnt`: no violation.
+// Exercise 6.2: check the atomic model, then split it.
+// `serviceCallsProvider` sends, creates and reads the reply in ONE step.
+// 1. Run `quint run` and `quint verify` on this model, as in the lesson.
 // 2. Split serviceCallsProvider into serviceSends(t), providerCreates(t) and
 //    serviceReadsSuccess(t), and put all three in `step` instead of
 //    serviceCallsProvider. Leave the other actions alone.
-// 3. Run again and read the counterexample. Run: ./check 6.2
+// 3. Run both commands again and compare the results. Run: ./check 6.2
 module atomic {
   type Phase = Idle | Busy | Created
 
@@ -39,7 +39,7 @@ module atomic {
     provider' = provider,
   }
 
-  // Looks careful: every request not sent yet is cancelled before unlocking.
+  // The timeout cancels every request that was not sent yet, then unlocks the resource record.
   action timeoutFiresAndResets = all {
     database.phase == Busy,
     database' = {
