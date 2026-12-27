@@ -12,7 +12,7 @@
 <h1>Modeling a protocol as a state machine</h1>
 <p><em>After this lesson you can write a small state machine in Quint, run it, and check every state it can reach.</em></p>
 <h2>Why write a model at all?</h2>
-<p>Quint is a language for specifying and checking distributed protocols: consensus algorithms, replication, leader election, and protocols such as the provisioning protocol we build in this course. In such a protocol several components act at the same time, and any of them can crash or lose a message at any moment. A bug can need a rare order of events. Tests seldom produce that order, and it can still happen in production. Teams that build these protocols therefore write a Quint model of the protocol and let the tools search all orders of events for one that breaks it. Published examples are the specifications of the Malachite and ChonkyBFT consensus protocols and of the CometBFT mempool (lesson 11).</p>
+<p>Quint is a language for specifying and checking distributed protocols: consensus algorithms, replication, leader election, and protocols such as the provisioning protocol we build in this course. In such a protocol several components act at the same time, and any of them can crash or lose a message at any moment. A bug can need a rare order of events. Tests seldom produce that order, and it can still happen in production. Teams that build these protocols therefore write a Quint model of the protocol and let the tools search all orders of events for one that breaks it. Published examples are the specifications of the <a href="https://github.com/informalsystems/malachite/tree/main/specs">Malachite</a> and <a href="https://github.com/matter-labs/era-consensus/tree/main/spec">ChonkyBFT</a> consensus protocols and of the CometBFT mempool (lesson 11).</p>
 <p>Quint uses the logic of TLA+, Leslie Lamport&#39;s language for the same purpose, with a syntax close to a programming language. A model describes the system&#39;s <dfn id="term-state">state</dfn>: the values it stores at one moment. It also describes the allowed <dfn id="term-transition">transitions</dfn>: the changes from one state to the next. The tools then check the model against the <dfn id="term-property">properties</dfn> you require, which are conditions that the system must satisfy.</p>
 <p>The tools work in two ways. A <dfn id="term-simulation">simulation</dfn> (<code>quint run</code>) runs random executions of the model. <dfn id="term-model-checking">Model checking</dfn> (<code>quint verify</code>) visits every <dfn id="term-reachable-state">reachable state</dfn>, that is, every state that some sequence of transitions leads to from the start. When model checking finds no violation, the property holds in every state of that model. Keep in mind what &quot;that model&quot; means: the proof covers the sizes that the model fixes, for example two service instances and three requests, and says nothing about other sizes.</p>
 <h2>The Quint language</h2>
@@ -168,7 +168,7 @@
 <td>a ✗ before each failing check with the reason, then <code>N check(s) not passing yet.</code></td>
 </tr>
 </tbody></table></div>
-<p>The result <code>[ok]</code> only means that no property was broken. An unfinished model can also print <code>[ok]</code>, so the last step of every exercise is <code>./check</code>. The first <code>quint run</code> on a new machine also downloads the Rust evaluator and prints a few lines about it.</p>
+<p>The result <code>[ok]</code> only means that no property was broken. An unfinished model can also print <code>[ok]</code>, so every exercise has a <code>./check</code> step. The first <code>quint run</code> on a new machine also downloads the Rust evaluator and prints a few lines about it.</p>
 <h2>Writing the model</h2>
 <section class="exercise"><h3>Exercise 1.1: Call the provider</h3><ol>
 <li><p>Open <code>exercises/01/direct.qnt</code> and fill in the action <code>serviceCallsProvider</code>.</p>
@@ -227,8 +227,8 @@ The depth of the complete state graph search is 2.
 </code></pre>
 <p>Let&#39;s go through it from the top.</p>
 <p><strong>Translation.</strong> TLC does not read Quint. The lines up to <code>[TLC] Running TLC model checker...</code> belong to Apalache, a second tool that translates the model into TLA+, the language that TLC checks. Warnings in this part, for example about <code>protobuf</code> or about the garbage collector of the Java VM, say nothing about your model. The lines <code>Parsing file</code>, <code>Semantic processing</code> and <code>Linting</code> show TLC reading the translated model <code>direct.tla</code> and the standard modules it uses.</p>
-<p><strong>The search.</strong> <code>Running breadth-first search</code> says how TLC visits the states: first the initial states, then every state one step away, then every state two steps away, and so on. The <code>seed</code> changes from run to run, and so do the numbers of workers and cores, which depend on your machine.</p>
-<p><strong>The initial states.</strong> <code>1 distinct state generated</code> means that <code>init</code> allows exactly one state: <code>{ memory: Idle, created: 0 }</code>.</p>
+<p><strong>The search.</strong> The line <code>Running breadth-first search</code> says how TLC visits the states: first the initial states, then every state one step away, then every state two steps away, and so on. The <code>seed</code> changes from run to run, and so do the numbers of workers and cores, which depend on your machine.</p>
+<p><strong>The initial states.</strong> The line <code>1 distinct state generated</code> means that <code>init</code> allows exactly one state: <code>{ memory: Idle, created: 0 }</code>.</p>
 <p><strong>The count.</strong> The line <code>2 states generated, 2 distinct states found, 0 states left on queue</code> is the one to read:</p>
 <ul>
 <li><em>states generated</em> counts every state that TLC computed: the initial states and, for each state it visited, every state that an action leads to. A state that is reached on two paths is counted twice.</li>
@@ -237,9 +237,9 @@ The depth of the complete state graph search is 2.
 </ul>
 <p>For the model of exercise 1.1, the two states are <code>{ memory: Idle, created: 0 }</code> and <code>{ memory: Created, created: 1 }</code>. In the second state no action is enabled, so the search ends there.</p>
 <p>The two counts differ when a model can come back to a state. In a lock with the variable <code>phase</code> only, <code>acquire</code> leads from <code>Free</code> to <code>Held</code> and <code>release</code> leads back to <code>Free</code>. TLC prints <code>3 states generated, 2 distinct states found</code>: it computed <code>Free</code> twice, once as the initial state and once after <code>release</code>, and counted it once.</p>
-<p><strong>The depth.</strong> <code>The depth of the complete state graph search is 2</code> is the number of states on the longest path that TLC had to follow, the initial state included. Here the path is the initial state and the state after the call.</p>
+<p><strong>The depth.</strong> The line <code>The depth of the complete state graph search is 2</code> gives the distance of the farthest state from the initial state, counted in states along the shortest path to it, the initial state included. Here that path is the initial state and the state after the call.</p>
 <p><strong>The fingerprint.</strong> TLC does not store every state it has seen. It stores a <dfn id="term-fingerprint">fingerprint</dfn>, a 64-bit hash of the state, and compares fingerprints to decide whether a state is new. Two different states could have the same fingerprint, and TLC would then skip one of them. The line <code>val = 0.0</code> is its estimate of the probability that this happened. For the models in this course it is 0 or very close to 0.</p>
-<p><strong>The result.</strong> <code>[ok] No violation found</code> means that no property failed in any of the 2 states. The model of exercise 1.1 has no properties yet, so here <code>[ok]</code> only says that TLC visited every reachable state. From lesson 2 on, it means that every invariant holds in every one of them.</p>
+<p><strong>The result.</strong> The line <code>[ok] No violation found</code> means that no property failed in any of the 2 states. From lesson 2 on, it means that every invariant holds in every one of them.</p>
 <h2>More practice</h2>
 <section class="exercise"><h3>Exercise 1.2: Fix three common errors</h3><p>The file <code>exercises/01/repair.qnt</code> holds the lock from the beginning of this lesson, and it does not compile. It has three errors.</p>
 <ol>
@@ -320,7 +320,7 @@ action step = any { acquire, release }   // fix 2: was `acquire or release`
 <li><p>Run one random trace:</p>
 <pre><code class="language-bash">quint run exercises/01/restart.qnt
 </code></pre>
-<p><strong>Expected:</strong> a trace of 21 states, <code>[State 0]</code> to <code>[State 20]</code>, in which <code>created</code> grows past 1, then <code>[ok] No violation found</code>.</p>
+<p><strong>Expected:</strong> a trace of 21 states, <code>[State 0]</code> to <code>[State 20]</code>, then <code>[ok] No violation found</code>. Look at <code>created</code> along the trace.</p>
 </li>
 <li><p>Compare the last state with exercise 1.1. Is this a bug, and how would you show it? Do not run <code>quint verify</code> on this model: the explanation says why.</p>
 </li>
@@ -334,8 +334,8 @@ action step = any { acquire, release }   // fix 2: was `acquire or release`
 </code></pre>
 <p><strong>Idea.</strong> The action has no guard, because a restart can happen at any moment. It sets <code>memory</code> to <code>Idle</code>, since a new service instance starts with empty memory, and it keeps <code>created</code>, because a restart of the service changes nothing at the provider.</p>
 <p><strong>What the check tests.</strong> A restart after the call ends with <code>memory == Idle</code> and <code>created == 1</code>. A restart is also possible before any call. A third check requires a reachable state with <code>created == 2</code>, which exists only if <code>serviceRestarts</code> is part of <code>step</code>.</p>
-<p><strong>What the trace shows.</strong> Traces differ between runs, but they all follow the same pattern. The service instance calls the provider, restarts and forgets the call, gets the task again, finds <code>memory == Idle</code> and calls again. Every restart allows one more call, so <code>created</code> keeps growing. The guard <code>memory == Idle</code> did what we wrote, and still the provider holds several resources for one task.</p>
-<p><strong>Why not <code>quint verify</code>.</strong> Every call adds a state with a larger <code>created</code>, so the model has infinitely many reachable states, and TLC would never finish. With nothing to check, TLC can only count states, and it cannot count to infinity. Lesson 2 gives it something to check: the rule &quot;the resource is never created twice&quot;, written as an invariant. TLC then stops at the first state that breaks the rule and prints the shortest way to get there.</p>
+<p><strong>What the trace shows.</strong> Traces differ between runs, but they all follow the same pattern. The service instance calls the provider, restarts and forgets the call, gets the task again, finds <code>memory == Idle</code> and calls again. Every restart allows one more call, so <code>created</code> keeps growing. So the provider holds several resources for one task, although every call passed the guard <code>memory == Idle</code>.</p>
+<p><strong>Why not <code>quint verify</code>.</strong> Every call adds a state with a larger <code>created</code>, so the model has infinitely many reachable states, and TLC would never finish. With nothing to check, TLC can only count states, and it cannot count to infinity. Lesson 2 gives it something to check: the rule &quot;the resource is never created twice&quot;, written as an invariant. TLC then stops at the first state that breaks the rule and prints a trace that leads there.</p>
 </details></section>
 
 
@@ -343,7 +343,7 @@ action step = any { acquire, release }   // fix 2: was `acquire or release`
 <h2>Read next</h2>
 <p><a href="https://quint.sh/docs/language-basics">Quint docs: Language basics</a></p>
 <p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
-<nav><span></span><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0002-invariants.html">Invariants: why the service needs a database →</a></nav>
+<nav><span></span><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0002-invariants.html">Invariants: does the service need a database? →</a></nav>
 </main>
 <script type="application/json" id="quiz-code">{"lock":"module lock {\n  type Phase = Free | Held          // the possible values\n  var phase: Phase                  // state: what is remembered\n  var uses: int\n\n  action init = all { phase' = Free, uses' = 0 }\n\n  action acquire = all {\n    phase == Free,                  // guard: when is this step allowed?\n    phase' = Held,                  // update: the value in the NEXT state\n    uses' = uses + 1,\n  }\n  action release = all { phase == Held, phase' = Free, uses' = uses }\n\n  action step = any { acquire, release }\n}"}</script>
 <script src="../assets/course.js"></script>
