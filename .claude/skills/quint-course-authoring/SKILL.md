@@ -209,7 +209,7 @@ one sentence where it changes.
 | epoch | coordination service, on each new lease | lease; registered in the resource record | database and receivers: reject an older epoch |
 | token (`counter` value) | database, when it grants a request | resource record | database: a reply counts only if its token equals `counter` |
 | `request_id` (lesson 20) | the service instance, before it commits | resource record, next to `counter` | service instance: re-reads its own reservation after a lost commit reply |
-| name of the service instance (lesson 20) | the service instance (e.g. its pod name) | resource record, with the reservation | operators and other service instances: who holds the reservation; survives a restart |
+| name of the service instance (lesson 20) | the service instance (e.g. the name of its StatefulSet pod, which a replacement pod keeps) | resource record, with the reservation | operators and other service instances: who holds the reservation; survives a restart |
 | idempotency key (lesson 23) | derived from the business operation (resource, not attempt or epoch), plus a decision number after a definitive refusal | sent to the provider | provider: same key, same operation, one effect, only while the provider still remembers the key |
 | decision number (exercise 23.2) | the database, when the record returns to `Idle` after a definitive refusal | resource record | goes into the idempotency key; unlike `attempt` it does not grow on a retry from `Unknown` |
 

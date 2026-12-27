@@ -36,8 +36,8 @@
 </tr>
 <tr>
 <td>Kubernetes <code>resourceVersion</code> of the Lease</td>
-<td>no</td>
-<td>it changes with every write to the object, renewals included, and clients <a href="https://kubernetes.io/docs/reference/using-api/api-concepts/#resource-versions">must treat it as opaque</a>: &quot;You must not assume resource versions are numeric or collatable&quot;</td>
+<td>risky</td>
+<td><a href="https://kubernetes.io/docs/reference/using-api/api-concepts/#resource-versions">the API documentation</a> says that &quot;Resource version strings are orderable as monotonically increasing integers within the same resource type for all types served by kube-apiserver&quot;, but this is a conformance requirement only from Kubernetes 1.35, and for an extension API server you cannot rely on the order. It also grows with every write to the object, renewals included, so one leadership has many values, and it can go backwards when etcd is restored from a backup, the condition of the last row</td>
 </tr>
 <tr>
 <td>Lease&#39;s <code>leaseTransitions</code></td>
@@ -296,7 +296,7 @@ action step = {
 
 <h2>So what should you do?</h2>
 <ul>
-<li>As the fencing token, use your own persistent epoch that never decreases or repeats. A service instance UID, a renewal time or <code>resourceVersion</code> does not have the order a fencing token needs.</li>
+<li>As the fencing token, use your own persistent epoch that never decreases or repeats. A service instance UID or a renewal time has no reliable order, and <code>resourceVersion</code> changes with every renewal and can go backwards after a restored backup.</li>
 <li>If the receiver keeps its own state, such as the database, let it compare the epoch and apply the write in one atomic step. Accept an equal epoch, so that the current leader can write more than once.</li>
 <li>Know the limit of a receiver that compares only with what it has seen: until the new leader&#39;s first write arrives, a write of the old leader is still accepted. Make the new leader announce its epoch to the receiver before it does any other work; lesson 17 does this for the database.</li>
 <li>If the receiver is a provider that cannot compare epochs, a proxy that checks first and calls afterwards has the same weak point as any check that runs before the call it guards, and a second check has the same gap. Lesson 18 fixes this proxy.</li>

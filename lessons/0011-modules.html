@@ -21,7 +21,7 @@
   pure val VanSize = 2              // how many parcels fit in the van
 }
 </code></pre>
-<p>The commands <code>quint run</code>, <code>quint test</code> and <code>quint verify</code> use the module that has the name of the file. This module is the <dfn id="term-main-module">main module</dfn>. If no module has that name, Quint stops with the error <code>QNT405</code>: the main module was not found. The option <code>--main</code> names the module to use instead.</p>
+<p>The commands <code>quint run</code>, <code>quint test</code> and <code>quint verify</code> use the module that has the name of the file. This module is the <dfn id="term-main-module">main module</dfn>. If the file holds only one module, Quint uses it whatever its name. If the file holds several modules and none has that name, Quint stops with the error <code>QNT405</code>: the main module was not found. The option <code>--main</code> names the module to use instead.</p>
 <h2>Importing every name</h2>
 <p>The depot needs <code>Parcels</code>. To use it there, you write an <dfn id="term-import">import</dfn>, which makes the definitions of another module usable in this one. The file of the depot imports every name of the module <code>types</code> from the file <code>types.qnt</code>:</p>
 <pre><code class="language-quint">module depot {

@@ -159,7 +159,7 @@ error: found a counterexample
 &amp;TagSpecification.1.Tag.1.Value=vm-order-42
 &amp;AUTHPARAMS
 </code></pre>
-<p>To find the instance again, the service does not need the ID. The call <a href="https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_DescribeInstances.html">DescribeInstances</a> takes the filter <code>tag:&lt;key&gt;</code>, and an empty result means that no instance carries the tag:</p>
+<p>To find the instance again, the service does not need the ID. The call <a href="https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_DescribeInstances.html">DescribeInstances</a> takes the filter <code>tag:&lt;key&gt;</code>, and the service takes an empty result to mean that no instance carries the tag:</p>
 <pre><code>https://ec2.amazonaws.com/?Action=DescribeInstances
 &amp;Filter.1.Name=tag:Name
 &amp;Filter.1.Value.1=vm-order-42

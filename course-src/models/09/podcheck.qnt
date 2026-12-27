@@ -96,17 +96,19 @@ module podcheck {
     becomeLeader(p),
   }
 
+  action stay = all {
+    coordination' = coordination,
+    kubernetes' = kubernetes,
+    instances' = instances,
+  }
+
   action step = {
     nondet p = ServiceInstances.oneOf()
     any {
       instanceAcquiresLeaseFirst(p), leaseExpires,
       kubeletStopsPod(p), containerRestarts(p), operatorForceDeletes(p),
       serviceBecomesLeaderAfterCheck(p),
-      all {
-        coordination' = coordination,
-        kubernetes' = kubernetes,
-        instances' = instances,
-      },
+      stay,
     }
   }
 

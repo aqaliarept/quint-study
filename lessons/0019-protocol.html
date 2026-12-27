@@ -74,6 +74,7 @@
 <li><strong>one request at a time</strong>, as in lesson 7: <code>serviceReserves</code> needs the phase <code>Idle</code>;</li>
 <li>acquiring the lease and activation are one step, <code>instanceRequestsLease</code>. The coordination service gives the free lease to the service instance that requests it, and refuses the others, which set <code>localEpoch</code> to 0. When the lease expires (<code>leaseExpires</code>), the old leader keeps its <code>localEpoch</code>, and the tokens in <code>ready</code> stay there and can still be sent;</li>
 <li>the provider either creates the resource or refuses the request;</li>
+<li>one database, which keeps every commit, and the answer to every commit arrives (lessons 20 and 25 remove this assumption);</li>
 <li>the faults are those of lesson 7: a lost grant, a lost reply and a timeout. A request that the network loses is the same as a request that stays in <code>inFlight</code> forever;</li>
 <li><strong>each reply is read at most once.</strong> The action <code>serviceReadsRefusal</code> removes the refusal from <code>network.failed</code>, and the network delivers each reply once. Lesson 7 keeps the refusal in <code>failed</code>, so that a service instance can read it a second time;</li>
 <li>at most 3 tokens and at most 3 epochs, so that the model has finitely many states.</li>
