@@ -1,8 +1,7 @@
-// Exercise 25.1: when the database forgets.
+// Exercise 25.1: a commit and a failover.
 // A primary replicates to a standby. On failover the standby takes over.
-// 1. Run `quint run exercises/25/failover.qnt` and find the lost commit.
-// 2. Add ONE guard to `databaseAcknowledges`, so that a service instance never hears
-//    "committed" about something the standby does not have. Run: ./check 25.1
+// 1. Run TLC on the starter and read the result.
+// 2. Add ONE guard to `databaseAcknowledges`. Run: ./check 25.1
 module failover {
   type Phase = Idle | Busy
   type ResourceRecord = { phase: Phase, counter: int }
