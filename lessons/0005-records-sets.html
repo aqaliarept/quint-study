@@ -77,7 +77,7 @@ action lendBook1 = all {
 </tbody></table></div>
 <p>Two sets are equal, <code>S == T</code>, when they have the same elements, in any order. So <code>S.intersect(T) == Set()</code> means that <code>S</code> and <code>T</code> have no element in common.</p>
 <h2>Records</h2>
-<p>As a model grows, a list of separate variables becomes hard to read. A <dfn id="term-record">record</dfn> groups several values under named <dfn id="term-field">fields</dfn>: each field has a name and holds one value. This Quint record is a data type, and it is a different thing from the resource record of lesson 1. For the library, we can group the two sets, a counter of all loans made since the start, and a flag for the opening hours into one type:</p>
+<p>As a model grows, a list of separate variables becomes hard to read. A <dfn id="term-record">record</dfn> groups several values under named <dfn id="term-field">fields</dfn>: each field has a name and holds one value. This Quint record is a data type, and it is a different thing from the resource record of lesson 2. For the library, we can group the two sets, a counter of all loans made since the start, and a flag for the opening hours into one type:</p>
 <pre><code class="language-quint">type State = { open: bool, onShelf: Set[int], lent: Set[int], loans: int }
 var s: State
 </code></pre>
