@@ -107,7 +107,7 @@
 <li>An old leader can re-read the object and then succeed, so this is not leader fencing.</li>
 <li>It protects the Kubernetes object. The cloud resource behind it has no such protection.</li>
 </ul>
-<p><strong>One number, one meaning.</strong> By now we have several counters in play, and it is easy to reuse one for the job of another. We give each number one meaning:</p>
+<p><strong>Keep the counters apart.</strong> By now we have several counters in play, and it is easy to reuse one for the job of another. We give each number one meaning:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -154,7 +154,7 @@
 <li>the database issues at most 3 tokens, so that the model has finitely many states.</li>
 </ul>
 <p>The property is <code>effectBudget</code>: the resources created, the tokens in <code>ready</code> and the requests in flight add up to at most 1. In plain English, at any moment there is at most one effect on the provider, either done or still possible.</p>
-<section class="exercise"><h3>Exercise 24.2: Two equal workers</h3><p><code>bothWorked</code> is a state in which the resource record is <code>Created</code>, worker 2 made the latest reservation, and more than one token was issued. It shows that the second worker can finish the work after an earlier attempt.</p>
+<section class="exercise"><h3>Exercise 24.2: Two equal workers</h3><p>The observation <code>bothWorked</code> is a state in which the resource record is <code>Created</code>, worker 2 made the latest reservation, and more than one token was issued. It shows that the second worker can finish the work after an earlier attempt.</p>
 <ol>
 <li><p>Open <code>exercises/24/leaderless.qnt</code> and write <code>workerReserves</code>.</p>
 </li>
@@ -191,7 +191,7 @@
 }
 </code></pre>
 <p><strong>How the reservation works.</strong> The check <code>database.phase == Idle</code> and the change to <code>Busy</code> form one transaction. The worker that commits first moves the resource record to <code>Busy</code>, and <code>workerReserves</code> is then disabled for both workers. The guard does not mention <code>w</code>, so the two workers are treated identically.</p>
-<p><strong>TLC result.</strong> If you predicted a violation, you are in good company, but <code>effectBudget</code> holds: [ok]. A permission is issued only while the resource record is <code>Idle</code>. The resource record returns to <code>Idle</code> only through <code>serviceReadsRefusal</code>, which requires the provider&#39;s rejection of the token in <code>counter</code>, so nothing of that token is ready or in flight any more. A lost permission or a timeout leaves the resource record in <code>Busy</code> or <code>Unknown</code>, and no further reservation is possible.</p>
+<p><strong>TLC result.</strong> The invariant <code>effectBudget</code> holds: [ok]. A permission is issued only while the resource record is <code>Idle</code>. The resource record returns to <code>Idle</code> only through <code>serviceReadsRefusal</code>, which requires the provider&#39;s rejection of the token in <code>counter</code>, so nothing of that token is ready or in flight any more. A lost permission or a timeout leaves the resource record in <code>Busy</code> or <code>Unknown</code>, and no further reservation is possible.</p>
 <p><strong>Without the phase check.</strong> If <code>workerReserves</code> checks only <code>counter &lt; 3</code>, TLC finds <code>workerReserves(1)</code> followed by <code>workerReserves(1)</code>, with <code>service = [ready |-&gt; {1, 2}]</code>. A single worker is enough to violate <code>effectBudget</code>, so the protection comes from the resource record and does not depend on how many workers exist.</p>
 </details></section>
 
@@ -199,7 +199,8 @@
 
 <h2>So what is the leader for?</h2>
 <p>The experiment of 24.2 gives a clear answer. The resource record protects the resource. Leader election mainly avoids duplicated effort, and the epoch additionally protects against outdated <em>decisions</em>. Large <dfn id="term-control-plane">control planes</dfn>, the systems that manage cloud resources, follow this design: durable operations, many workers, and safety enforced per resource. turbopuffer describes one where <a href="https://turbopuffer.com/blog/control-plane">operations finish even without the central control plane</a>.</p>
-<p>So what should you do? Use <strong>one resource record per resource</strong> instead of one global lock. Then a disk in <code>Unknown</code> does not block creating a machine.</p>
+<h2>So what should you do?</h2>
+<p>Use <strong>one resource record per resource</strong> instead of one global lock. Then a disk in <code>Unknown</code> does not block creating a machine.</p>
 <div class="quiz"><p><strong>Which request is safe to repeat?</strong></p><button type="button">Add two more nodes</button><button type="button" data-ok>Have exactly five nodes</button><button type="button">Remove the oldest node</button><p class="why" role="status">Only the second describes a result instead of a change.</p></div>
 
 
