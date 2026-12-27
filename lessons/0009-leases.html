@@ -64,8 +64,8 @@
 <li>the model keeps only the coordination service and what each service instance believes (lesson 12 adds the writes of the leaders).</li>
 </ul>
 <p>The one decision that matters in the model is what happens when the lease expires, and in particular who finds out.</p>
-<section class="exercise"><h3>Exercise 9.1: Request and expire without notifying the old leader</h3><ol>
-<li><p>Open <code>exercises/09/lease.qnt</code> and complete the actions <code>instanceRequestsLease</code> and <code>leaseExpires</code>, the observation <code>zombieExists</code> and the invariant <code>ownerKnows</code>. The key decision is what <code>leaseExpires</code> does <strong>not</strong> change.</p>
+<section class="exercise"><h3>Exercise 9.1: Request and expire the lease</h3><ol>
+<li><p>Open <code>exercises/09/lease.qnt</code> and complete the actions <code>instanceRequestsLease</code> and <code>leaseExpires</code>, the observation <code>zombieExists</code> and the invariant <code>ownerKnows</code>.</p>
 </li>
 <li><p>Check the invariant <code>ownerKnows</code> in every reachable state:</p>
 <pre><code class="language-bash">quint verify exercises/09/lease.qnt --backend=tlc --invariant=ownerKnows
@@ -75,7 +75,7 @@
 <li><p>Find a zombie:</p>
 <pre><code class="language-bash">quint verify exercises/09/lease.qnt --backend=tlc --observation=zombieExists
 </code></pre>
-<p><strong>Expected:</strong> <code>[observed] Observed zombieExists, which stopped the run</code>, with a trace in which the lease of a leader expires.</p>
+<p><strong>Expected:</strong> <code>[observed] Observed zombieExists, which stopped the run</code>, with a trace.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 9.1
@@ -121,7 +121,7 @@ invariant ownerKnows = coordination.leaseOwner != 0
 
 <h2>Is the old leader really gone?</h2>
 <p>Exercise 9.1 left us with an uncomfortable result. A leader whose lease has expired is not told about it, and it can carry on working for as long as it is paused or cut off. If another service instance acquires the lease in the meantime, we have two leaders. In this section we want to find a rule that prevents this, and we want the model checker, not our intuition, to tell us whether the rule works.</p>
-<p>The rule has the form &quot;become the leader only after you have evidence that the old leader has stopped&quot;. The hard part is the word <em>evidence</em>. Let&#39;s try two kinds and see what TLC makes of them. Before each check, write down what you expect: the interesting moments are the ones where you were wrong.</p>
+<p>The rule has the form &quot;become the leader only after you have evidence that the old leader has stopped&quot;. The hard part is the word <em>evidence</em>. Let&#39;s try two kinds and see what TLC makes of them. Before each check, write down what you expect, and compare it with what TLC reports.</p>
 <h3>A quick note on pods</h3>
 <p>A service instance runs in a container of a Kubernetes pod (lesson 2). Kubernetes stores a <dfn id="term-pod-object">pod object</dfn> for the pod in its API, with a name and a UID. If the container restarts, the pod object keeps its name and UID, but the copy of the service inside is new, with empty memory. If you need to identify one running copy exactly, let the service instance generate a random ID at startup and use that as its owner ID.</p>
 <h2>Solution 1: ask Kubernetes</h2>
@@ -129,8 +129,8 @@ invariant ownerKnows = coordination.leaseOwner != 0
 <blockquote>
 <p>A service instance becomes the new leader only after a direct read of the Kubernetes API returns 404 for the pod object of the old leader.</p>
 </blockquote>
-<p>A 404 means that the API stores no such pod object. We like this rule: it is cheap, it uses a system we already depend on, and it sounds right. A pod that does not exist cannot be running, can it?</p>
-<p>We model it in <code>exercises/09/podcheck.qnt</code>, which keeps the lease next to two views of the service instances: what the Kubernetes API stores, and what is really running. Pods are not static, so the model also includes three things that happen to pods in any cluster. One of them may turn out to matter; we are not going to say which.</p>
+<p>A 404 means that the API stores no such pod object. We like this rule: it is cheap, it uses a system we already depend on, and it sounds right: a pod that does not exist cannot be running.</p>
+<p>We model it in <code>exercises/09/podcheck.qnt</code>, which keeps the lease next to two views of the service instances: what the Kubernetes API stores, and what is really running. Pods are not static, so the model also includes three things that happen to pods in any cluster.</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -176,7 +176,7 @@ invariant ownerKnows = coordination.leaseOwner != 0
 </tr>
 </tbody></table></div>
 <p>The <dfn id="term-kubelet">kubelet</dfn> is the Kubernetes agent on each machine that starts and stops the containers. The property we care about is <code>oneActingLeader</code>: no two distinct service instances both have <code>acting</code> set to <code>true</code>. In plain English, at most one service instance acts as leader at any moment.</p>
-<p>The model makes these assumptions:</p>
+<p>We make these assumptions:</p>
 <ul>
 <li>two service instances, 1 and 2, each on a machine of its own;</li>
 <li>each pod event is one step;</li>
@@ -190,11 +190,11 @@ invariant ownerKnows = coordination.leaseOwner != 0
 <li><p>Check it in every reachable state:</p>
 <pre><code class="language-bash">quint verify exercises/09/podcheck.qnt --backend=tlc --invariant=oneActingLeader
 </code></pre>
-<p><strong>Expected:</strong> <code>[violation] Found an issue</code>.</p>
+<p><strong>Expected:</strong> either <code>[ok] No violation found</code>, or <code>[violation] Found an issue</code> with a counterexample.</p>
 </li>
-<li><p>Read the trace. Which of the three pod events appears in it, and what does the old leader do at the moment of the check?</p>
+<li><p>If TLC prints a counterexample, read the trace. Which of the three pod events appear in it, and what does the old leader do at the moment of the check?</p>
 </li>
-<li><p>In the trace, what did the check read, and what did it need to know?</p>
+<li><p>What did the check read, and what did it need to know?</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 9.2
@@ -210,7 +210,7 @@ invariant ownerKnows = coordination.leaseOwner != 0
   becomeLeader(p),
 }
 </code></pre>
-<p><strong>What went wrong.</strong> TLC finds this sequence of events:</p>
+<p><strong>What TLC finds.</strong> TLC reports <code>[violation] Found an issue</code>. One trace that it prints (other runs can differ):</p>
 <ol>
 <li>Service instance 1 acquires the lease and starts acting as leader.</li>
 <li>Its lease expires. Service instance 1 is still running and does not know.</li>
@@ -269,7 +269,7 @@ invariant ownerKnows = coordination.leaseOwner != 0
 <blockquote>
 <p>A service instance becomes the new leader only after the hypervisor confirms that the machine of the old leader is powered off.</p>
 </blockquote>
-<p>This sounds much stronger, but &quot;sounds stronger&quot; is what we said about solution 1. So we check it with TLC as well. The file <code>exercises/09/poweroff.qnt</code> has the actions of exercise 9.2 and, in addition, the hypervisor:</p>
+<p>This sounds much stronger, but solution 1 also sounded right. So we check it with TLC as well. The file <code>exercises/09/poweroff.qnt</code> has the actions of exercise 9.2 and, in addition, the hypervisor:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -302,22 +302,22 @@ invariant ownerKnows = coordination.leaseOwner != 0
 <li><p>Check the starter first, before you change it:</p>
 <pre><code class="language-bash">quint verify exercises/09/poweroff.qnt --backend=tlc --invariant=oneActingLeader
 </code></pre>
-<p><strong>Expected:</strong> <code>[ok] No violation found</code>. The guard of <code>serviceBecomesLeaderAfterPowerOff</code> is still <code>false</code>, so no new leader ever starts, and no state has two leaders.</p>
+<p><strong>Expected:</strong> either <code>[ok] No violation found</code>, or <code>[violation] Found an issue</code> with a counterexample.</p>
 </li>
 <li><p>Check that a new leader can start at all:</p>
 <pre><code class="language-bash">quint verify exercises/09/poweroff.qnt --backend=tlc --observation=leaderAfterPowerOff
 </code></pre>
-<p><strong>Expected:</strong> <code>[not observed] No reachable state satisfies leaderAfterPowerOff</code>. The <code>[ok]</code> of step 1 holds only because nothing happens.</p>
+<p><strong>Expected:</strong> either <code>[observed] Observed leaderAfterPowerOff, which stopped the run</code> with a trace, or <code>[not observed] No reachable state satisfies leaderAfterPowerOff</code>. What does this result say about the result of step 1?</p>
 </li>
 <li><p>Complete the guard of <code>serviceBecomesLeaderAfterPowerOff</code>: the hypervisor confirmed that the machine of the last owner is off.</p>
 </li>
 <li><p>Run both commands again.</p>
-<p><strong>Expected:</strong> <code>[ok] No violation found</code> for the invariant, and <code>[observed] Observed leaderAfterPowerOff, which stopped the run</code> for the observation.</p>
+<p><strong>Expected:</strong> <code>[observed] Observed leaderAfterPowerOff, which stopped the run</code> for the observation. For the invariant, either <code>[ok] No violation found</code>, or <code>[violation] Found an issue</code> with a counterexample.</p>
 </li>
-<li><p>The proof rests on what the hypervisor confirms. Check the same guard with the hypervisor that confirms early:</p>
+<li><p>The check of step 4 rests on what the hypervisor confirms. Check the same guard with the hypervisor that confirms early:</p>
 <pre><code class="language-bash">quint verify exercises/09/poweroff.qnt --backend=tlc --invariant=oneActingLeader --step=earlyConfirmStep
 </code></pre>
-<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. Find the step in which the confirmation arrives, and what the old leader does after it.</p>
+<p><strong>Expected:</strong> either <code>[ok] No violation found</code>, or <code>[violation] Found an issue</code> with a counterexample. If TLC prints a counterexample, find the step in which the confirmation arrives, and what the old leader does after it.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 9.3
@@ -334,8 +334,8 @@ invariant ownerKnows = coordination.leaseOwner != 0
 }
 </code></pre>
 <p><strong>Why the power-off works.</strong> The action <code>hypervisorPowersOff(p)</code> is the only action that adds <code>p</code> to <code>hypervisor.confirmedOff</code>, and it sets <code>acting</code> of <code>p</code> to <code>false</code> in the same step. So when the new leader sees the confirmation, the old leader has already stopped. TLC checks this in every reachable state and reports <code>[ok]</code>.</p>
-<p><strong>Why you ran the starter first.</strong> An <code>[ok]</code> on its own proves less than it seems. In step 1 the invariant holds because nobody can ever become the leader, and a system that never does anything is trivially safe. The observation is what tells the two apart: it shows that the good thing, a new leader, can actually happen. Whenever you see <code>[ok]</code>, ask what the model was able to do.</p>
-<p><strong>The early confirmation.</strong> With the other hypervisor, TLC finds this sequence:</p>
+<p><strong>Why you ran the starter first.</strong> In the starter, the guard of <code>serviceBecomesLeaderAfterPowerOff</code> is still <code>false</code>, so no new leader ever starts, and no state has two leaders. Step 1 reports <code>[ok] No violation found</code>, and step 2 reports <code>[not observed] No reachable state satisfies leaderAfterPowerOff</code>: the <code>[ok]</code> of step 1 holds only because nothing happens. Without a new leader, no state has two leaders, and TLC reports <code>[ok]</code> for a model in which no service instance ever takes over. The observation shows that a new leader can actually start, and only then does the <code>[ok]</code> of the invariant say something about the rule.</p>
+<p><strong>The early confirmation.</strong> With the other hypervisor, TLC reports <code>[violation] Found an issue</code> and prints a trace such as this one (other runs can differ):</p>
 <ol>
 <li>Service instance 1 acquires the lease and acts as leader.</li>
 <li>Its lease expires.</li>
