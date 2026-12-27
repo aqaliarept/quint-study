@@ -61,7 +61,7 @@
   import system(Parcels = Set(1, 2, 3), VanSize = 2).* from &quot;./system&quot;
 }
 </code></pre>
-<p>You use a configuration module only as the main module of a command. You might think that a test module or a monitor could import <code>p3v2</code> to get the configured model. Unfortunately this does not work in Quint 0.35. Without <code>export</code>, the names of the configuration module are not visible (<code>QNT404</code>). With <code>export</code>, the constants have no value there (<code>QNT500</code>), and TLC stops with an error. So a module that needs the configured model writes the instance itself.</p>
+<p>You use a configuration module only as the main module of a command. <strong>Can a test module or a monitor import <code>p3v2</code> to get the configured model?</strong> Not in Quint 0.35. Without <code>export</code>, the names of the configuration module are not visible (<code>QNT404</code>). With <code>export</code>, the constants have no value there (<code>QNT500</code>), and TLC stops with an error. So a module that needs the configured model writes the instance itself.</p>
 <p>Several configuration modules can live in one file, and the option <code>--main</code> chooses one:</p>
 <pre><code class="language-bash">quint verify configs.qnt --main=p3v2 --backend=tlc --invariant=everyParcelKept
 </code></pre>
