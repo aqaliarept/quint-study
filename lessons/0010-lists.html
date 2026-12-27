@@ -45,7 +45,7 @@
 <p>To write a list directly, you use <code>List(1, 2, 1)</code>. Two lists are equal, <code>==</code>, when they have the same elements in the same order.</p>
 <p>Like <code>union</code> for sets, the operation <code>append</code> returns a new list and does not change <code>s.log</code> itself. The new list takes effect through <code>s&#39;</code>.</p>
 <h2>A name inside an action</h2>
-<p>Let&#39;s say we want to append the current length of the log, as long as the log is short. The length appears twice, so we give it a name. A <code>val</code> inside an action names a value for the rest of that action:</p>
+<p>Suppose an action appends the current length of the log, as long as the log is short. The length appears twice, so we give it a name. A <code>val</code> inside an action names a value for the rest of that action:</p>
 <pre><code class="language-quint">action appendLength = {
   val n = s.log.length()
   all {
@@ -56,7 +56,7 @@
 </code></pre>
 <p>Here <code>n</code> is the length of the log before the step. The braces after <code>=</code> hold the <code>val</code> line and the expression that uses it.</p>
 <h2>Reading a position safely</h2>
-<p>Now let&#39;s append a copy of the last element. The expression <code>s.log[i]</code> requires a position that exists. The last element is at position <code>n - 1</code>, so reading it needs a guard that rules out the empty list. You put that guard first inside the same <code>all</code>:</p>
+<p>The next action appends a copy of the last element. The expression <code>s.log[i]</code> requires a position that exists. The last element is at position <code>n - 1</code>, so reading it needs a guard that rules out the empty list. You put that guard first inside the same <code>all</code>:</p>
 <pre><code class="language-quint">action repeatLast = {
   val n = s.log.length()
   all {
@@ -75,7 +75,7 @@
 
 
 <h2>Properties about positions</h2>
-<p>The positions <code>s.log.indices()</code> form a set, so the quantifiers from lesson 8 work on it. Let&#39;s say we want to state that the log never decreases. You write:</p>
+<p>The positions <code>s.log.indices()</code> form a set, so the quantifiers from lesson 8 work on it. To state that the log never decreases, compare every pair of positions:</p>
 <pre><code class="language-quint">invariant neverDecreases =
   s.log.indices().forall(i =&gt; s.log.indices().forall(j =&gt;
     i &lt; j implies s.log[i] &lt;= s.log[j]))
@@ -104,7 +104,7 @@
 </tr>
 </tbody></table></div>
 <section class="exercise"><h3>Exercise 10.1: Take turns</h3><ol>
-<li><p>Open <code>exercises/10/chat.qnt</code> and complete <code>reply(p)</code>: the log is not empty, it holds fewer than 4 messages, and the last message comes from the other person. Name the length of the log with <code>val</code> inside the action, as in the section on names inside an action.</p>
+<li><p>Open <code>exercises/10/chat.qnt</code> and complete <code>reply(p)</code>: the log is not empty, it holds fewer than 4 messages, and the last message comes from the other person. Name the length of the log with <code>val</code> inside the action.</p>
 </li>
 <li><p>Write the invariant <code>turnsAlternate</code>: no two neighbouring messages come from the same person.</p>
 </li>
@@ -152,13 +152,13 @@ invariant turnsAlternate =
 
 
 
-<div class="quiz"><p><strong>The log is <code>List(5, 7, 5)</code>. What is <code>log.indices()</code>?</strong></p><button type="button" data-ok><code>Set(0, 1, 2)</code></button><button type="button"><code>Set(5, 7, 5)</code></button><button type="button"><code>Set(1, 2, 3)</code></button><p class="why" role="status"><code>indices()</code> returns the positions, not the elements. Positions start at 0. A set would also hold 5 only once.</p></div>
+<div class="quiz"><p><strong>The log is <code>List(5, 7, 5)</code>. What is <code>log.indices()</code>?</strong></p><button type="button" data-ok><code>Set(0, 1, 2)</code></button><button type="button"><code>Set(5, 7, 5)</code></button><button type="button"><code>Set(1, 2, 3)</code></button><p class="why" role="status">The operation <code>indices()</code> returns the positions, not the elements. Positions start at 0. A set would also hold 5 only once.</p></div>
 
 
 
 
 
-<div class="quiz"><p><strong>Recall: what does <code>Voters.forall(v =&gt; b.get(v) != 0)</code> say?</strong></p><button type="button" data-ok>Every voter has voted</button><button type="button">One voter has voted</button><button type="button">No voter has voted</button><p class="why" role="status"><code>forall</code> requires the lambda to be true for every element of the set.</p></div>
+<div class="quiz"><p><strong>Recall: what does <code>Voters.forall(v =&gt; b.get(v) != 0)</code> say?</strong></p><button type="button" data-ok>Every voter has voted</button><button type="button">One voter has voted</button><button type="button">No voter has voted</button><p class="why" role="status">The operator <code>forall</code> requires the lambda to be true for every element of the set.</p></div>
 
 
 
