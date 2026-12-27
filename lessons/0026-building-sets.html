@@ -12,25 +12,26 @@
 <h1>Building sets: map, filter and tuples</h1>
 <p><em>After this lesson you can build sets of records from smaller sets, select elements, and update one entry of a map by a function.</em></p>
 <h2>Strings as map keys</h2>
-<p>The examples and exercises model a warehouse that stocks apples and pears. Its stock is a map from item to units. A map key can be a string as well as a number. Both expressions below build the same map, of type <code>str -&gt; int</code>, with the value 2 for both keys:</p>
+<p>In this lesson we take a break from the protocol and model a small warehouse that stocks apples and pears. Its stock is a map from item to units. A map key can be a string as well as a number. Let&#39;s say we want a stock of 2 apples and 2 pears. Both expressions below build that map, of type <code>str -&gt; int</code>:</p>
 <pre><code class="language-quint">Set(&quot;apple&quot;, &quot;pear&quot;).mapBy(_ =&gt; 2)
 Map(&quot;apple&quot; -&gt; 2, &quot;pear&quot; -&gt; 2)
 </code></pre>
-<p>The second form writes the map directly. Reading with <code>get(&quot;apple&quot;)</code> and changing with <code>set(&quot;apple&quot;, 0)</code> work as in lesson 8.</p>
+<p>The first form gives every key of the set the same value; the second writes the map directly. You read and change it with <code>get(&quot;apple&quot;)</code> and <code>set(&quot;apple&quot;, 0)</code>, as in lesson 8.</p>
 <h2>Updating an entry by a function</h2>
-<p>This update takes one apple out of the stock:</p>
+<p>Now a customer takes one apple. With <code>set</code> you would have to read the old stock, subtract one and write the result back. You can do this in one call instead:</p>
 <pre><code class="language-quint">stock.setBy(&quot;apple&quot;, n =&gt; n - 1)
 </code></pre>
 <p>The call <code>setBy(k, f)</code> returns the map in which key <code>k</code> has the value <code>f(old value)</code>. The operation <code>set</code> needs the new value itself, while <code>setBy</code> computes it from the old one.</p>
-<p>With records as values, <code>setBy</code> can change one field of one entry and keep the others:</p>
+<p>This is especially handy when the values are records. Let&#39;s say we want to set the field <code>phase</code> of the entry <code>r</code> to <code>Idle</code> and keep its other fields. You write:</p>
 <pre><code class="language-quint">records.setBy(r, record =&gt; { ...record, phase: Idle })
 </code></pre>
 <h2>Tuples</h2>
 <p>A tuple groups a fixed number of values, which may have different types. The tuple <code>(1, &quot;a&quot;)</code> has the type <code>(int, str)</code>.</p>
-<p>The call <code>tuples(S, T)</code> is the set of all pairs with the first element from <code>S</code> and the second from <code>T</code>:</p>
+<p>Tuples are useful when you want every combination of two things, such as every item with every quantity. The call <code>tuples(S, T)</code> is the set of all pairs with the first element from <code>S</code> and the second from <code>T</code>:</p>
 <pre><code class="language-quint">tuples(Set(1, 2), Set(&quot;a&quot;))      // Set((1, &quot;a&quot;), (2, &quot;a&quot;))
 </code></pre>
 <h2><code>map</code> and <code>filter</code> on sets</h2>
+<p>Two operations do most of the work on sets. You transform every element with <code>map</code>, and you select some elements with <code>filter</code>:</p>
 <pre><code class="language-quint">Set(1, 2, 3).map(x =&gt; x &gt; 1)       // Set(false, true): equal results appear once
 Set(1, 2, 3).filter(x =&gt; x &gt; 1)    // Set(2, 3)
 </code></pre>
@@ -39,11 +40,11 @@ Set(1, 2, 3).filter(x =&gt; x &gt; 1)    // Set(2, 3)
 <li>The operation <code>filter</code> returns the elements for which the lambda is true.</li>
 </ul>
 <h2>Taking a tuple apart</h2>
-<p>A lambda can name the parts of a tuple directly. This lambda takes one pair and calls its parts <code>i</code> and <code>q</code>:</p>
+<p>When you <code>map</code> over a set of pairs, the lambda receives one pair at a time. Rather than pick it apart by position, a lambda can name the parts of a tuple directly. This lambda takes one pair and calls its parts <code>i</code> and <code>q</code>:</p>
 <pre><code class="language-quint">((i, q)) =&gt; { item: i, qty: q }
 </code></pre>
 <p>The double parentheses mark one tuple parameter. With single parentheses, <code>(i, q) =&gt; i</code>, it would be a lambda with two parameters.</p>
-<aside class="example"><p class="example-title">Example: A set of records from tuples</p><p>Together with <code>tuples</code> and <code>map</code> the tuple lambda builds a set of records:</p>
+<aside class="example"><p class="example-title">Example: A set of records from tuples</p><p>Let&#39;s put the pieces together. With <code>tuples</code> and <code>map</code>, the tuple lambda builds a set of records, one for each combination:</p>
 <pre><code class="language-quint">tuples(Set(&quot;apple&quot;), Set(1, 2)).map(((i, q)) =&gt; { item: i, qty: q })
 // Set({ item: &quot;apple&quot;, qty: 1 }, { item: &quot;apple&quot;, qty: 2 })
 </code></pre>
@@ -51,8 +52,8 @@ Set(1, 2, 3).filter(x =&gt; x &gt; 1)    // Set(2, 3)
 
 
 
-<h2>Exercises</h2>
-<p><strong>The file.</strong> In <code>exercises/26/inventory.qnt</code> an order is a record of type <code>Order</code>, with the fields <code>item</code> (a string) and <code>qty</code> (a number).</p>
+<h2>The warehouse</h2>
+<p>Now you can build the warehouse model. In <code>exercises/26/inventory.qnt</code> an order is a record of type <code>Order</code>, with the fields <code>item</code> (a string) and <code>qty</code> (a number). The file has these names:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -107,7 +108,7 @@ action ship(o) = all {
   s&#39; = { stock: s.stock.setBy(o.item, n =&gt; n - o.qty), pending: s.pending.exclude(Set(o)) },
 }
 </code></pre>
-<p><strong>Idea.</strong></p>
+<p><strong>How it works.</strong></p>
 <ul>
 <li>The call <code>tuples</code> gives the four pairs of item and quantity, and <code>map</code> turns each pair into a record.</li>
 <li>The call <code>setBy</code> subtracts the quantity from the old stock of that item and keeps the other item unchanged.</li>
@@ -149,7 +150,7 @@ action ship(o) = all {
 
 observation appleBacklog = waitingFor(&quot;apple&quot;).size() == 2 and s.stock.get(&quot;apple&quot;) == 0
 </code></pre>
-<p><strong>Idea.</strong> The operation <code>filter</code> keeps the orders whose <code>item</code> is <code>i</code>, and <code>size</code> counts them. Two apple orders can wait at the same time only with different quantities, because <code>pending</code> is a set and holds each order once. For <code>appleBacklog</code> TLC prints a trace that ends with no apples in stock and both apple orders pending. The steps before that differ between runs.</p>
+<p><strong>How it works.</strong> The operation <code>filter</code> keeps the orders whose <code>item</code> is <code>i</code>, and <code>size</code> counts them. Two apple orders can wait at the same time only with different quantities, because <code>pending</code> is a set and holds each order once. For <code>appleBacklog</code> TLC prints a trace that ends with no apples in stock and both apple orders pending. The steps before that differ between runs.</p>
 <p><strong>What the check tests.</strong></p>
 <ul>
 <li>With one apple and one pear order pending, <code>waitingFor</code> returns one order for each item.</li>
@@ -168,7 +169,7 @@ observation appleBacklog = waitingFor(&quot;apple&quot;).size() == 2 and s.stock
 
 
 
-<div class="quiz"><p><strong>What does <code>m.setBy(&quot;vm&quot;, n =&gt; n + 1)</code> return?</strong></p><button type="button" data-ok><code>m</code> with one more for <code>&quot;vm&quot;</code></button><button type="button"><code>m</code> with <code>&quot;vm&quot;</code> set to 1</button><button type="button">the value <code>n + 1</code> alone</button><p class="why" role="status"><code>setBy</code> computes the new value from the old one. <code>set</code> would need the new value itself.</p></div>
+<div class="quiz"><p><strong>What does <code>m.setBy(&quot;vm&quot;, n =&gt; n + 1)</code> return?</strong></p><button type="button" data-ok><code>m</code> with one more for <code>&quot;vm&quot;</code></button><button type="button"><code>m</code> with <code>&quot;vm&quot;</code> set to 1</button><button type="button">the value <code>n + 1</code> alone</button><p class="why" role="status">The call <code>setBy</code> computes the new value from the old one. With <code>set</code> you would need the new value itself.</p></div>
 
 
 
