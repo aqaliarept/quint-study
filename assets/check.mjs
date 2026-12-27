@@ -24,32 +24,37 @@ const gw = (name, from, to) => ownTests(name, { patch: { 'gateway.qnt': [from, t
 
 const X = {
   '1.1': { file: '01/direct.qnt', checks: [
-    tests('a restart erases the memory, and the next call creates a second resource', 'run aTest = init.then(serviceCallsProvider).then(serviceRestarts).then(serviceCallsProvider).expect(created == 2)'),
-    tests('serviceCallsProvider is impossible while the memory says Created', 'run aTest = init.then(serviceCallsProvider).then(serviceCallsProvider.fail())') ] },
-  '1.2': { file: '01/naming.qnt', checks: [
-    tests('two lookups before the lookup catches up create two resources', 'run aTest = init.then(serviceCreatesIfAbsent).then(serviceCreatesIfAbsent).expect(created == 2 and listed == 0)'),
-    tests('serviceCreatesIfAbsent is impossible once the lookup lists the resource', 'run aTest = init.then(serviceCreatesIfAbsent).then(lookupCatchesUp).then(serviceCreatesIfAbsent.fail())') ] },
-  '1.3': { file: '01/lifecycle.qnt', checks: [
+    tests('serviceCallsProvider creates one resource and remembers it', 'run aTest = init.then(serviceCallsProvider).expect(memory == Created and created == 1)'),
+    tests('serviceCallsProvider is impossible once the service instance remembers a create', 'run aTest = init.then(serviceCallsProvider).then(serviceCallsProvider.fail())'),
+    tlc('TLC finishes', []) ] },
+  '1.2': { file: '01/repair.qnt', checks: [
+    tests('behaves like the lock of the lesson', 'run aTest = init.then(acquire).then(release).then(acquire).expect(phase == Held and uses == 2)\n run bTest = init.then(release.fail())'),
+    reach('step reaches Held', 'phase == Held') ] },
+  '1.3': { file: '01/restart.qnt', checks: [
+    tests('serviceRestarts erases the memory and keeps the resource', 'run aTest = init.then(serviceCallsProvider).then(serviceRestarts).expect(memory == Idle and created == 1)'),
+    tests('serviceRestarts is possible before any call', 'run aTest = init.then(serviceRestarts).expect(memory == Idle and created == 0)'),
+    reach('serviceRestarts is part of step: a second resource is reachable', 'created == 2') ] },
+  '2.1': { file: '02/direct.qnt', checks: [
+    inv('your invariant means: at most one resource', 'noDuplicateResource iff created <= 1', { step: 'probe', code: "action probe = all { created < 4, memory' = memory, created' = created + 1 }" }),
+    tlc('TLC finds the duplicate', ['--invariant=noDuplicateResource'], { expect: 'violation' }) ] },
+  '2.2': { file: '02/naming.qnt', checks: [
+    inv('your invariant means: at most one resource', 'noDuplicateResource iff created <= 1', { step: 'probe', code: "action probe = all { created < 4, listed' = listed, created' = created + 1 }" }),
+    tlc('TLC finds the duplicate', ['--invariant=noDuplicateResource'], { expect: 'violation' }) ] },
+  '2.3': { file: '02/lifecycle.qnt', checks: [
     tests('serviceReserves moves Idle to Busy and creates nothing', 'run aTest = init.then(serviceReserves).expect(phase == Busy and created == 0)'),
     tests('providerCreates is impossible before serviceReserves', 'run aTest = init.then(providerCreates.fail())'),
     tests('providerCreates after serviceReserves makes exactly one resource', 'run aTest = init.then(serviceReserves).then(providerCreates).expect(phase == Created and created == 1)'),
-    tests('serviceReserves is impossible once Created', 'run aTest = init.then(serviceReserves).then(providerCreates).then(serviceReserves.fail())') ] },
-  '1.4': { file: '01/repair.qnt', checks: [
-    tests('behaves like 1.3', 'run aTest = init.then(serviceReserves).then(providerCreates).expect(phase == Created and created == 1)\n run bTest = init.then(providerCreates.fail())'),
-    reach('step reaches Created', 'phase == Created') ] },
-  '1.5': { file: '01/destroy.qnt', main: 'destroy_ex', checks: [
-    tests('serviceDestroys removes the resource', 'run aTest = init.then(serviceReserves).then(providerCreates).then(serviceDestroys).expect(phase == Idle and created == 0)'),
-    tests('serviceDestroys is impossible before Created', 'run aTest = init.then(serviceReserves).then(serviceDestroys.fail())'),
-    reach('serviceDestroys is part of step', 'phase == Idle and created == 0 and loops > 2', {
-      code: 'var loops: int\n action ginit = all { init, loops\' = 0 }\n action gstep = all { step, loops\' = loops + 1 }', init: 'ginit', step: 'gstep' }) ] },
-  '2.1': { file: '02/retry.qnt', checks: [
+    tests('serviceReserves is impossible once Created', 'run aTest = init.then(serviceReserves).then(providerCreates).then(serviceReserves.fail())'),
+    inv('your invariant means: at most one resource', 'noDuplicateResource iff created <= 1', { step: 'probe', code: "action probe = all { created < 4, phase' = phase, created' = created + 1 }" }),
+    inv('no duplicates', 'noDuplicateResource') ] },
+  '2.4': { file: '02/retry.qnt', checks: [
     inv('your invariant means: at most one resource', 'noDuplicateResource iff created <= 1', { step: 'probe', code: 'action probe = all { created < 4, phase\' = phase, waiting\' = waiting, created\' = created + 1 }' }) ] },
-  '2.2': { file: '02/retry.qnt', checks: [
+  '2.5': { file: '02/retry.qnt', checks: [
     inv('no duplicates any more', 'created <= 1'),
     reach('success is still possible', 'phase == Created'),
     reach('the timeout still happens, and parks in Unknown', 'phase == Unknown'),
     reach('Unknown can hide a real resource', 'phase == Unknown and created == 1') ] },
-  '2.3': { file: '02/mutants.qnt', checks: [
+  '2.6': { file: '02/mutants.qnt', checks: [
     inv('holds for the correct protocol', 'honest'),
     ...['A', 'B', 'C'].map(m => broken(`catches mutant ${m}`, 'honest', { step: `mutant${m}` })) ] },
   '3.1': { file: '03/dead.qnt', checks: [

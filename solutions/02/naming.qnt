@@ -1,5 +1,5 @@
-// Exercise 1.2: solution 2, the service names the resource and asks the provider.
-// Do not change this file. Run it and read the trace. Run: ./check 1.2
+// Exercise 2.2: solution 2, the service names the resource and asks the provider.
+// Do not change the actions. Write the invariant noDuplicateResource. Run: ./check 2.2
 module naming {
   var created: int  // how many resources named after the task exist at the provider
   var listed: int   // how many of them the provider's lookup by name returns
@@ -25,4 +25,7 @@ module naming {
   }
 
   action step = any { serviceCreatesIfAbsent, lookupCatchesUp }
+
+  // The resource is never created twice.
+  invariant noDuplicateResource = created <= 1
 }

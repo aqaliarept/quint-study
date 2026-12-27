@@ -1,5 +1,5 @@
-// Exercise 1.1: solution 1, the service calls the provider directly.
-// Do not change this file. Run it and read the trace. Run: ./check 1.1
+// Exercise 1.1: the service calls the provider directly.
+// Replace each TODO. Run: ./check 1.1
 module direct {
   type Memory = Idle | Created
 
@@ -11,19 +11,19 @@ module direct {
     created' = 0,
   }
 
-  // The service has the task and remembers no create, so it calls the provider.
-  // The provider creates the resource, and the service remembers it.
+  // Allowed only when the service instance remembers no create.
+  // The provider creates the resource, and the service instance remembers it.
   action serviceCallsProvider = all {
+//S
     memory == Idle,
     memory' = Created,
     created' = created + 1,
+//T
+    false,              // TODO: replace with the guard
+    memory' = memory,   // TODO
+    created' = created, // TODO
+//E
   }
 
-  // The service instance restarts and loses its memory. The task is still there.
-  action serviceRestarts = all {
-    memory' = Idle,
-    created' = created,
-  }
-
-  action step = any { serviceCallsProvider, serviceRestarts }
+  action step = any { serviceCallsProvider }
 }

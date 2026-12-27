@@ -1,5 +1,5 @@
-// Exercises 2.1 and 2.2: "on timeout, just try again".
-// Run: ./check 2.1   then   ./check 2.2
+// Exercises 2.4 and 2.5: "on timeout, just try again".
+// Run: ./check 2.4   then   ./check 2.5
 module retry {
   type Phase = Idle | Busy | Unknown | Created
 

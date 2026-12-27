@@ -1,5 +1,5 @@
-// Exercise 1.3: solution 3, the service keeps the phase in the database.
-// Replace each TODO. Run: ./check 1.3
+// Exercise 2.3: solution 3, the service keeps the phase in the database.
+// Replace each TODO. Run: ./check 2.3
 module lifecycle {
   type Phase = Idle | Busy | Created
 
@@ -38,4 +38,11 @@ module lifecycle {
   }
 
   action step = any { serviceReserves, providerCreates }
+
+  // The resource is never created twice.
+//S
+  invariant noDuplicateResource = created <= 1
+//T
+  invariant noDuplicateResource = true   // TODO
+//E
 }

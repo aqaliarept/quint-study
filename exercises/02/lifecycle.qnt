@@ -1,5 +1,5 @@
-// Exercise 1.3: solution 3, the service keeps the phase in the database.
-// Replace each TODO. Run: ./check 1.3
+// Exercise 2.3: solution 3, the service keeps the phase in the database.
+// Replace each TODO. Run: ./check 2.3
 module lifecycle {
   type Phase = Idle | Busy | Created
 
@@ -13,17 +13,20 @@ module lifecycle {
 
   // Allowed only when phase is Idle. Moves to Busy. Creates nothing yet.
   action serviceReserves = all {
-    phase == Idle,
-    phase' = Busy,
+    false,              // TODO: replace with the guard
+    phase' = phase,     // TODO: next phase
     created' = created,
   }
 
   // Allowed only when phase is Busy. One more resource exists; phase is Created.
   action providerCreates = all {
-    phase == Busy,
-    phase' = Created,
-    created' = created + 1,
+    false,              // TODO
+    phase' = phase,     // TODO
+    created' = created, // TODO
   }
 
   action step = any { serviceReserves, providerCreates }
+
+  // The resource is never created twice.
+  invariant noDuplicateResource = true   // TODO
 }

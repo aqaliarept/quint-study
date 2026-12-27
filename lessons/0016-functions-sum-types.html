@@ -34,7 +34,7 @@
   else &quot;many&quot;
 </code></pre>
 <h2>Sum types with data</h2>
-<p>Since lesson 1, types like <code>type Phase = Idle | Busy | Created</code> list the possible values. Such a type is a <dfn id="term-sum-type">sum type</dfn>, and each value that it lists is one case of it. That is enough for a phase, but not for our replies. A ticket needs a seat number, and a refusal needs a reason. So a case of a sum type can also carry a value:</p>
+<p>Since lesson 1, types like <code>type Phase = Free | Held</code> list the possible values. Such a type is a <dfn id="term-sum-type">sum type</dfn>, and each value that it lists is one case of it. That is enough for a phase, but not for our replies. A ticket needs a seat number, and a refusal needs a reason. So a case of a sum type can also carry a value:</p>
 <pre><code class="language-quint">type Reply = Waiting | SoldOut | Ticket(int) | Rejected(str)
 </code></pre>
 <ul>

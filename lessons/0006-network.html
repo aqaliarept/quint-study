@@ -185,7 +185,7 @@ var msgs: Set[Msg]
 
 
 <h3>Steps that no real system can take</h3>
-<p>The provider and the database are separate systems, and no transaction spans both. A step that changes <code>provider</code> together with <code>database</code> or <code>service</code> therefore assumes something that the real system cannot do. The models of lessons 1 and 2 have such a step: their <code>providerCreates</code> sets the phase <code>Created</code> in the resource record and increases <code>created</code> at the provider at once. The model that exercise 6.2 starts from has one too, <code>serviceCallsProvider</code>. The split models of this lesson have none.</p>
+<p>The provider and the database are separate systems, and no transaction spans both. A step that changes <code>provider</code> together with <code>database</code> or <code>service</code> therefore assumes something that the real system cannot do. The models of lesson 2 have such a step: their <code>providerCreates</code> sets the phase <code>Created</code> in the resource record and increases <code>created</code> at the provider at once. The model that exercise 6.2 starts from has one too, <code>serviceCallsProvider</code>. The split models of this lesson have none.</p>
 <h3>What the service can read</h3>
 <p>The value <code>provider.created</code> counts the resources that exist at the provider. The real service cannot read it; it learns about the provider only from replies. So no guard of an action of the service reads <code>provider.created</code>, and only invariants use it. Lesson 21 adds one exception: an action that stands for an explicit query to the provider may read what that query returns.</p>
 <p>We make these assumptions in the models of this lesson:</p>

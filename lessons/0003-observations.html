@@ -193,7 +193,7 @@ recovered was observed
 <li>one request at a time: the step <code>serviceReserves</code> runs only from <code>Idle</code>;</li>
 <li>one service, which takes every step of the service;</li>
 <li>in <code>dead.qnt</code>, the step <code>providerCreates</code> covers the request, the creation at the provider and the reply, as in lesson 1, and every step succeeds;</li>
-<li>the model <code>stories.qnt</code> is the repaired model of exercise 2.2, with the same assumptions: the provider creates the resource for every request that reaches it, the network can lose the reply, and the request reaches the provider only before <code>timeoutFires</code>.</li>
+<li>the model <code>stories.qnt</code> is the repaired model of exercise 2.5, with the same assumptions: the provider creates the resource for every request that reaches it, the network can lose the reply, and the request reaches the provider only before <code>timeoutFires</code>.</li>
 </ul>
 <section class="exercise"><h3>Exercise 3.1: A model that does nothing</h3><p>The model in <code>exercises/03/dead.qnt</code> passes its invariant. Write the observation, run it, then find the guard that is never true.</p>
 <ol>
@@ -302,7 +302,7 @@ observation createdWhileBusy = phase == Busy and created == 1
 <h2>Read next</h2>
 <p><a href="https://quint.sh/docs/checking-properties">Quint docs: Observations</a></p>
 <p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
-<nav><a href="0002-invariants.html">← Invariants: finding a duplicate-create bug</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0004-scenarios.html">Runs: writing scenario tests →</a></nav>
+<nav><a href="0002-invariants.html">← Invariants: why the service needs a database</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0004-scenarios.html">Runs: writing scenario tests →</a></nav>
 </main>
 <script src="../assets/course.js"></script>
 </body>

@@ -1,43 +1,39 @@
-// Exercise 1.4: three mistakes everybody makes once.
+// Exercise 1.2: three mistakes everybody makes once.
 // Use `quint typecheck exercises/01/repair.qnt` and fix one error at a time.
-// The intended behaviour is the same as in 1.3. Run: ./check 1.4
+// The intended behaviour: the lock from the lesson, which counts its acquisitions. Run: ./check 1.2
 module repair {
-  type Phase = Idle | Busy | Created
+  type Phase = Free | Held
 
   var phase: Phase
-  var created: int
+  var uses: int
 
   action init = all {
-    phase' = Idle,
-    created' = 0,
+    phase' = Free,
+    uses' = 0,
   }
 
-  action serviceReserves = all {
-    phase == Idle,
-    phase' = Busy,
+  action acquire = all {
 //S
-    created' = created,
+    phase == Free,
+//T
+    phase = Free,
+//E
+    phase' = Held,
+    uses' = uses + 1,
+  }
+
+  action release = all {
+    phase == Held,
+    phase' = Free,
+//S
+    uses' = uses,
 //T
 //E
   }
 
 //S
-  action providerCreates = all {
-    phase == Busy,
-    phase' = Created,
-    created' = created + 1,
-  }
+  action step = any { acquire, release }
 //T
-  action providerCreates = all {
-    phase = Busy,
-    phase' = Created,
-    created' = created + 1,
-  }
-//E
-
-//S
-  action step = any { serviceReserves, providerCreates }
-//T
-  action step = serviceReserves or providerCreates
+  action step = acquire or release
 //E
 }
