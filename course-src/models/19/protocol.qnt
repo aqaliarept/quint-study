@@ -11,7 +11,7 @@ module protocol {
   var database: { phase: Phase, counter: int, epoch: int } // the resource record
   var instances: int -> { localEpoch: int }                            // the epoch each service instance acquired the lease with
   // The tokens that the database issued and no service instance has sent yet.
-  // The model does not say which service instance holds a token: any of them can send it.
+  // The tokens are shared: any service instance can send any of them.
   var service: { ready: Set[int] }
   var network: { inFlight: Set[int], ok: Set[int], failed: Set[int] }  // requests and replies, by token
   var provider: { created: int }   // the outside world: no action may use this in a guard
@@ -288,7 +288,7 @@ module protocol {
   observation blockedAfterFailover = false // TODO
 //E
 
-  // 19.2 (c): the tempting bug. An operator releases a resource record that is in Unknown,
+  // 19.2 (c): an operator releases a resource record that is in Unknown,
   // so that the work can start again. The operator changes only the database resource record.
   action operatorResets = all {
 //S
@@ -312,5 +312,5 @@ module protocol {
     provider' = provider,
 //E
   }
-  action unsafeStep = any { step, operatorResets }
+  action resetStep = any { step, operatorResets }
 }

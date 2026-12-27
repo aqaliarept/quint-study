@@ -36,10 +36,10 @@ module monitor {
     P::step,
 //E
   }
-  action unsafeStep = all {
+  action resetStep = all {
     prevDatabase' = P::database,
     prevNetwork' = P::network,
-    P::unsafeStep,
+    P::resetStep,
   }
 
   // The epoch never goes back.
