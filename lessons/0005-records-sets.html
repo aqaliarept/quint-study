@@ -218,7 +218,7 @@ invariant noSpotTwice = free.intersect(taken) == Set()
 invariant spot3Free = 3.in(free)
 observation twoTaken = taken.size() == 2
 </code></pre>
-<p><strong>Idea.</strong> Each action moves one spot from one set to the other, so a spot is never in both. No action takes spot 3, so it stays free. TLC reports <code>[ok]</code> for both invariants. For <code>twoTaken</code> it prints a trace of two steps, <code>parkIn1</code> and <code>parkIn2</code>, in either order.</p>
+<p><strong>Idea.</strong> Each action moves one spot from one set to the other, so a spot is never in both. No action takes spot 3, so it stays free. TLC reports <code>[ok]</code> for both invariants.</p>
 <p><strong>What the check tests.</strong></p>
 <ul>
 <li>The action <code>init</code> frees spots 1 to 3, and <code>parkIn2</code> moves spot 2 only once.</li>
@@ -391,14 +391,14 @@ action step = any {
   all { s.served != Set(), { nondet t = s.served.oneOf() requeue(t) } },
 }
 </code></pre>
-<p><strong>Idea.</strong> Each branch chooses only among the tickets its action can use, and its guard disables the branch when that set is empty. At the start <code>s.served</code> is empty, so only the first branch can run. The update of <code>requeue</code> does not mention <code>total</code>, so the spread keeps it. TLC reports <code>[ok]</code> for both invariants. For <code>servedAgain</code> it prints a trace of at least 5 steps, for example three <code>serve</code> steps, one <code>requeue</code>, and one more <code>serve</code>.</p>
+<p><strong>Idea.</strong> Each branch chooses only among the tickets its action can use, and its guard disables the branch when that set is empty. At the start <code>s.served</code> is empty, so only the first branch can run. The update of <code>requeue</code> does not mention <code>total</code>, so the spread keeps it. TLC reports <code>[ok]</code> for both invariants.</p>
 <p><strong>Another correct answer.</strong> This <code>step</code> also works:</p>
 <pre><code class="language-quint">action step = {
   nondet t = Tickets.oneOf()
   any { serve(t), requeue(t) }
 }
 </code></pre>
-<p>It works because the guards of <code>serve</code> and <code>requeue</code> reject a ticket that is in the wrong set. Choosing from the state makes the choice say which tickets are possible.</p>
+<p>It works because the guards of <code>serve</code> and <code>requeue</code> reject a ticket that is in the wrong set. With the choice taken from <code>s.waiting</code> and <code>s.served</code>, the action <code>step</code> itself names only the tickets each action can use, and the guards do not have to reject the others.</p>
 <p><strong>What the check tests.</strong> Two scenario tests for <code>requeue</code>. The command <code>quint run</code> must reach <code>servedAgain</code>, which needs <code>requeue</code> in <code>step</code>. TLC checks both invariants.</p>
 </details></section>
 
