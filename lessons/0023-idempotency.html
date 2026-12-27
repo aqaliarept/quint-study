@@ -11,18 +11,21 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 23 of 27</p>
 <h1>Recovery with idempotency keys</h1>
 <p><em>After this lesson you can retry from Unknown safely with an idempotency key.</em></p>
-<p><strong>Problem.</strong> Lesson 22 showed that with a black-box API, <code>Unknown</code> may last forever. A different lock design does not fix this. The fix is a stronger <dfn id="term-provider-contract">contract with the provider</dfn>: a guarantee in the provider&#39;s API about what repeated requests do.</p>
-<p><strong>Idempotency keys.</strong> An <dfn id="term-idempotency-key">idempotency key</dfn> is a value that a service instance sends with each create request. The provider stores each key and creates at most one resource per key, so a retry with the same key returns the original result. EC2 calls this a <a href="https://docs.aws.amazon.com/AWSEC2/latest/APIReference/Run_Instance_Idempotency.html">client token</a>. In Quint, the contract is one set operation:</p>
+<h2>Stuck in Unknown</h2>
+<p>Lesson 22 left us with an awkward result. With a black-box API, <code>Unknown</code> may last forever: we sent a create request, the reply never came, and we cannot tell whether the resource exists. You might think that a cleverer lock design would get us out of this. Unfortunately it does not. What helps is a stronger <dfn id="term-provider-contract">contract with the provider</dfn>: a guarantee in the provider&#39;s API about what repeated requests do.</p>
+<h2>Idempotency keys</h2>
+<p>Many cloud APIs offer such a guarantee in the form of an <dfn id="term-idempotency-key">idempotency key</dfn>. This is a value that a service instance sends with each create request. The provider stores each key and creates at most one resource per key, so a retry with the same key returns the original result. EC2 calls this a <a href="https://docs.aws.amazon.com/AWSEC2/latest/APIReference/Run_Instance_Idempotency.html">client token</a>. In Quint, the contract is one set operation:</p>
 <pre><code class="language-quint">provider&#39; = { resources: provider.resources.union(Set(key)) }   // adding the same key twice changes nothing
 </code></pre>
-<p><strong>Consequence.</strong> A retry is now safe, <strong>provided it uses the same key</strong>. Correctness depends on what the key is derived from.</p>
-<h2>Predict first</h2>
+<p>This is a good contract, and it is exactly what we need from <code>Unknown</code>: we simply send the request again. The trouble is the small print. A retry is safe <strong>provided it uses the same key</strong>, so correctness depends on what the key is derived from. If two attempts at the same operation compute different keys, the provider sees two operations and creates two resources.</p>
+<h2>Which key?</h2>
+<p>Before we build the model, let&#39;s see whether you can already spot the problem.</p>
 <div class="quiz"><p><strong>A new leader retries. Its key contains the leader epoch. Result:</strong> <button type="button" class="qcode" data-code="l23-key-contract" data-title="lesson 23" aria-expanded="false">Show code</button></p><button type="button">A deduplicated request</button><button type="button" data-ok>A duplicate resource</button><button type="button">A rejected request</button><p class="why" role="status">The provider treats a different key as a different operation. The key must not depend on the leader epoch or the attempt number.</p></div>
 
 
 
-<h2>Exercises</h2>
-<p><strong>The file.</strong> In <code>exercises/23/idempotent.qnt</code>, a key is a record of the operation name, the epoch and the attempt number. The state has these variables:</p>
+<h2>The model</h2>
+<p>In <code>exercises/23/idempotent.qnt</code>, a key is a record of the operation name, the epoch and the attempt number. Each of these fields sounds like a reasonable thing to put in a key, and the first exercise is to decide which of them belong there. The state has these variables:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -62,7 +65,7 @@
 
 
 
-<p><strong>Model assumptions.</strong> The model of exercises 23.1 and 23.2 assumes:</p>
+<p>The model of exercises 23.1 and 23.2 makes these assumptions:</p>
 <ul>
 <li>one resource, so one resource record, and one business operation, <code>&quot;create-cluster-123&quot;</code>;</li>
 <li>the service instances, the leader included, are modelled together. The action <code>leaderChanges</code> stands for a new leader and only raises <code>epoch</code>, at most to 3;</li>
@@ -87,14 +90,20 @@
 <pre><code class="language-quint">pure def keyFor(operation: str, epoch: int, attempt: int): Key =
   { operation: operation, epoch: 0, attempt: 0 }
 </code></pre>
-<p><strong>Idea.</strong> The provider deduplicates by comparing keys, so every retry of one business operation must produce the same key. <code>epoch</code> changes on failover and <code>attempt</code> changes on each retry, so both are set to 0. <code>operation</code> identifies the business operation and stays in the key. Two different operations therefore still get two different keys, which the second check tests.</p>
-<p><strong>With <code>attempt</code> in the key.</strong> In 23.2 you write <code>serviceRetries</code>, which sends the key of the next attempt. With <code>attempt</code> in the key, that is a key the provider has not seen. Once <code>serviceRetries</code> exists, TLC finds <code>serviceSends</code>, <code>timeoutFires</code>, <code>serviceRetries</code>, then one <code>providerCreates</code> for each of the two keys: two resources. The case with <code>epoch</code> in the key follows in 23.2.</p>
+<p><strong>Which fields stay.</strong> The provider deduplicates by comparing keys, so every retry of one business operation must produce the same key. The field <code>epoch</code> changes on failover and the field <code>attempt</code> changes on each retry, so both are set to 0. The field <code>operation</code> identifies the business operation and stays in the key. Two different operations therefore still get two different keys, which the second check tests.</p>
+<p><strong>With <code>attempt</code> in the key.</strong> In 23.2 you write <code>serviceRetries</code>, which sends the key of the next attempt. With <code>attempt</code> in the key, that is a key the provider has not seen. Once <code>serviceRetries</code> exists, TLC finds this sequence of events:</p>
+<ol>
+<li>A service instance sends the create request with the key of attempt 1 (<code>serviceSends</code>).</li>
+<li>No reply arrives in time, and the resource record goes to <code>Unknown</code> (<code>timeoutFires</code>).</li>
+<li>The service instance retries with the key of attempt 2 (<code>serviceRetries</code>).</li>
+<li>The provider handles both requests (<code>providerCreates</code> for each of the two keys).</li>
+</ol>
+<p>The provider has done nothing wrong: it saw two keys and created two resources. The case with <code>epoch</code> in the key follows in 23.2.</p>
 </details></section>
 
 
 
-
-
+<p>With the key fixed, we can write the retry itself.</p>
 <section class="exercise"><h3>Exercise 23.2: Retry from Unknown</h3><p><code>recovered</code> is the evidence for automatic recovery: a state in which the resource record is <code>Created</code> after more than one attempt.</p>
 <ol>
 <li><p>Open <code>exercises/23/idempotent.qnt</code> and write the action <code>serviceRetries</code>.</p>
@@ -140,15 +149,24 @@
   provider&#39; = provider,
 }
 </code></pre>
-<p><strong>Idea.</strong> A retry starts only from <code>Unknown</code>, when the outcome of the previous request is not known. It increments <code>attempt</code> and sends the key of the new attempt. With <code>keyFor</code> from 23.1 this is the same key as before, so the provider creates at most one resource no matter how many copies arrive. TLC reports [ok] for <code>noDuplicateResource</code>. The guard <code>database.attempt &lt; 3</code> bounds the number of retries and keeps the state space finite.</p>
+<p><strong>How the retry works.</strong> A retry starts only from <code>Unknown</code>, when the outcome of the previous request is not known. It increments <code>attempt</code> and sends the key of the new attempt. With <code>keyFor</code> from 23.1 this is the same key as before, so the provider creates at most one resource no matter how many copies arrive. TLC reports [ok] for <code>noDuplicateResource</code>. The guard <code>database.attempt &lt; 3</code> bounds the number of retries and keeps the state space finite.</p>
 <p><strong>Why <code>union</code>.</strong> The earlier request may still be on the network. <code>union</code> keeps it in <code>inFlight</code> next to the retry, so the model still lets the provider receive it.</p>
-<p><strong>With <code>epoch</code> in the key.</strong> TLC reports [violation]. In the counterexample a request is sent, a <code>leaderChanges</code> step raises the epoch, the resource record times out, and <code>serviceRetries</code> sends a key with the new epoch. The set <code>inFlight</code> now holds two keys that differ only in <code>epoch</code>, and two <code>providerCreates</code> steps create two resources.</p>
+<p><strong>With <code>epoch</code> in the key.</strong> You might think the epoch is harmless here, since it identifies the leader that sends the request. Unfortunately TLC reports [violation], with this sequence of events:</p>
+<ol>
+<li>A request is sent.</li>
+<li>A <code>leaderChanges</code> step raises the epoch.</li>
+<li>The resource record times out.</li>
+<li>The action <code>serviceRetries</code> sends a key with the new epoch.</li>
+<li>The set <code>inFlight</code> now holds two keys that differ only in <code>epoch</code>, and two <code>providerCreates</code> steps create two resources.</li>
+</ol>
+<p>A failover between the first request and the retry is enough to create a duplicate.</p>
 </details></section>
 
 
 
 <h2>Optional: a network that keeps messages</h2>
-<p>The note in lesson 6 described the message soup that many published specs use: one set <code>msgs</code> holds every message ever sent, and receiving a message does not remove it. Such a network can deliver the same message again at any later step. The model <code>idempotent.qnt</code> above already keeps a key in <code>inFlight</code> after <code>providerCreates</code> for this reason. In <code>exercises/23/msgs.qnt</code> the whole network is one set, <code>msgs</code> in the variable <code>network</code>. The variable <code>database</code> holds the phase of the resource record, and the variable <code>provider</code> holds <code>keys</code>, <code>created</code> and <code>deliveries</code>:</p>
+<p>So far a retry was something the service instance decided to do. The network can also repeat a request on its own. The note in lesson 6 described the message soup that many published specs use: one set <code>msgs</code> holds every message ever sent, and receiving a message does not remove it. Such a network can deliver the same message again at any later step. The model <code>idempotent.qnt</code> above already keeps a key in <code>inFlight</code> after <code>providerCreates</code> for this reason.</p>
+<p>Let&#39;s look at this network on its own. In <code>exercises/23/msgs.qnt</code> the whole network is one set, <code>msgs</code> in the variable <code>network</code>. The variable <code>database</code> holds the phase of the resource record, and the variable <code>provider</code> holds <code>keys</code>, <code>created</code> and <code>deliveries</code>:</p>
 <pre><code class="language-quint">type Msg = CreateRequest(str) | CreateOk(str)
 var network: { msgs: Set[Msg] }
 
@@ -163,8 +181,8 @@ action step = any {
   } },
 }
 </code></pre>
-<p><code>step</code> picks any message in <code>msgs</code> and uses <code>match</code> (lesson 16) to run the action for its type. No action removes a message, so the provider can receive the same <code>CreateRequest</code> several times. The provider counts the requests it receives in <code>deliveries</code>, and the guard <code>provider.deliveries &lt; 3</code> bounds them so that the state space stays finite. The model has no timeout and no retry: the network alone repeats the request.</p>
-<p><strong>Model assumptions.</strong> The model of exercise 23.3 assumes:</p>
+<p>The action <code>step</code> picks any message in <code>msgs</code> and uses <code>match</code> (lesson 16) to run the action for its type. No action removes a message, so the provider can receive the same <code>CreateRequest</code> several times. The provider counts the requests it receives in <code>deliveries</code>, and the guard <code>provider.deliveries &lt; 3</code> bounds them so that the state space stays finite. The model has no timeout and no retry: the network alone repeats the request.</p>
+<p>The model of exercise 23.3 makes these assumptions:</p>
 <ul>
 <li>one resource, so one resource record, and one key;</li>
 <li>a service instance sends exactly one create request and waits for the reply as long as it takes;</li>
@@ -211,20 +229,21 @@ action step = any {
 }
 </code></pre>
 <p><strong>Before the fix.</strong> TLC reports [violation] after 3 steps: <code>serviceSends</code>, then two steps in which the provider receives the same <code>CreateRequest</code>. In the last state, the variable <code>provider</code> has <code>created |-&gt; 2</code> and <code>deliveries |-&gt; 2</code>.</p>
-<p><strong>Idea.</strong> <code>keys</code> is the provider&#39;s record of the keys it has handled, like <code>resources</code> in <code>idempotent.qnt</code>. A request with a known key creates nothing, but it still gets a reply, because the service instance may not have received the first reply. TLC reports [ok]. <code>deliveredTwice</code> is a state in which the provider received the request twice and one resource exists. [observed] shows that the duplicate delivery happens in this model and that the key absorbs it.</p>
+<p><strong>How the fix works.</strong> The set <code>keys</code> is the provider&#39;s record of the keys it has handled, like <code>resources</code> in <code>idempotent.qnt</code>. A request with a known key creates nothing, but it still gets a reply, because the service instance may not have received the first reply. TLC reports [ok]. The observation <code>deliveredTwice</code> is a state in which the provider received the request twice and one resource exists. [observed] shows that the duplicate delivery happens in this model and that the key absorbs it.</p>
 <p><strong>What the check tests.</strong> Two deliveries of the same key create one resource. Two different keys still create two resources. A received request stays in <code>msgs</code>. TLC checks <code>noDuplicateResource</code> and the observation <code>deliveredTwice</code>.</p>
 </details></section>
 
 
 
-<h2>Limits of the contract</h2>
-<p>Check these details of the provider&#39;s contract before relying on it:</p>
+<h2>What the key does not cover</h2>
+<p>An idempotency key is a strong guarantee, but only within the limits the provider sets. Before you rely on it, check these details of the provider&#39;s contract:</p>
 <ul>
 <li>Keys may be stored only for a limited time, or only within one region or zone.</li>
 <li>EC2 rejects a repeated token with <a href="https://docs.aws.amazon.com/AWSEC2/latest/APIReference/Run_Instance_Idempotency.html">different parameters</a>. Store the parameters with the key instead of recomputing them.</li>
 <li>A key deduplicates <strong>one operation</strong>. It does not order two <em>different</em> operations that conflict, such as &quot;resize to 4&quot; and &quot;resize to 8&quot;.</li>
 </ul>
-<h2>Recovery options by API</h2>
+<h2>So what should you do?</h2>
+<p>It depends on what the provider&#39;s API offers. The table lists what you can do after <code>Unknown</code> for each kind of contract:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -261,7 +280,7 @@ action step = any {
 <td>stay <code>Unknown</code> until there is evidence</td>
 </tr>
 </tbody></table></div>
-<p>Implement this choice in each provider&#39;s <dfn id="term-adapter">adapter</dfn>, the part of the service that calls one provider&#39;s API. A single global timeout policy does not fit all providers.</p>
+<p>We implement this choice in each provider&#39;s <dfn id="term-adapter">adapter</dfn>, the part of the service that calls one provider&#39;s API. A single global timeout policy does not fit all providers.</p>
 <div class="quiz"><p><strong>Recall: what does weak fairness of <code>work</code> assume?</strong></p><button type="button"><code>work</code> happens right away</button><button type="button"><code>work</code> never gets disabled</button><button type="button" data-ok>Enabled forever, it happens</button><p class="why" role="status">It does not say when the step happens. It says nothing about steps that are repeatedly disabled.</p></div>
 
 
