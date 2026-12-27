@@ -12,7 +12,7 @@
 <h1>Draining in-flight requests before a leader change</h1>
 <p><em>After this lesson you can change leaders without overlap, and state the cost.</em></p>
 <h2>What about requests already sent?</h2>
-<p>Fencing stops <em>new</em> requests. Unfortunately, it does nothing about requests that a service instance has already sent, and those can still take effect after a leader change. Let&#39;s compare the usual mechanisms. A <dfn id="term-gateway">gateway</dfn> in the table is a program between the service instances and the provider: every request of a service instance to the provider must pass through it.</p>
+<p>Fencing stops <em>new</em> requests. Unfortunately it does nothing about requests that a service instance has already sent, and those can still take effect after a leader change. Let&#39;s compare the usual mechanisms. A <dfn id="term-gateway">gateway</dfn> in the table is a program between the service instances and the provider: every request of a service instance to the provider must pass through it.</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -84,7 +84,6 @@
 <td><code>replies</code>: replies on their way back</td>
 </tr>
 </tbody></table></div>
-<p>The service instances have no variable: the model names each request by the epoch of its leader.</p>
 <p>We make these assumptions:</p>
 <ul>
 <li>the model keeps only the gateway, the requests at the provider, the replies and the log of effects;</li>
@@ -154,22 +153,22 @@ observation stuck = and {
 <p><strong>Idea.</strong> The gateway admits with <code>gatewayAdmits</code>, which lets only the active epoch through, one request at a time, and only while the gateway is <code>Open</code>. The action <code>gatewayActivates</code> checks the gateway&#39;s own books, <code>gateway.pending</code>. It does not look at <code>provider.atApi</code>, because the gateway cannot see what the provider is still processing. A request leaves <code>pending</code> only through <code>gatewayConfirms</code>, which needs its reply. So when <code>gatewayActivates</code> runs, every admitted request has already taken effect, and every later effect belongs to the new epoch. TLC checks all 219 reachable states and reports <code>[ok]</code> for <code>noStaleEffect</code>.</p>
 <p><strong>What TLC finds for <code>impatientStep</code>.</strong> Activating after a timeout looks like a reasonable way to avoid waiting forever. TLC finds, for example, this sequence:</p>
 <ol>
-<li><code>gatewayAdmits(1)</code></li>
-<li><code>gatewayFreezes</code></li>
-<li><code>gatewayActivatesAfterTimeout</code>: epoch 2, <code>pending</code> cleared, request 1 still in <code>atApi</code></li>
-<li><code>gatewayAdmits(2)</code></li>
-<li><code>providerExecutes(2)</code></li>
-<li><code>providerExecutes(1)</code></li>
+<li>The gateway admits the request of epoch 1 (<code>gatewayAdmits(1)</code>).</li>
+<li>The gateway freezes (<code>gatewayFreezes</code>).</li>
+<li>The gateway activates after a timeout (<code>gatewayActivatesAfterTimeout</code>): epoch 2 is active and <code>pending</code> is cleared, while request 1 is still in <code>atApi</code>.</li>
+<li>The gateway admits the request of epoch 2 (<code>gatewayAdmits(2)</code>).</li>
+<li>The provider executes the request of epoch 2 (<code>providerExecutes(2)</code>).</li>
+<li>The provider executes the request of epoch 1 (<code>providerExecutes(1)</code>).</li>
 </ol>
 <p>The outcome: the log is <code>[2, 1]</code>, so the old request took effect after the new one. Other runs print a longer trace that first moves to epoch 2 with a normal <code>gatewayActivates</code> and ends with the log <code>[3, 2]</code>. The mechanism is the same.</p>
 <p><strong><code>stuck</code>.</strong> The conditions on <code>atApi</code> and <code>replies</code> separate this state from normal draining. While either is non-empty, a reply can still arrive and <code>gatewayConfirms</code> can empty <code>pending</code>. The test &quot;stuck is precise&quot; in <code>./check 18.1</code> checks this: after <code>gatewayAdmits(1)</code>, <code>gatewayFreezes</code>, <code>providerExecutes(1)</code> the reply is under way and <code>stuck</code> must be false. TLC reaches <code>stuck</code> in 4 steps, for example:</p>
 <ol>
-<li><code>gatewayAdmits(1)</code></li>
-<li><code>gatewayFreezes</code></li>
-<li><code>providerExecutes(1)</code></li>
-<li><code>replyLost(1)</code></li>
+<li>The gateway admits the request of epoch 1 (<code>gatewayAdmits(1)</code>).</li>
+<li>The gateway freezes (<code>gatewayFreezes</code>).</li>
+<li>The provider executes the request (<code>providerExecutes(1)</code>).</li>
+<li>The network loses the reply (<code>replyLost(1)</code>).</li>
 </ol>
-<p>Other runs can print another 4-step order. From there no action is enabled except the step that keeps every variable unchanged:</p>
+<p>The gateway is frozen, the request is still in <code>pending</code>, and no reply is on its way. Other runs can print another 4-step order. From there no action is enabled except the step that keeps every variable unchanged:</p>
 <ul>
 <li>The action <code>gatewayAdmits</code> needs <code>Open</code>.</li>
 <li>The action <code>gatewayActivates</code> needs an empty <code>pending</code>.</li>
@@ -180,22 +179,23 @@ observation stuck = and {
 
 
 <h2>Can&#39;t we just time out?</h2>
-<p>The observation <code>stuck</code> shows the price of draining: if one reply is lost, the gateway waits forever. A common fix is to release after a fixed time, for example two minutes. You might think that a generous timeout is safe enough. The trouble is that it turns <code>Busy</code> back into a lease. The old request may then take effect <em>during</em> the new one, or long <em>after</em> it, when a paused service instance resumes. A longer timeout makes this less frequent, but it can still happen. An HTTP timeout only limits how long the service instance waits; the provider can keep processing the request after that.</p>
-<p>So it helps to keep two uses of a timeout separate:</p>
-<ul>
-<li><strong>Timeout to detect</strong>: mark the resource record <code>Unknown</code>, alert, block conflicting work, start recovery. It never causes a duplicate.</li>
-<li><strong>Timeout to release</strong>: treat the request as finished. Use it only when you accept the risk that the old request still takes effect.</li>
-</ul>
-<h2>At most two of three</h2>
-<p>Here is the uncomfortable conclusion. With a <dfn id="term-black-box-api">black-box API</dfn>, an API that the service cannot change and knows only through its replies, a design can provide at most two of these:</p>
+<p>The observation <code>stuck</code> shows the price of draining: if one reply is lost, the gateway waits forever. A common fix is to release after a fixed time, for example two minutes. You might think that a generous timeout is safe enough. With a timeout, however, the gateway&#39;s wait behaves like a lease: <code>pending</code> is cleared whether or not the request has finished. The old request may then take effect <em>during</em> the new one, or long <em>after</em> it, when a paused service instance resumes. A longer timeout makes this less frequent, but it can still happen. An HTTP timeout only limits how long the service instance waits; the provider can keep processing the request after that.</p>
+<h2>Safety, takeover and delays</h2>
+<p>Here is the uncomfortable conclusion. With a <dfn id="term-black-box-api">black-box API</dfn>, an API that the service cannot change and knows only through its replies, we know of no design that provides all three of these:</p>
 <ol>
 <li>no conflicting effects,</li>
 <li>automatic takeover within a bounded time,</li>
 <li>tolerance of arbitrary delays and crashes.</li>
 </ol>
-<p>In this course we keep 1 and 3. Lesson 23 shows how a better API restores most of 2.</p>
+<p>To take over within a bounded time despite arbitrary delays, a new leader must act without knowing whether the old request is still on its way, and then a conflicting effect is possible. In this course we keep 1 and 3. Lesson 23 shows how a better API restores most of 2.</p>
 <h2>Outbox and executor</h2>
-<p>You can also split the gateway into an outbox and an executor. In this design the leader does not call the provider. It commits each command to an <dfn id="term-outbox">outbox</dfn> table, a table of commands waiting to be sent, and that commit is fenced by its epoch, as in lesson 17. One <dfn id="term-executor">executor</dfn>, a single program and the only one with the provider&#39;s credentials, takes commands from the outbox, sends them, and records <code>Busy</code> or <code>Unknown</code> durably. The decision (by the leader) and the sending (by the executor) are then in different programs, and a change of leader does not affect requests the executor has already sent. Unfortunately, the executor still meets lost replies and timeouts, so this design does not make external calls happen exactly once.</p>
+<p>You can also split the gateway into an outbox and an executor. In this design the leader does not call the provider. It commits each command to an <dfn id="term-outbox">outbox</dfn> table, a table of commands waiting to be sent, and that commit is fenced by its epoch, as in lesson 17. One <dfn id="term-executor">executor</dfn>, a single program and the only one with the provider&#39;s credentials, takes commands from the outbox, sends them, and records <code>Busy</code> or <code>Unknown</code> durably. The decision (by the leader) and the sending (by the executor) are then in different programs, and a change of leader does not affect requests the executor has already sent. The executor still meets lost replies and timeouts, so this design does not make external calls happen exactly once.</p>
+<h2>So what should you do?</h2>
+<p>If the provider cannot compare epochs, put a gateway in front of it that holds the only credentials, and change leaders by freezing, draining and activating. Make sure that nothing can bypass the gateway. Then decide what happens when a reply is lost, because the drain then waits forever. It helps to keep two uses of a timeout separate:</p>
+<ul>
+<li><strong>Timeout to detect</strong>: mark the resource record <code>Unknown</code>, alert, block conflicting work, start recovery. It never causes a duplicate.</li>
+<li><strong>Timeout to release</strong>: treat the request as finished. Use it only when you accept the risk that the old request still takes effect.</li>
+</ul>
 <div class="quiz"><p><strong>A service instance gets a read timeout from the gateway. The provider has:</strong></p><button type="button">Dropped that request</button><button type="button">Finished that request</button><button type="button" data-ok>Perhaps either one</button><p class="why" role="status">The request may also be queued or running. No outcome can be excluded.</p></div>
 
 
