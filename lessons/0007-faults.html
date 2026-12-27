@@ -11,8 +11,11 @@
 <p class="kicker"><a href="../index.html">Learn Quint by example</a> · Lesson 7 of 27</p>
 <h1>Modeling faults as actions</h1>
 <p><em>After this lesson you can model crashes, lost replies, timeouts and refusals as actions, and keep the invariants true.</em></p>
-<p><strong>Faults as actions.</strong> A <dfn id="term-fault">fault</dfn> is a failure in the environment of the protocol, such as a crash of the service or the provider, or a lost message. A model represents each fault as an action, next to the actions of the protocol. The step lists the fault in <code>any { }</code>, so the checker can take it at any point of a trace, including the worst one.</p>
-<p><strong>The state.</strong> It has the variables of lesson 6. One value is new in this lesson: <code>failed</code>, the refusals on their way back.</p>
+<h2>When things go wrong</h2>
+<p>In the models of lesson 6, every request reaches the provider, the provider always creates the resource, and every reply arrives. Real systems are less cooperative. A service instance crashes, a reply is lost, the provider refuses a request, and the service gives up waiting.</p>
+<p>Each of these is a <dfn id="term-fault">fault</dfn>: a failure in the environment of the protocol, such as a crash of the service or the provider, or a lost message. We represent each fault as an action, next to the actions of the protocol. The step lists the fault in <code>any { }</code>, so the checker can take it at any point of a trace, including the worst one.</p>
+<h2>The model</h2>
+<p>The state has the variables of lesson 6. One value is new in this lesson: <code>failed</code>, the refusals on their way back.</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -46,7 +49,8 @@
 
 
 
-<p><strong>What a fault does.</strong> A fault affects what is kept in one part of the system and leaves the other parts as they are. The action for a fault does the same: it changes the variable of that part and leaves the other variables unchanged, as in <code>provider&#39; = provider</code>. So to model a fault, find the part that it affects, using the table of variables above. The course models faults in four ways:</p>
+<h3>What does a fault change?</h3>
+<p>A fault affects what is kept in one part of the system and leaves the other parts as they are. The action for a fault does the same: it changes the variable of that part and leaves the other variables unchanged, as in <code>provider&#39; = provider</code>. So when you model a fault, the first question is which part it affects; the table of variables above tells you where each value is kept. In this course we model faults in four ways:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -76,7 +80,7 @@
 <td>a request that stays in <code>inFlight</code> (this lesson)</td>
 </tr>
 </tbody></table></div>
-<p>The exercises use these faults:</p>
+<p>In the exercises of this lesson we use these faults:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -102,11 +106,12 @@
 </tr>
 </tbody></table></div>
 <p>A token in <code>ready</code> is a <dfn id="term-grant">grant</dfn>: a permission that the database has issued and the service has not used yet. A crash of the service before it sends the request loses the grant: <code>serviceCrashesBeforeSend(t)</code> removes <code>t</code> from <code>ready</code>.</p>
-<p><strong>The resource record in the database survives all of these faults.</strong> The protocol relies on this: <code>Busy</code> is <strong>committed before</strong> the request is sent, so it persists after the service instance, its connection or its lease ends.</p>
-<p><strong>Provider side.</strong> A closed TCP connection or a killed service instance does not cancel anything at the provider. After a timeout, the request may be lost, queued, running, done or refused. The service instance cannot tell which.</p>
+<p>One thing survives all of these faults: the resource record in the database. The protocol relies on this. The phase <code>Busy</code> is <strong>committed before</strong> the request is sent, so it persists after the service instance, its connection or its lease ends.</p>
+<h3>Doesn&#39;t a crash cancel the request?</h3>
+<p>You might think that when the connection closes, or the service instance is killed, the request dies with it. Unfortunately the provider does not see it that way. A closed TCP connection or a killed service instance does not cancel anything at the provider. After a timeout, the request may be lost, queued, running, done or refused, and the service instance cannot tell which.</p>
 <h2>Leaving Busy and Unknown</h2>
-<p><strong>The problem.</strong> While the resource record is <code>Busy</code> or <code>Unknown</code>, no service instance may send another create request. The first request may still create the resource, and a second request would create a duplicate. The question of this section is which information allows the resource record to leave these two phases.</p>
-<p><strong>The rule.</strong> The resource record changes only when a service instance learns the final outcome of the request:</p>
+<p>While the resource record is <code>Busy</code> or <code>Unknown</code>, no service instance may send another create request. The first request may still create the resource, and a second request would create a duplicate. So the question of this section is: which information allows the resource record to leave these two phases?</p>
+<p>Our rule is that the resource record changes only when a service instance learns the final outcome of the request:</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -135,18 +140,20 @@
 <td>no, the request may still create the resource</td>
 </tr>
 </tbody></table></div>
-<p>So <code>serviceReadsRefusal</code> is the only way back to <code>Idle</code>. A timeout is not, because it tells the service instance nothing about the request. A reply that arrives after the timeout still counts: both confirm actions accept the phases <code>Busy</code> and <code>Unknown</code>. Without any reply, a resource record in <code>Unknown</code> stays there. Lessons 21 and 23 show two ways to resolve it.</p>
-<p><strong>Which replies are final.</strong> A <code>202 Accepted</code> is a reply, but the provider is still working on the request. It is neither a success nor a refusal, so it confirms nothing. A reply is <dfn id="term-final-reply">final</dfn> only when the request can have no further effect.</p>
-<p><strong>Which request a reply answers.</strong> A reply carries the token of the request that it answers. The resource record waits for one request at a time: <code>serviceReserves</code> needs the phase <code>Idle</code>, and the phase returns to <code>Idle</code> only after a request has failed. While the phase is <code>Busy</code> or <code>Unknown</code>, the resource record waits for the request of the last token issued, and <code>counter</code> holds that token.</p>
-<p>A reply with an older token answers a request that has already finished. For example:</p>
+<p>In plain English, the only way back to <code>Idle</code> is <code>serviceReadsRefusal</code>. You might expect a timeout to be another way back. It is not, because a timeout tells the service instance nothing about the request. A reply that arrives after the timeout still counts: both confirm actions accept the phases <code>Busy</code> and <code>Unknown</code>. Without any reply, a resource record in <code>Unknown</code> stays there. Lessons 21 and 23 show two ways to resolve it.</p>
+<h3>Which replies are final?</h3>
+<p>A <code>202 Accepted</code> is a reply, but the provider is still working on the request. It is neither a success nor a refusal, so it confirms nothing. A reply is <dfn id="term-final-reply">final</dfn> only when the request can have no further effect.</p>
+<h3>Which request does a reply answer?</h3>
+<p>A reply carries the token of the request that it answers. The resource record waits for one request at a time: <code>serviceReserves</code> needs the phase <code>Idle</code>, and the phase returns to <code>Idle</code> only after a request has failed. While the phase is <code>Busy</code> or <code>Unknown</code>, the resource record waits for the request of the last token issued, and <code>counter</code> holds that token.</p>
+<p>A reply with an older token answers a request that has already finished. That sounds harmless, but consider this sequence of events:</p>
 <ol>
 <li>The service reserves token 1 and sends request 1. The provider refuses it.</li>
 <li>The service reads the refusal. The phase becomes <code>Idle</code>.</li>
 <li>The service reserves token 2. The phase is <code>Busy</code> and <code>counter</code> is 2.</li>
 <li>The network delivers the refusal for token 1 a second time.</li>
 </ol>
-<p>The refusal in step 4 says nothing about request 2, which can still create a resource. So the resource record accepts a reply only when its token equals <code>counter</code>. Exercise 7.2 shows what the model allows without this check.</p>
-<p><strong>Model assumptions.</strong> The model of this lesson assumes:</p>
+<p>The refusal in step 4 says nothing about request 2, which can still create a resource. If the service took it as the answer to request 2, it would return to <code>Idle</code> too early. So the resource record accepts a reply only when its token equals <code>counter</code>. Exercise 7.2 shows what the model allows without this check.</p>
+<p>We make these assumptions in the model of this lesson:</p>
 <ul>
 <li>one resource, so one resource record;</li>
 <li><strong>one request at a time.</strong> The service gets a new token only from <code>Idle</code>, so the next request starts only after the previous one was refused. This is why <code>counter</code> alone names the request that the resource record waits for. The protocol sends the requests for a resource one after another;</li>
@@ -156,7 +163,8 @@
 <li>the network delivers a success reply once and may deliver a refusal twice. After a success the resource record is <code>Created</code>, and every step that reads a reply requires <code>Busy</code> or <code>Unknown</code>, so a second copy of a success would leave the state unchanged;</li>
 <li>the database issues at most 3 tokens, so that the model has finitely many states.</li>
 </ul>
-<h2>Exercises</h2>
+<h2>Three faults</h2>
+<p>Let&#39;s start with the faults that lose something or end the wait: a crash before the send, a lost reply and a timeout. For each one, the question is which part of the system it touches, and what the service instances learn from it.</p>
 <section class="exercise"><h3>Exercise 7.1: Three faults</h3><p>The model in <code>exercises/07/faults.qnt</code> extends the token model of lesson 6.</p>
 <div class="scroll"><table>
 <thead>
@@ -256,8 +264,8 @@ action timeoutFires = all {
 <td>sets the phase to <code>Unknown</code>, because the service instances no longer know the outcome</td>
 </tr>
 </tbody></table></div>
-<p>The values <code>phase</code> and <code>counter</code> are the resource record in the database, which survives a crash. <code>inFlight</code> and <code>created</code> are at the provider, which a fault in a service instance cannot change.</p>
-<p><strong>Common mistakes.</strong> <code>replyLost</code> must leave <code>created</code> unchanged: the resource exists whether or not the reply arrives. <code>timeoutFires</code> must leave <code>inFlight</code> unchanged: the provider can still execute the request after the service instance stops waiting. The checker tests both.</p>
+<p>The values <code>phase</code> and <code>counter</code> are the resource record in the database, which survives a crash. The values <code>inFlight</code> and <code>created</code> are at the provider, which a fault in a service instance cannot change.</p>
+<p><strong>Common mistakes.</strong> The action <code>replyLost</code> must leave <code>created</code> unchanged: the resource exists whether or not the reply arrives. The action <code>timeoutFires</code> must leave <code>inFlight</code> unchanged: the provider can still execute the request after the service instance stops waiting. The checker tests both.</p>
 <p><strong>What the checker reaches.</strong> The resource record can end in <code>Unknown</code> in two different situations:</p>
 <div class="scroll"><table>
 <thead>
@@ -280,8 +288,8 @@ action timeoutFires = all {
 
 
 
-
-
+<h2>A refusal, and the same refusal again</h2>
+<p>Exercise 7.1 left the resource record stuck in <code>Unknown</code>. The way out is a refusal from the provider. A refusal is good news of a kind: it proves that the request can never create the resource. The trouble is that the network may deliver it twice, and we want to know what a second copy can do.</p>
 <section class="exercise"><h3>Exercise 7.2: Definitive failure</h3><ol>
 <li><p>In the same file, <code>exercises/07/faults.qnt</code>, write <code>providerRefuses</code> and <code>serviceReadsRefusal</code>. For <code>serviceReadsRefusal</code>, decide three things from the rules in &quot;Leaving Busy and Unknown&quot;: which refusals the resource record may accept, in which phases, and what happens to the refusal after a service instance reads it, given that the network can deliver it again.</p>
 </li>
@@ -331,11 +339,11 @@ action serviceReadsRefusal(t) = all {
   provider&#39; = provider,
 }
 </code></pre>
-<p><strong>Idea.</strong> <code>providerRefuses</code> takes the request out of <code>inFlight</code>, so the provider can no longer execute it, and leaves <code>created</code> unchanged. <code>serviceReadsRefusal</code> returns the resource record to <code>Idle</code> only when the reply for the token in <code>counter</code> is a refusal. A new <code>serviceReserves</code> with a new token is then safe, because the refused request has no future effect. The refusal is accepted in <code>Unknown</code> as well, since a reply can arrive after the timeout. The refusal stays in <code>failed</code>, because the network can deliver it again. TLC reports <code>[ok]</code>, and the checker reaches <code>Created</code> on the second attempt (<code>counter == 2</code>).</p>
+<p><strong>Idea.</strong> The action <code>providerRefuses</code> takes the request out of <code>inFlight</code>, so the provider can no longer execute it, and leaves <code>created</code> unchanged. The action <code>serviceReadsRefusal</code> returns the resource record to <code>Idle</code> only when the reply for the token in <code>counter</code> is a refusal. A new <code>serviceReserves</code> with a new token is then safe, because the refused request has no future effect. The refusal is accepted in <code>Unknown</code> as well, since a reply can arrive after the timeout. The refusal stays in <code>failed</code>, because the network can deliver it again. TLC reports <code>[ok]</code>, and the checker reaches <code>Created</code> on the second attempt (<code>counter == 2</code>).</p>
 <p><strong>Why <code>network.failed.contains(t)</code> is required.</strong> Replace the guard with the following, so that a timeout alone unlocks the resource record:</p>
 <pre><code class="language-quint">t == database.counter, database.phase == Unknown,
 </code></pre>
-<p>TLC then reports a violation:</p>
+<p>TLC then reports a violation with this sequence of events:</p>
 <ol>
 <li>reserve and send request 1</li>
 <li><code>timeoutFires</code></li>
@@ -343,7 +351,7 @@ action serviceReadsRefusal(t) = all {
 <li>reserve and send request 2</li>
 <li><code>providerCreates(2)</code> and <code>providerCreates(1)</code>: <code>created</code> is 2</li>
 </ol>
-<p>Request 1 was still in <code>inFlight</code> when the resource record returned to <code>Idle</code>.</p>
+<p>Request 1 was still in <code>inFlight</code> when the resource record returned to <code>Idle</code>, and the provider created two resources.</p>
 <p><strong>Why <code>t == database.counter</code> is required.</strong> After <code>serviceReadsRefusal(1)</code>, refusal 1 is still in <code>failed</code>. Without the token check, step 3 finds a run such as this one:</p>
 <ol>
 <li>reserve and send request 1, <code>providerRefuses(1)</code>, <code>serviceReadsRefusal(1)</code>: back to <code>Idle</code></li>
@@ -352,7 +360,7 @@ action serviceReadsRefusal(t) = all {
 <li>reserve and send request 3</li>
 <li><code>providerCreates(2)</code> and <code>providerCreates(3)</code>: <code>created</code> is 2</li>
 </ol>
-<p>The second delivery of refusal 1 unlocked the resource record for request 2, which the provider had not refused.</p>
+<p>The second delivery of refusal 1 unlocked the resource record for request 2, which the provider had not refused. The result is two resources.</p>
 <p><strong>About the phase check.</strong> After <code>serviceReadsRefusal(1)</code> the resource record is <code>Idle</code>, and <code>counter</code> is still 1. A second copy of refusal 1 then passes the token check, and the phase check is what rejects it. Without the phase check TLC still reports <code>[ok]</code>: the second copy would set <code>Idle</code> again and change nothing. The phase check states the rule of &quot;Leaving Busy and Unknown&quot; directly, and it protects states that this model does not reach. One test of the check <code>an old refusal unlocks nothing</code> starts from such a state: the resource record is <code>Created</code>, <code>counter</code> is 1, and refusal 1 is in <code>failed</code>. Only the phase check disables <code>serviceReadsRefusal(1)</code> there. The other test replays the run above and expects the second <code>serviceReadsRefusal(1)</code> to fail.</p>
 </details></section>
 
