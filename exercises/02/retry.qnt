@@ -1,4 +1,4 @@
-// Exercises 2.4 and 2.5: "on timeout, just try again".
+// Exercises 2.4 and 2.5: "if the create request times out, retry it".
 // Run: ./check 2.4   then   ./check 2.5
 module retry {
   type Phase = Idle | Busy | Unknown | Created
@@ -26,7 +26,7 @@ module retry {
     phase' = phase, waiting' = false, created' = created + 1,
   }
 
-  // 2.2: fix this action. Timeouts must still happen, so do not delete it.
+  // The timer of the service instance fires: no reply arrived in time.
   action timeoutFires = all {
     phase == Busy,
     phase' = Idle,
@@ -35,6 +35,6 @@ module retry {
 
   action step = any { serviceReserves, providerCreates, providerCreatesReplyLost, timeoutFires }
 
-  // 2.1: the provider must never hold two resources.
+  // 2.4: the provider must never hold two resources.
   invariant noDuplicateResource = true // TODO
 }
