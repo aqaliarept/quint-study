@@ -136,11 +136,11 @@
 
 
 <h2>APIs that do not support epochs</h2>
-<p><strong>Proposal.</strong> Many providers cannot compare tokens. A common workaround is a <dfn id="term-proxy">proxy</dfn>, a program between the service instances and the provider&#39;s API that checks the epoch and then forwards the call:</p>
+<p><strong>Problem.</strong> Many providers cannot compare tokens, so the provider cannot fence the requests of a zombie.</p>
+<p><strong>Solution 1: a proxy.</strong> A <dfn id="term-proxy">proxy</dfn> is a program between the service instances and the provider&#39;s API. It checks the epoch of each request and forwards only requests of the current leader:</p>
 <pre><code>if (lease.isValid(epoch)) { api.execute(request) }
 </code></pre>
-<p><strong>Problem.</strong> Between the check and the call, the proxy can pause and leadership can change. This is a <dfn id="term-time-of-check-to-time-of-use">time of check to time of use</dfn> (TOCTOU) race. Checking again just before sending makes the window smaller but never removes it.</p>
-<section class="exercise"><h3>Exercise 12.2: Split the check from the call</h3><p>The model in <code>exercises/12/toctou.qnt</code> has only the proxy, the provider&#39;s API and the current epoch.</p>
+<section class="exercise"><h3>Exercise 12.2: Test the proxy</h3><p>The model in <code>exercises/12/toctou.qnt</code> has only the proxy, the provider&#39;s API and the current epoch.</p>
 <div class="scroll"><table>
 <thead>
 <tr>
@@ -182,12 +182,14 @@
 </code></pre>
 <p><strong>Expected:</strong> <code>[ok] No violation found</code>.</p>
 </li>
-<li><p>Open <code>exercises/12/toctou.qnt</code> and split <code>proxyChecksAndForwards</code> into two actions, <code>proxyChecks(e)</code> and <code>proxyForwards(e)</code>. Use both in <code>step</code> in place of <code>proxyChecksAndForwards</code>.</p>
+<li><p>In a real proxy, <code>lease.isValid(epoch)</code> and <code>api.execute(request)</code> are two calls, and other things can happen between them. Open <code>exercises/12/toctou.qnt</code> and split <code>proxyChecksAndForwards</code> into two actions, <code>proxyChecks(e)</code> and <code>proxyForwards(e)</code>. Use both in <code>step</code> in place of <code>proxyChecksAndForwards</code>.</p>
 </li>
 <li><p>Run the same command again:</p>
 <pre><code class="language-bash">quint verify exercises/12/toctou.qnt --backend=tlc --invariant=noStaleEffect
 </code></pre>
-<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. The trace ends with a log in which a lower epoch follows a higher one, such as <code>[2, 1]</code>. If TLC still reports <code>[ok]</code>, the action <code>proxyForwards</code> checks the epoch again, or <code>step</code> still uses <code>proxyChecksAndForwards</code>.</p>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. If TLC still reports <code>[ok]</code>, the action <code>proxyForwards</code> checks the epoch again, or <code>step</code> still uses <code>proxyChecksAndForwards</code>.</p>
+</li>
+<li><p>Read the trace. What happens between the check of the request that arrives late and its call?</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 12.2
@@ -226,6 +228,7 @@ action step = {
 </code></pre>
 <p><strong>Idea.</strong> The action <code>proxyChecks</code> is the <code>lease.isValid(epoch)</code> call and <code>proxyForwards</code> is <code>api.execute(request)</code>. Between the two steps, any other action can run. The action <code>proxyForwards</code> does not check <code>e == coordination.active</code> again, because the provider has no epoch to compare.</p>
 <p><strong>What TLC finds.</strong> Before the split, TLC reports <code>[ok]</code>. After the split it reports <code>[violation]</code>. One failing sequence that TLC prints is <code>proxyChecks(1)</code>, <code>leaderChanges</code>, <code>proxyChecks(2)</code>, <code>proxyForwards(2)</code>, <code>proxyForwards(1)</code>. The request from epoch 1 passed its check while epoch 1 was active and reaches the provider after a request from epoch 2. The log is <code>[2, 1]</code>. Other runs print a similar sequence with a second <code>leaderChanges</code>, for example with the log <code>[3, 1]</code>.</p>
+<p><strong>What happens between the check and the call.</strong> Leadership changes. The check was true when it ran and is false when the call runs. This is a <dfn id="term-time-of-check-to-time-of-use">time of check to time of use</dfn> (TOCTOU) race. In the atomic model of step 1 nothing can happen between them, so the race is hidden, as the atomic network call was in lesson 6.</p>
 <p><strong>Why another check does not help.</strong> A second <code>proxyChecks</code> just before <code>proxyForwards</code> is a separate step as well, so <code>leaderChanges</code> can still run between it and <code>proxyForwards</code>. The race is removed only if the receiver checks the epoch in the same step as the effect, as in 12.1, or if no new epoch can start while a checked request is still pending.</p>
 </details></section>
 
