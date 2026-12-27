@@ -1,6 +1,6 @@
-// Exercise 17.1: the gatekeeper's decision as a pure function.
+// Exercise 17.3: the gatekeeper's decision as a pure function.
 // This module has no variables: it only decides. The module gate in gate.qnt
-// holds the state and calls answer. Run: ./check 17.1
+// holds the state and calls answer. Run: ./check 17.3
 module logic {
   type Phase = Idle | Busy
   type ResourceRecord = { epoch: int, counter: int, phase: Phase }
@@ -8,7 +8,7 @@ module logic {
   // What the database answers to "may I send a request?"
   type Answer = StaleLeader | NotActivated | RecordBusy | Granted(int)
 
-  // 17.1: compare the epoch of the service instance that asks with the resource record.
+  // 17.3: compare the epoch of the service instance that asks with the resource record.
   //   older than the resource record  -> StaleLeader
   //   newer than the resource record  -> NotActivated
   //   equal, resource record not Idle -> RecordBusy
