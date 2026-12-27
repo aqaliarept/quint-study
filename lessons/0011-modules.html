@@ -70,7 +70,7 @@
 </code></pre>
 <p>In the action <code>load</code>, both components act in the same step: the depot hands the parcel over, and the van takes it. Either of them can block the step, because <code>all</code> needs every part to be true.</p>
 <h2>A module with variables, imported once</h2>
-<p>You might want the courier to look at the depot directly, by importing it. Unfortunately a module with variables must be imported along one path only.</p>
+<p><strong>Can the courier import the depot to read its stock?</strong> Only if no other module imports the depot as well: a module with variables must be imported along one path only.</p>
 <aside class="example"><p class="example-title">Example: The depot imported along two paths</p><p>Suppose the courier also imports the depot to read <code>D::stock</code>, and the system imports both. Here is what each command does:</p>
 <ul>
 <li><p>The command <code>quint typecheck</code> accepts the model.</p>
