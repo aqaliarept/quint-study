@@ -217,7 +217,10 @@ action timeoutFires = all {
 </code></pre>
 <p><strong>Expected:</strong> either <code>[ok] No violation found</code>, or <code>[violation] Found an issue</code> with a counterexample.</p>
 </li>
-<li><p>Check <code>effectBudget</code> with the same step:</p>
+<li><p>Check <code>effectBudget</code>. First run it without <code>--step</code>:</p>
+<pre><code class="language-bash">quint verify exercises/19/protocol.qnt --backend=tlc --invariant=effectBudget
+</code></pre>
+<p><strong>Expected:</strong> <code>[ok] No violation found</code>. Then check it with the same step as in step 3:</p>
 <pre><code class="language-bash">quint verify exercises/19/protocol.qnt --backend=tlc \
   --step=resetStep --invariant=effectBudget
 </code></pre>
@@ -350,7 +353,7 @@ action operatorResets = all {
 <li><p>Run the monitor with the operator&#39;s reset:</p>
 <pre><code class="language-bash">quint verify exercises/19/monitor.qnt --backend=tlc --invariant=leavesUnknownOnlyOnFailure --step=resetStep
 </code></pre>
-<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. TLC labels every step of the monitor <code>resetStep</code>, so look at the last state. There, the phase in <code>prevDatabase</code> is <code>Unknown</code>, the phase in <code>P_database</code> is <code>Idle</code>, and the field <code>failed</code> of <code>prevNetwork</code> is empty.</p>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code>. TLC labels every step of the monitor <code>resetStep</code>, so look at the last state. There, the phase in <code>prevDatabase</code> is <code>Unknown</code>, the phase in <code>P_database</code> is <code>Idle</code> (TLC prints <code>P::database</code> as <code>P_database</code>), and the field <code>failed</code> of <code>prevNetwork</code> is empty.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 19.3

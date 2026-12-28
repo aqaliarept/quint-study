@@ -217,7 +217,7 @@
 <tr>
 <td>idempotency key (this lesson)</td>
 <td>derived from the business operation: the resource, not the attempt or the epoch</td>
-<td>sent to the provider</td>
+<td>derived, so not stored itself; the resource record keeps the time of the first send and the request parameters; the provider remembers the key</td>
 <td>the provider: same key, same operation, one effect</td>
 </tr>
 <tr>
@@ -333,7 +333,7 @@ action step = any {
 <p>An idempotency key is a strong guarantee, but only within the limits the provider sets. Before you rely on it, check these details of the provider&#39;s contract:</p>
 <ul>
 <li>Keys may be stored only for a limited time, or only within one region or zone. For EC2 instances, the <a href="https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/">Amazon Builders&#39; Library</a> describes the time as &quot;the lifetime of the resource, plus an interval&quot;, without giving the length of the interval. While the instance exists, a retry with the key creates nothing new; the risk is a retry that arrives after the instance was terminated, as in exercise 2.3. A request that arrives after that window creates a new resource. So store the time of the first send with the key, and retry only while the provider surely still remembers the key. After that, treat the provider as one that offers nothing: stay in <code>Unknown</code> and wait for evidence (lesson 21). And the service must also stop late requests itself: with the resource record, which shows that the work is done, and, for a request that is already on its way, with the gateway of lesson 18.</li>
-<li>EC2 rejects a repeated token with <a href="https://docs.aws.amazon.com/AWSEC2/latest/APIReference/Run_Instance_Idempotency.html">different parameters</a>. Store the parameters with the key instead of recomputing them.</li>
+<li>EC2 rejects a repeated token with <a href="https://docs.aws.amazon.com/AWSEC2/latest/APIReference/Run_Instance_Idempotency.html">different parameters</a>. Store the parameters in the resource record instead of recomputing them.</li>
 <li>A key deduplicates <strong>one operation</strong>. It does not order two <em>different</em> operations that conflict, such as &quot;resize to 4&quot; and &quot;resize to 8&quot;.</li>
 </ul>
 <h2>So what should you do?</h2>

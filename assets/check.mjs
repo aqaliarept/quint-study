@@ -251,12 +251,12 @@ const X = {
     tests('serviceActivates registers the epoch and keeps a running request', 'run aTest = init.then(instanceRequestsLease(1)).then(serviceActivates(1)).then(serviceReadsAfterActivation(1)).then(serviceRequestsToken(1)).then(leaseExpires).then(instanceRequestsLease(2)).then(serviceActivates(2)).expect(database.record == { epoch: 2, counter: 1, phase: Busy })'),
     tests('serviceActivates never goes backwards', 'run aTest = init.then(instanceRequestsLease(1)).then(leaseExpires).then(instanceRequestsLease(2)).then(serviceActivates(2)).then(serviceActivates(1).fail())'),
     tests('grantInGap is precise', 'run aTest = init.then(instanceRequestsLease(1)).then(serviceActivates(1)).then(serviceReadsAfterActivation(1)).then(leaseExpires).then(instanceRequestsLease(2)).expect(not(grantInGap)).then(serviceRequestsToken(1)).expect(grantInGap)\n run bTest = init.then(instanceRequestsLease(1)).then(serviceActivates(1)).then(serviceReadsAfterActivation(1)).then(serviceRequestsToken(1)).then(leaseExpires).then(instanceRequestsLease(2)).expect(not(grantInGap)).then(serviceActivates(2)).then(serviceReadsAfterActivation(2)).then(requestCompletes).then(serviceRequestsToken(2)).expect(not(grantInGap))'),
-    reach('step 4: random traces search for grantInGap', 'grantInGap', { afterPass: true }),
+    reach('step 3: random traces search for grantInGap', 'grantInGap', { afterPass: true }),
     tlc('onlyIssuedEpochs holds in every state', ['--invariant=onlyIssuedEpochs']),
-    tlc('step 5: TLC run of noGrantOnStaleRead and noStaleGrant', ['--invariant=noGrantOnStaleRead and noStaleGrant'], { afterPass: true }),
-    broken('step 6: random traces of onlyIssuedEpochs with selfPromoteStep', 'onlyIssuedEpochs', { step: 'selfPromoteStep', afterPass: true }),
+    tlc('step 4: TLC run of noGrantOnStaleRead and noStaleGrant', ['--invariant=noGrantOnStaleRead and noStaleGrant'], { afterPass: true }),
+    broken('step 5: random traces of onlyIssuedEpochs with selfPromoteStep', 'onlyIssuedEpochs', { step: 'selfPromoteStep', afterPass: true }),
     tlc('one holder per epoch with the coordination service alone', ['--invariant=epochHasOneHolder']),
-    tlc('step 6: TLC run of epochHasOneHolder with selfPromoteStep', ['--invariant=epochHasOneHolder', '--step=selfPromoteStep'], { expect: 'violation', afterPass: true }) ] },
+    tlc('step 5: TLC run of epochHasOneHolder with selfPromoteStep', ['--invariant=epochHasOneHolder', '--step=selfPromoteStep'], { expect: 'violation', afterPass: true }) ] },
   '17.5': { file: '17/gate.qnt', checks: [
     tests('serviceReads works before the activation, serviceReadsAfterActivation does not', 'run aTest = init.then(instanceRequestsLease(1)).then(serviceReads(1)).expect(instances.get(1).readEpoch == 1)\n run bTest = init.then(instanceRequestsLease(1)).then(serviceReadsAfterActivation(1).fail())'),
     tlc('TLC checks noGrantOnStaleRead with reads at any time', ['--invariant=noGrantOnStaleRead', '--step=readAnyTimeStep'], { expect: 'violation', afterPass: true }),
@@ -317,7 +317,7 @@ const X = {
   '23.1': { file: '23/idempotent.qnt', checks: [
     tests('serviceRetries re-sends and counts', 'run aTest = init.then(serviceSends).then(timeoutFires).then(serviceRetries).expect(database.phase == Busy and database.attempt == 2 and network.inFlight.contains(key))\n run bTest = init.then(serviceSends).then(serviceRetries.fail())'),
     reach('automatic recovery after a timeout', 'database.phase == Created and database.attempt > 1'),
-    reach('recovery by a different leader generation', 'database.phase == Created and database.epoch > 1 and database.attempt > 1') ] },
+    reach('recovery by a different leader epoch', 'database.phase == Created and database.epoch > 1 and database.attempt > 1') ] },
   '23.2': { file: '23/idempotent.qnt', checks: [
     tests('the key is stable across attempts and epochs', 'run aTest = init.expect(keyFor("a", 1, 1) == keyFor("a", 2, 3))'),
     tests('different operations get different keys', 'run aTest = init.expect(keyFor("a", 1, 1) != keyFor("b", 1, 1))'),

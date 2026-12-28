@@ -60,7 +60,7 @@
 <li><p>Run random traces on the configuration with 4 nodes:</p>
 <pre><code class="language-bash">quint run exercises/14/needle.qnt --main=needle4 --invariant=clusterSurvives
 </code></pre>
-<p><strong>Expected:</strong> <code>[violation] Found an issue</code> with <code>❌ clusterSurvives</code>. The trace ends in a state with <code>todo: Set()</code> and <code>fragile: true</code>.</p>
+<p><strong>Expected:</strong> <code>[violation] Found an issue</code> with <code>❌ clusterSurvives</code>. The trace ends in a state with <code>needle4::needle::todo: Set()</code> and <code>needle4::needle::fragile: true</code>; as in lesson 13, the modules a variable comes from are printed in front of its name.</p>
 </li>
 <li><p>Run random traces on the configuration with 10 nodes:</p>
 <pre><code class="language-bash">quint run exercises/14/needle.qnt --main=needle10 --invariant=clusterSurvives

@@ -80,7 +80,7 @@
 <td>a request that stays in <code>inFlight</code> (this lesson)</td>
 </tr>
 </tbody></table></div>
-<p><strong>Why a lost reply has an action and a lost request has none.</strong> A request that stays in <code>inFlight</code> covers both cases: a trace in which <code>providerCreates</code> never runs for it is a lost request, and a trace in which it runs late is a delayed one. Removing the request would only take away the late effect, which is the dangerous case, so we keep it. A reply that stays in <code>ok</code> stays readable in every later state. The action <code>replyLost</code> removes it, so the model also has states in which the reply is gone for good and no service instance can ever learn the outcome. The resource record must stay safe in those states without any reply, and the exercises below reach them.</p>
+<p><strong>Why a lost reply has an action and a lost request has none.</strong> An action that removes a request from <code>inFlight</code> would lead to a state that <code>serviceCrashesBeforeSend</code> already reaches: the resource record in <code>Busy</code> and no request under way. So a lost request needs no action of its own, and a request that stays in <code>inFlight</code> covers the lost and the late case: a trace in which <code>providerCreates</code> never runs for it is a lost request, and a trace in which it runs late is a delayed one. A lost reply leads to a state that no other action reaches: the resource exists, and no reply is left to read. Lesson 4 modelled a lost reply the same way as a lost request, as a trace in which the reply is never read; here we want the state without the reply. The resource record must stay safe in such a state without any reply, so the model must contain it, and the action <code>replyLost</code> puts it there.</p>
 <p>In the exercises of this lesson we use these faults:</p>
 <div class="scroll"><table>
 <thead>
@@ -246,22 +246,26 @@ action timeoutFires = all {
 <th>Fault</th>
 <th>What it destroys</th>
 <th>What the action does</th>
+<th>What the service instances learn</th>
 </tr>
 </thead>
 <tbody><tr>
 <td><code>serviceCrashesBeforeSend</code></td>
 <td>the memory of the service instance, so the token in <code>ready</code></td>
 <td>removes <code>t</code> from <code>ready</code></td>
+<td>nothing; a new service instance finds <code>Busy</code></td>
 </tr>
 <tr>
 <td><code>replyLost</code></td>
 <td>the reply in the network or in the memory of the service instance</td>
 <td>removes <code>t</code> from <code>ok</code> and <code>failed</code></td>
+<td>nothing</td>
 </tr>
 <tr>
 <td><code>timeoutFires</code></td>
 <td>nothing; the provider may still work on the request. It also stands for a new service instance that finds <code>Busy</code> after a crash</td>
 <td>sets the phase to <code>Unknown</code>, because the service instances no longer know the outcome</td>
+<td>only that no reply came in time</td>
 </tr>
 </tbody></table></div>
 <p>The values <code>phase</code> and <code>counter</code> are the resource record in the database, which survives a crash. The values <code>inFlight</code> and <code>created</code> are in the network and at the provider, which a fault in a service instance cannot change.</p>
@@ -304,10 +308,10 @@ action timeoutFires = all {
 </code></pre>
 <p><strong>Expected:</strong> <code>[violation] Found an issue</code> and a counterexample. Read it from the last state backwards: which step would the deleted condition have blocked, and which request was still under way at that step? Put the condition back before you continue.</p>
 </li>
-<li><p>Check that the resource record can still reach <code>Created</code>:</p>
-<pre><code class="language-bash">quint verify exercises/07/faults.qnt --backend=tlc --observation=provisioned
+<li><p>Check that a second attempt can still reach <code>Created</code>. The first attempt reached it already in exercise 7.1, so the observation asks for the token 2:</p>
+<pre><code class="language-bash">quint verify exercises/07/faults.qnt --backend=tlc --observation=&#39;database.phase == Created and database.counter == 2&#39;
 </code></pre>
-<p><strong>Expected:</strong> <code>[observed] Observed provisioned, which stopped the run</code>, with a trace that ends in a state where the phase is <code>Created</code>.</p>
+<p><strong>Expected:</strong> <code>[observed] Observed database.phase == Created and database.counter == 2, which stopped the run</code>, with a trace that ends in a state where the phase is <code>Created</code> and <code>counter</code> is 2. Without your two actions, TLC reports <code>[not observed]</code>.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 7.2

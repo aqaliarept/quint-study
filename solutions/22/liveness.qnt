@@ -14,7 +14,7 @@ module liveness {
   // `progress` is what the service instances do on their own: reserve, and let their timer fire.
   action progress = any { serviceReserves, timeoutFires }
   action step = any { serviceReserves, serviceReadsSuccess, timeoutFires, stutter }
-  // Step 5 of exercise 22.1: the same model with the timer, which is also a step of the service.
+  // Step 4 of exercise 22.1: the same model with the timer, which is also a step of the service.
   action withTimer = any { progress, timerResets }
   action timerStep = any { step, timerResets }
 
@@ -32,6 +32,6 @@ module liveness {
   //     Pattern: always(p implies always(p))
   temporal createdIsFinal = always(phase == Created implies always(phase == Created))
 
-  // Given, for step 5: the goal of (b), with weak fairness of the timer as well.
+  // Given, for step 4: the goal of (b), with weak fairness of the timer as well.
   temporal hopefulWithTimer = withTimer.weakFair(phase) implies eventually(phase == Created)
 }

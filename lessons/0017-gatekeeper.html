@@ -111,7 +111,7 @@
 </tr>
 <tr>
 <td><code>serviceSelfPromotes(p)</code></td>
-<td>service instance <code>p</code> gives itself the next epoch (exercise 17.4, step 6)</td>
+<td>service instance <code>p</code> gives itself the next epoch (exercise 17.4, step 5)</td>
 </tr>
 <tr>
 <td><code>counterOnlyStep</code>, <code>lastSeenStep</code>, <code>step</code>, <code>selfPromoteStep</code>, <code>readAnyTimeStep</code></td>
@@ -328,11 +328,6 @@ quint verify exercises/17/gate.qnt --backend=tlc --invariant=noStaleGrant --step
 <li>the invariant <code>onlyIssuedEpochs</code>: the resource record never holds an epoch that the coordination service has not issued.</li>
 </ul>
 </li>
-<li><p>Run the checks:</p>
-<pre><code class="language-bash">./check 17.4
-</code></pre>
-<p><strong>Expected:</strong> <code>All checks pass.</code></p>
-</li>
 <li><p>Check the invariants <code>onlyIssuedEpochs</code> and <code>epochHasOneHolder</code> with the normal step, both in one run:</p>
 <pre><code class="language-bash">quint verify exercises/17/gate.qnt --backend=tlc --invariant=&#39;onlyIssuedEpochs and epochHasOneHolder&#39;
 </code></pre>
@@ -353,6 +348,11 @@ quint verify exercises/17/gate.qnt --backend=tlc --invariant=noStaleGrant --step
 quint verify exercises/17/gate.qnt --backend=tlc --invariant=epochHasOneHolder --step=selfPromoteStep
 </code></pre>
 <p><strong>Expected:</strong> for each command, either <code>[ok] No violation found</code>, or <code>[violation] Found an issue</code> with a counterexample. If TLC prints a counterexample, compare the epoch of the resource record and the epochs of the service instances in the last state with the newest epoch that the coordination service has issued.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 17.4
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
 </li>
 </ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>

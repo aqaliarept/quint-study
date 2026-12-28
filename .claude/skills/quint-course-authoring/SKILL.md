@@ -217,7 +217,7 @@ one sentence where it changes.
 | token (`counter` value) | database, when it grants a request | resource record | database: a reply counts only if its token equals `counter` |
 | `request_id` (lesson 20) | the service instance, before it commits | resource record, next to `counter` | service instance: re-reads its own reservation after a lost commit reply |
 | name of the service instance (lesson 20) | the service instance (e.g. the name of its StatefulSet pod, which a replacement pod keeps) | resource record, with the reservation | operators and other service instances: who holds the reservation; survives a restart |
-| idempotency key (lesson 23) | derived from the business operation (resource, not attempt or epoch), plus a decision number after a definitive refusal | sent to the provider | provider: same key, same operation, one effect, only while the provider still remembers the key |
+| idempotency key (lesson 23) | derived from the business operation (resource, not attempt or epoch), plus a decision number after a definitive refusal | derived, so not stored itself; the resource record keeps the time of the first send and the request parameters; sent to the provider, which remembers it | provider: same key, same operation, one effect, only while the provider still remembers the key |
 | decision number (exercise 23.2) | the database, when the record returns to `Idle` after a definitive refusal | resource record | goes into the idempotency key; unlike `attempt` it does not grow on a retry from `Unknown` |
 
 **What the epoch buys beyond `Busy`.** `Busy` lets at most one request run at a time, but it does
