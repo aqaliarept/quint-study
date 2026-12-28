@@ -8,3 +8,24 @@ node = "20"
 # sidestepping the npm postinstall / native-binary dance that breaks
 # `npm:@anthropic-ai/claude-code` under mise.
 claude = "latest"
+
+# Quint layout rules (see CLAUDE.md): one item per line in all/any, one field per line in records.
+[tasks.fmt]
+description = "Format the course's Quint code (models and lesson code blocks)"
+run = "node course-src/tools/qfmt.mjs course-src/models course-src/site"
+
+[tasks.lint]
+description = "Check the Quint layout of the sources and solutions"
+run = "node course-src/tools/qfmt.mjs --check course-src solutions"
+
+[tasks.hooks]
+description = "Install the git pre-commit hook that runs `mise run pre-commit`"
+run = "mise generate git-pre-commit --write --task=pre-commit"
+
+[tasks.pre-commit]
+description = "Run by the git hook: no ignored files, starters match their models, Quint layout"
+run = "node course-src/tools/precommit.mjs"
+
+# `mise install` (a fresh clone, or the dev container's post-create.sh) also installs the git pre-commit hook.
+[hooks]
+postinstall = "mise run hooks"

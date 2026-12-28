@@ -40,7 +40,10 @@ module lease {
 
   action step = {
     nondet p = ServiceInstances.oneOf()
-    any { instanceRequestsLease(p), leaseExpires }
+    any {
+      instanceRequestsLease(p),
+      leaseExpires,
+    }
   }
 
   // A zombie: a service instance that believes it is the leader, but does not hold the lease.

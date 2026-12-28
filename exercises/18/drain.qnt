@@ -80,7 +80,8 @@ module drain {
   }
 
   action gatewayFreezes = all {
-    gateway.mode == Open, gateway.active < 3,
+    gateway.mode == Open,
+    gateway.active < 3,
     gateway' = {
       ...gateway,
       mode: Frozen,
@@ -113,12 +114,19 @@ module drain {
   action step = {
     nondet e = Epochs.oneOf()
     any {
-      gatewayAdmits(e), providerExecutes(e), gatewayConfirms(e), replyLost(e),
-      gatewayFreezes, gatewayActivates,
+      gatewayAdmits(e),
+      providerExecutes(e),
+      gatewayConfirms(e),
+      replyLost(e),
+      gatewayFreezes,
+      gatewayActivates,
       stutter,
     }
   }
-  action impatientStep = any { step, gatewayActivatesAfterTimeout }
+  action impatientStep = any {
+    step,
+    gatewayActivatesAfterTimeout,
+  }
 
   invariant noStaleEffect =
     provider.log.indices().forall(i => provider.log.indices().forall(j =>

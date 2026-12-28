@@ -25,7 +25,10 @@ module direct {
     created' = created,
   }
 
-  action step = any { serviceCallsProvider, serviceRestarts }
+  action step = any {
+    serviceCallsProvider,
+    serviceRestarts,
+  }
 
   // The resource is never created twice.
 //S

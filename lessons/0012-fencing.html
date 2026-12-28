@@ -111,7 +111,11 @@
 <p>In <code>fencing.qnt</code>, the action <code>serviceWrites(p)</code> reads the epoch that service instance <code>p</code> was given with its lease and passes it to the storage:</p>
 <pre><code class="language-quint">action serviceWrites(p: int): bool = {
   val e = L::instances.get(p).localEpoch
-  all { e &gt; 0, S::storageAccepts(e), L::stutter }
+  all {
+    e &gt; 0,
+    S::storageAccepts(e),
+    L::stutter,
+  }
 }
 </code></pre>
 <p>The guard <code>storage.log.length() &lt; 4</code> in <code>storageAccepts</code> allows at most 4 writes, so the model has finitely many states.</p>
@@ -255,13 +259,15 @@
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action proxyChecks(e) = all {
-  e == coordination.leaseEpoch, provider.log.length() &lt; 4,
+  e == coordination.leaseEpoch,
+  provider.log.length() &lt; 4,
   coordination&#39; = coordination,
   proxy&#39; = { checked: proxy.checked.union(Set(e)) },
   provider&#39; = provider,
 }
 action proxyForwards(e) = all {
-  proxy.checked.contains(e), provider.log.length() &lt; 4,
+  proxy.checked.contains(e),
+  provider.log.length() &lt; 4,
   coordination&#39; = coordination,
   proxy&#39; = { checked: proxy.checked.exclude(Set(e)) },
   provider&#39; = { log: provider.log.append(e) },

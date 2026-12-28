@@ -151,7 +151,9 @@ action serviceSends(t) = all {
 }
 
 action serviceReadsSuccess(t) = all {
-  t == database.counter, network.ok.contains(t), database.phase.in(Set(Busy, Unknown)),
+  t == database.counter,
+  network.ok.contains(t),
+  database.phase.in(Set(Busy, Unknown)),
   coordination&#39; = coordination,
   database&#39; = {
     ...database,
@@ -301,8 +303,17 @@ action operatorResets = all {
 <pre><code class="language-quint">module monitor {
   import protocol as P from &quot;./protocol&quot;
 
-  var prevDatabase: { phase: P::Phase, counter: int, epoch: int, grantEpoch: int }
-  var prevNetwork: { inFlight: Set[int], ok: Set[int], failed: Set[int] }
+  var prevDatabase: {
+    phase: P::Phase,
+    counter: int,
+    epoch: int,
+    grantEpoch: int,
+  }
+  var prevNetwork: {
+    inFlight: Set[int],
+    ok: Set[int],
+    failed: Set[int],
+  }
 
   action init = all {
     P::init,

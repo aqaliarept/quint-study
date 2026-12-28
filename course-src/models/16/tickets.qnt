@@ -47,7 +47,11 @@ module tickets {
       | _ => s' = { ...s, last: r }
     }
 //T
-    s' = { ...s, last: r } // TODO: a Ticket must also record the sale
+    // TODO: a Ticket must also record the sale
+    s' = {
+      ...s,
+      last: r,
+    }
 //E
   }
 

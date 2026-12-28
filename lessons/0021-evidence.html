@@ -142,7 +142,8 @@
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action operatorSeesQuietProvider = all {
-  database.phase == Unknown, provider.inFlight == 0,
+  database.phase == Unknown,
+  provider.inFlight == 0,
   operator.instanceGone,
   database&#39; = database,
   service&#39; = service,
@@ -154,8 +155,10 @@
 }
 
 action operatorResetsCarefully = all {
-  database.phase == Unknown, provider.created == 0,
-  operator.instanceGone, operator.apiQuiet,
+  database.phase == Unknown,
+  provider.created == 0,
+  operator.instanceGone,
+  operator.apiQuiet,
   database&#39; = {
     ...database,
     phase: Idle,

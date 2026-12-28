@@ -186,7 +186,9 @@
 
 <pre><code class="language-quint">action gatewayAdmits(e) = all {
   provider.log.length() &lt; 4,
-  gateway.mode == Open, e == gateway.active, not(gateway.pending.contains(e)),
+  gateway.mode == Open,
+  e == gateway.active,
+  not(gateway.pending.contains(e)),
   gateway&#39; = {
     ...gateway,
     pending: gateway.pending.union(Set(e)),
@@ -199,7 +201,8 @@
 }
 
 action gatewayActivates = all {
-  gateway.mode == Frozen, gateway.pending == Set(),
+  gateway.mode == Frozen,
+  gateway.pending == Set(),
   gateway&#39; = {
     ...gateway,
     mode: Open,

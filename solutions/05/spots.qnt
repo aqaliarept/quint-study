@@ -29,7 +29,11 @@ module spots {
     free' = free.union(Set(1)),
   }
 
-  action step = any { parkIn1, parkIn2, leave1 }
+  action step = any {
+    parkIn1,
+    parkIn2,
+    leave1,
+  }
 
   // 5.1: no spot is free and taken at the same time (use intersect).
   invariant noSpotTwice = free.intersect(taken) == Set()

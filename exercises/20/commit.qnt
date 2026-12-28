@@ -36,7 +36,8 @@ module commit {
 
   // The database commits, and service instance p hears about it.
   action commitAcknowledged(p) = all {
-    memoryOf(p) == Asked, database.record == 0,
+    memoryOf(p) == Asked,
+    database.record == 0,
     database' = { record: p },
     instances' = remember(p, MaySend),
     service' = service,
@@ -45,7 +46,8 @@ module commit {
   }
   // The database commits, but the acknowledgement is lost.
   action commitAckLost(p) = all {
-    memoryOf(p) == Asked, database.record == 0,
+    memoryOf(p) == Asked,
+    database.record == 0,
     database' = { record: p },
     instances' = remember(p, Unsure),
     service' = service,
@@ -56,7 +58,8 @@ module commit {
   // breaks before the commit, and the database rolls back. To service instance p this looks
   // the same as commitAckLost.
   action commitNeverHappened(p) = all {
-    memoryOf(p) == Asked, database.record == 0,
+    memoryOf(p) == Asked,
+    database.record == 0,
     database' = database,
     instances' = remember(p, Unsure),
     service' = service,
@@ -64,7 +67,8 @@ module commit {
     provider' = provider,
   }
   action commitRefused(p) = all {
-    memoryOf(p) == Asked, database.record != 0,
+    memoryOf(p) == Asked,
+    database.record != 0,
     database' = database,
     instances' = remember(p, Nothing),
     service' = service,
@@ -96,7 +100,8 @@ module commit {
   // Bound: at most 2 requests are ever sent, so TLC finishes even when an
   // step sends again and again. A duplicate needs only 2.
   action serviceSends(p) = all {
-    memoryOf(p) == MaySend, service.sent < 2,
+    memoryOf(p) == MaySend,
+    service.sent < 2,
     database' = database,
     instances' = remember(p, Sent),
     service' = { sent: service.sent + 1 },
@@ -123,9 +128,16 @@ module commit {
   action step = {
     nondet p = ServiceInstances.oneOf()
     any {
-      serviceCommits(p), commitAcknowledged(p), commitAckLost(p), commitNeverHappened(p),
-      commitRefused(p), serviceFindsOwnRecord(p), serviceFindsOtherRecord(p), serviceSends(p),
-      providerCreates, serviceRestarts(p),
+      serviceCommits(p),
+      commitAcknowledged(p),
+      commitAckLost(p),
+      commitNeverHappened(p),
+      commitRefused(p),
+      serviceFindsOwnRecord(p),
+      serviceFindsOtherRecord(p),
+      serviceSends(p),
+      providerCreates,
+      serviceRestarts(p),
       all {
         database' = database,
         instances' = instances,
@@ -138,25 +150,33 @@ module commit {
 
   // Sending with the returned number: "RETURNING gave me a number, so I can send."
   action serviceSendsWhileUnsure(p) = all {
-    memoryOf(p) == Unsure, service.sent < 2,
+    memoryOf(p) == Unsure,
+    service.sent < 2,
     database' = database,
     instances' = remember(p, Sent),
     service' = { sent: service.sent + 1 },
     network' = { inFlight: network.inFlight + 1 },
     provider' = provider,
   }
-  action unsureSendStep = { nondet p = ServiceInstances.oneOf() any { step, serviceSendsWhileUnsure(p) } }
+  action unsureSendStep = { nondet p = ServiceInstances.oneOf() any {
+    step,
+    serviceSendsWhileUnsure(p),
+  } }
 
   // After a restart: "the resource record is mine, so I carry on."
   action serviceResumesAfterRestart(p) = all {
-    memoryOf(p) == Restarted, database.record == p,
+    memoryOf(p) == Restarted,
+    database.record == p,
     database' = database,
     instances' = remember(p, MaySend),
     service' = service,
     network' = network,
     provider' = provider,
   }
-  action resumeStep = { nondet p = ServiceInstances.oneOf() any { step, serviceResumesAfterRestart(p) } }
+  action resumeStep = { nondet p = ServiceInstances.oneOf() any {
+    step,
+    serviceResumesAfterRestart(p),
+  } }
 
   // Permissions not yet used (MaySend), requests in flight and resources that exist: never more than one.
   def grants = ServiceInstances.filter(p => memoryOf(p) == MaySend).size()

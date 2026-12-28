@@ -9,12 +9,22 @@ module protocol {
 
   var coordination: { leaseOwner: int }                                // the lease (0 means nobody)
   // The resource record. grantEpoch: the epoch of the service instance that got the current token.
-  var database: { phase: Phase, counter: int, epoch: int, grantEpoch: int }
+  var database: {
+    phase: Phase,
+    counter: int,
+    epoch: int,
+    grantEpoch: int,
+  }
   var instances: int -> { localEpoch: int }                            // the epoch each service instance acquired the lease with
   // The tokens that the database issued and no service instance has sent yet.
   // The tokens are shared: any service instance can send any of them.
   var service: { ready: Set[int] }
-  var network: { inFlight: Set[int], ok: Set[int], failed: Set[int] }  // requests and replies, by token
+  // requests and replies, by token
+  var network: {
+    inFlight: Set[int],
+    ok: Set[int],
+    failed: Set[int],
+  }
   var provider: { created: int }   // the outside world: no action may use this in a guard
 
   action init = all {
@@ -181,9 +191,17 @@ module protocol {
     nondet p = ServiceInstances.oneOf()
     nondet t = Tokens.oneOf()
     any {
-      instanceRequestsLease(p), leaseExpires, serviceReserves(p), serviceSends(t),
-      providerCreates(t), providerRefuses(t), serviceReadsSuccess(t), serviceReadsRefusal(t),
-      serviceCrashesBeforeSend(t), replyLost(t), timeoutFires,
+      instanceRequestsLease(p),
+      leaseExpires,
+      serviceReserves(p),
+      serviceSends(t),
+      providerCreates(t),
+      providerRefuses(t),
+      serviceReadsSuccess(t),
+      serviceReadsRefusal(t),
+      serviceCrashesBeforeSend(t),
+      replyLost(t),
+      timeoutFires,
       all {
         coordination' = coordination,
         database' = database,
@@ -217,5 +235,8 @@ module protocol {
     network' = network,
     provider' = provider,
   }
-  action resetStep = any { step, operatorResets }
+  action resetStep = any {
+    step,
+    operatorResets,
+  }
 }

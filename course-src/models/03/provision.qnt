@@ -9,11 +9,17 @@ module provision {
   var attempts: int
   var created: int
 
-  action init = all { phase' = Idle, attempts' = 0, created' = 0 }
+  action init = all {
+    phase' = Idle,
+    attempts' = 0,
+    created' = 0,
+  }
 
   action serviceReserves = all {
     phase == Idle,
-    phase' = Busy, attempts' = attempts + 1, created' = created,
+    phase' = Busy,
+    attempts' = attempts + 1,
+    created' = created,
   }
 
   action providerCreates = all {
@@ -23,10 +29,15 @@ module provision {
 //T
     attempts == 0,
 //E
-    phase' = Created, attempts' = attempts, created' = created + 1,
+    phase' = Created,
+    attempts' = attempts,
+    created' = created + 1,
   }
 
-  action step = any { serviceReserves, providerCreates }
+  action step = any {
+    serviceReserves,
+    providerCreates,
+  }
 
   invariant noDuplicateResource = created <= 1
 

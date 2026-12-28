@@ -227,21 +227,31 @@ module p2v2 {
 import courier(VanSize = 3) as truck from &quot;./courier&quot;
 
 action init = all {
-  D::init, bike::init, truck::init,
+  D::init,
+  bike::init,
+  truck::init,
 }
 
 action toBike(p: int): bool = all {
-  D::hand(p), bike::take(p), truck::stutter,
+  D::hand(p),
+  bike::take(p),
+  truck::stutter,
 }
 action toTruck(p: int): bool = all {
-  D::hand(p), truck::take(p), bike::stutter,
+  D::hand(p),
+  truck::take(p),
+  bike::stutter,
 }
 
 action bikeDelivers(p: int): bool = all {
-  bike::deliver(p), truck::stutter, D::stutter,
+  bike::deliver(p),
+  truck::stutter,
+  D::stutter,
 }
 action truckDelivers(p: int): bool = all {
-  truck::deliver(p), bike::stutter, D::stutter,
+  truck::deliver(p),
+  bike::stutter,
+  D::stutter,
 }
 
 val onBike = bike::van

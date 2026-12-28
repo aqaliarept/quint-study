@@ -82,10 +82,24 @@ quint -r f.qnt::moduleName                     # REPL
 </tr>
 </tbody></table></div>
 <h2>Actions</h2>
-<pre><code class="language-quint">all { g1, g2, database&#39; = ..., network&#39; = ... }   // all must succeed; every variable is assigned
-any { a, b }                                      // one of them happens
+<pre><code class="language-quint">// all must succeed; every variable is assigned
+all {
+  g1,
+  g2,
+  database&#39; = ...,
+  network&#39; = ...,
+}
+// one of them happens
+any {
+  a,
+  b,
+}
 nondet t = S.oneOf()                              // scheduler picks; S must not be empty
-database&#39; = { ...database, n: database.n + 1 }    // change one field, keep the rest
+// change one field, keep the rest
+database&#39; = {
+  ...database,
+  n: database.n + 1,
+}
 network&#39; = network                                // leave a variable unchanged
 </code></pre>
 <pre><code class="language-quint">match r { | Seat(n) =&gt; n | Full =&gt; 0 }  // one branch per case; `_` matches the rest

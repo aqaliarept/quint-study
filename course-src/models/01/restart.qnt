@@ -30,5 +30,8 @@ module restart {
 //E
   }
 
-  action step = any { serviceCallsProvider, serviceRestarts }
+  action step = any {
+    serviceCallsProvider,
+    serviceRestarts,
+  }
 }

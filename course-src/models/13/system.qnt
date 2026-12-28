@@ -12,13 +12,25 @@ module system {
   import courier as C from "./courier" // TODO: set the constant
 //E
 
-  action init = all { D::init, C::init }
-  action load(p: int): bool = all { D::hand(p), C::take(p) }
-  action drop(p: int): bool = all { C::deliver(p), D::stutter }
+  action init = all {
+    D::init,
+    C::init,
+  }
+  action load(p: int): bool = all {
+    D::hand(p),
+    C::take(p),
+  }
+  action drop(p: int): bool = all {
+    C::deliver(p),
+    D::stutter,
+  }
 
   action step = {
     nondet p = Parcels.oneOf()
-    any { load(p), drop(p) }
+    any {
+      load(p),
+      drop(p),
+    }
   }
 
   val atDepot = D::stock

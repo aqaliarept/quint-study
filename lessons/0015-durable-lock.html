@@ -148,7 +148,8 @@ COMMIT                     -- unlock
 }
 
 action serviceCompletes(p) = all {
-  database.phase == Busy, network.ok.contains(p),
+  database.phase == Busy,
+  network.ok.contains(p),
   database&#39; = {
     ...database,
     phase: Created,

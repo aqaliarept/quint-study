@@ -5,7 +5,10 @@
 module inventory {
   pure val Items = Set("apple", "pear")
 
-  type Order = { item: str, qty: int }
+  type Order = {
+    item: str,
+    qty: int,
+  }
 
   // 26.1: every order of one item with a quantity of 1 or 2, as a record.
   pure val Orders: Set[Order] =
@@ -21,7 +24,10 @@ module inventory {
 
   action order(o) = all {
     not(s.pending.contains(o)),
-    s' = { ...s, pending: s.pending.union(Set(o)) },
+    s' = {
+      ...s,
+      pending: s.pending.union(Set(o)),
+    },
   }
 
   // 26.1: ship a pending order if the stock of its item is large enough.
@@ -33,7 +39,11 @@ module inventory {
 
   action step = {
     nondet o = Orders.oneOf()
-    any { order(o), ship(o), s' = s }
+    any {
+      order(o),
+      ship(o),
+      s' = s,
+    }
   }
 
   invariant stockNeverNegative = Items.forall(i => s.stock.get(i) >= 0)

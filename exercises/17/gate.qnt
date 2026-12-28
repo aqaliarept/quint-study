@@ -9,7 +9,11 @@ module gate {
   export logic.*
 
   // Each service instance has its own entry in instances.
-  var coordination: { leaseOwner: int, leaseEpoch: int }  // the lease
+  // the lease
+  var coordination: {
+    leaseOwner: int,
+    leaseEpoch: int,
+  }
   var instances: int -> {
     localEpoch: int,  // the epoch the service instance was given with its lease
     readEpoch: int,   // the epoch it held at its last read (0: no read yet)
@@ -149,7 +153,8 @@ module gate {
     })
 
   action serviceRequestsToken(p) = all {
-    hasDecided(p), database.record.counter < 3,
+    hasDecided(p),
+    database.record.counter < 3,
     match answer(database.record, instances.get(p).localEpoch) {
       | Granted(n) => all {
           coordination' = coordination,
@@ -201,7 +206,8 @@ module gate {
 
   // A variant (17.4 step 6): after StaleLeader, a service instance gives itself the next epoch.
   action serviceSelfPromotes(p) = all {
-    instances.get(p).localEpoch > 0, instances.get(p).localEpoch < database.record.epoch,
+    instances.get(p).localEpoch > 0,
+    instances.get(p).localEpoch < database.record.epoch,
     database.record.epoch < 4,
     coordination' = coordination,
     instances' = instances.set(p, { ...instances.get(p), localEpoch: database.record.epoch + 1 }),
@@ -215,14 +221,20 @@ module gate {
   }
   action selfPromoteStep = {
     nondet p = ServiceInstances.oneOf()
-    any { step, serviceSelfPromotes(p) }
+    any {
+      step,
+      serviceSelfPromotes(p),
+    }
   }
 
   // A variant (exercise 17.5): a service instance reads whenever it holds an epoch,
   // also before its activation.
   action readAnyTimeStep = {
     nondet p = ServiceInstances.oneOf()
-    any { step, serviceReads(p) }
+    any {
+      step,
+      serviceReads(p),
+    }
   }
 
   // No permission goes to a service instance if another service instance got one after

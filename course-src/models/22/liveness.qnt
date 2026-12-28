@@ -4,19 +4,45 @@ module liveness {
   var phase: Phase
 
   action init = phase' = Idle
-  action serviceReserves = all { phase == Idle, phase' = Busy }
-  action serviceReadsSuccess = all { phase.in(Set(Busy, Unknown)), phase' = Created }
-  action timeoutFires = all { phase == Busy, phase' = Unknown }
+  action serviceReserves = all {
+    phase == Idle,
+    phase' = Busy,
+  }
+  action serviceReadsSuccess = all {
+    phase.in(Set(Busy, Unknown)),
+    phase' = Created,
+  }
+  action timeoutFires = all {
+    phase == Busy,
+    phase' = Unknown,
+  }
   action stutter = phase' = phase
   // A timer of the service that resets the resource record from Unknown to Idle.
-  action timerResets = all { phase == Unknown, phase' = Idle }
+  action timerResets = all {
+    phase == Unknown,
+    phase' = Idle,
+  }
 
   // `progress` is what the service instances do on their own: reserve, and let their timer fire.
-  action progress = any { serviceReserves, timeoutFires }
-  action step = any { serviceReserves, serviceReadsSuccess, timeoutFires, stutter }
+  action progress = any {
+    serviceReserves,
+    timeoutFires,
+  }
+  action step = any {
+    serviceReserves,
+    serviceReadsSuccess,
+    timeoutFires,
+    stutter,
+  }
   // Step 4 of exercise 22.1: the same model with the timer, which is also a step of the service.
-  action withTimer = any { progress, timerResets }
-  action timerStep = any { step, timerResets }
+  action withTimer = any {
+    progress,
+    timerResets,
+  }
+  action timerStep = any {
+    step,
+    timerResets,
+  }
 
   // Given: the same goal without any fairness assumption.
   temporal noAssumptions = eventually(phase == Created or phase == Unknown)

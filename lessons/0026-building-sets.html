@@ -105,8 +105,12 @@ Set(1, 2, 3).filter(x =&gt; x &gt; 1)    // Set(2, 3)
   tuples(Items, Set(1, 2)).map(((i, q)) =&gt; { item: i, qty: q })
 
 action ship(o) = all {
-  s.pending.contains(o), s.stock.get(o.item) &gt;= o.qty,
-  s&#39; = { stock: s.stock.setBy(o.item, n =&gt; n - o.qty), pending: s.pending.exclude(Set(o)) },
+  s.pending.contains(o),
+  s.stock.get(o.item) &gt;= o.qty,
+  s&#39; = {
+    stock: s.stock.setBy(o.item, n =&gt; n - o.qty),
+    pending: s.pending.exclude(Set(o)),
+  },
 }
 </code></pre>
 <p><strong>How it works.</strong></p>

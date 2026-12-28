@@ -22,8 +22,14 @@ module queue {
   // t leaves queued, enters served, and total grows by one.
 //S
   action serve(t) = all {
-    s.queued.contains(t), s.total < 5,
-    s' = { ...s, queued: s.queued.exclude(Set(t)), served: s.served.union(Set(t)), total: s.total + 1 },
+    s.queued.contains(t),
+    s.total < 5,
+    s' = {
+      ...s,
+      queued: s.queued.exclude(Set(t)),
+      served: s.served.union(Set(t)),
+      total: s.total + 1,
+    },
   }
 //T
   // TODO: action serve(t) = ...
@@ -33,7 +39,11 @@ module queue {
   action requeue(t) = all {
 //S
     s.served.contains(t),
-    s' = { ...s, served: s.served.exclude(Set(t)), queued: s.queued.union(Set(t)) },
+    s' = {
+      ...s,
+      served: s.served.exclude(Set(t)),
+      queued: s.queued.union(Set(t)),
+    },
 //T
     false, // TODO guard
     s' = s, // TODO update
@@ -45,8 +55,14 @@ module queue {
   // for requeue from s.served, each inside its own branch.
 //S
   action step = any {
-    all { s.queued != Set(), { nondet t = s.queued.oneOf() serve(t) } },
-    all { s.served != Set(), { nondet t = s.served.oneOf() requeue(t) } },
+    all {
+      s.queued != Set(),
+      { nondet t = s.queued.oneOf() serve(t) },
+    },
+    all {
+      s.served != Set(),
+      { nondet t = s.served.oneOf() requeue(t) },
+    },
   }
 //T
   action step = s' = s // TODO

@@ -19,7 +19,9 @@ module spots {
   // 5.1: like parkIn1, for spot 2.
   action parkIn2 = all {
     false, // TODO guard
-    free' = free, taken' = taken, // TODO update
+    // TODO update
+    free' = free,
+    taken' = taken,
   }
 
   action leave1 = all {
@@ -28,7 +30,11 @@ module spots {
     free' = free.union(Set(1)),
   }
 
-  action step = any { parkIn1, parkIn2, leave1 }
+  action step = any {
+    parkIn1,
+    parkIn2,
+    leave1,
+  }
 
   // 5.1: no spot is free and taken at the same time (use intersect).
   invariant noSpotTwice = true // TODO

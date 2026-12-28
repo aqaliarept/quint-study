@@ -27,12 +27,27 @@ observation recovered        = retries &gt; 0 and ok  // must be reached somewhe
   var retries: int
   var ok: bool
 
-  action init = all { retries&#39; = 0, ok&#39; = false }
+  action init = all {
+    retries&#39; = 0,
+    ok&#39; = false,
+  }
 
-  action attemptFails = all { not(ok), retries &lt; 2, retries&#39; = retries + 1, ok&#39; = ok }
-  action attemptWorks = all { not(ok), retries&#39; = retries, ok&#39; = true }
+  action attemptFails = all {
+    not(ok),
+    retries &lt; 2,
+    retries&#39; = retries + 1,
+    ok&#39; = ok,
+  }
+  action attemptWorks = all {
+    not(ok),
+    retries&#39; = retries,
+    ok&#39; = true,
+  }
 
-  action step = any { attemptFails, attemptWorks }
+  action step = any {
+    attemptFails,
+    attemptWorks,
+  }
 
   invariant atMostTwoRetries = retries &lt;= 2
   observation recovered = retries &gt; 0 and ok   // succeeded after at least one failure
@@ -83,7 +98,12 @@ State 3: &lt;attemptWorks line 30, col 17 to line 30, col 57 of module attempts&
 
 
 <aside class="example"><p class="example-title">Example: Experiment 2: a guard that blocks recovery</p><p>Now let&#39;s break the model on purpose. Change <code>attemptWorks</code> so that only the first attempt can succeed:</p>
-<pre><code class="language-quint">  action attemptWorks = all { not(ok), retries == 0, retries&#39; = retries, ok&#39; = true }
+<pre><code class="language-quint">  action attemptWorks = all {
+    not(ok),
+    retries == 0,
+    retries&#39; = retries,
+    ok&#39; = true,
+  }
 </code></pre>
 <pre><code class="language-bash">quint run attempts.qnt
 </code></pre>
@@ -252,7 +272,9 @@ recovered was observed
 <pre><code class="language-quint">action providerCreates = all {
   phase == Busy,
   attempts == 1,               // was: attempts == 0
-  phase&#39; = Created, attempts&#39; = attempts, created&#39; = created + 1,
+  phase&#39; = Created,
+  attempts&#39; = attempts,
+  created&#39; = created + 1,
 }
 
 observation provisioned = phase == Created

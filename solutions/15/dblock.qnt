@@ -15,7 +15,10 @@ module dblock {
     attempts: int,           // claims of the resource record so far (only for the bound)
   }
   var instances: int -> { maySend: bool }          // does the service instance BELIEVE it may send
-  var network: { inFlight: Set[int], ok: Set[int] }
+  var network: {
+    inFlight: Set[int],
+    ok: Set[int],
+  }
   var provider: { created: int }
 
   action init = all {
@@ -77,7 +80,9 @@ module dblock {
 
   // --- the row lock: one transaction around everything ---
   action serviceLocks(p) = all {
-    database.lockedBy == 0, database.phase == Idle, database.attempts < 3,
+    database.lockedBy == 0,
+    database.phase == Idle,
+    database.attempts < 3,
     database' = {
       ...database,
       lockedBy: p,
@@ -88,7 +93,8 @@ module dblock {
     provider' = provider,
   }
   action serviceFinishesAndUnlocks(p) = all {
-    database.lockedBy == p, network.ok.contains(p),
+    database.lockedBy == p,
+    network.ok.contains(p),
     database' = {
       ...database,
       phase: Created,
@@ -119,7 +125,9 @@ module dblock {
   // runs UPDATE ... SET phase = 'BUSY' WHERE phase = 'IDLE'. The update holds the row lock
   // until COMMIT; nothing is committed yet. Each claim counts in database.attempts (at most 3).
   action serviceBeginsReservation(p) = all {
-    database.lockedBy == 0, database.phase == Idle, database.attempts < 3,
+    database.lockedBy == 0,
+    database.phase == Idle,
+    database.attempts < 3,
     database' = {
       ...database,
       lockedBy: p,
@@ -148,7 +156,8 @@ module dblock {
   // Second short transaction: service instance p has the reply to its request and records
   // that the work is done.
   action serviceCompletes(p) = all {
-    database.phase == Busy, network.ok.contains(p),
+    database.phase == Busy,
+    network.ok.contains(p),
     database' = {
       ...database,
       phase: Created,

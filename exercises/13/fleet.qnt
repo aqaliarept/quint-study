@@ -30,7 +30,12 @@ module fleet {
 
   action step = {
     nondet p = Parcels.oneOf()
-    any { toBike(p), toTruck(p), bikeDelivers(p), truckDelivers(p) }
+    any {
+      toBike(p),
+      toTruck(p),
+      bikeDelivers(p),
+      truckDelivers(p),
+    }
   }
 
   val atDepot = D::stock

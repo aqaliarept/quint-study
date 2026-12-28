@@ -28,7 +28,10 @@ module system {
 
   action step = {
     nondet p = Parcels.oneOf()
-    any { load(p), drop(p) }
+    any {
+      load(p),
+      drop(p),
+    }
   }
 
   // What tests and invariants read.

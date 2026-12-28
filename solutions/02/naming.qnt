@@ -24,7 +24,10 @@ module naming {
     listed' = created,
   }
 
-  action step = any { serviceCreatesIfAbsent, lookupCatchesUp }
+  action step = any {
+    serviceCreatesIfAbsent,
+    lookupCatchesUp,
+  }
 
   // The resource is never created twice.
   invariant noDuplicateResource = created <= 1

@@ -50,7 +50,11 @@ module desired {
 
   action step = {
     nondet w = Workers.oneOf()
-    any { userEdits, workerReadsDesired(w), workerApplies(w) }
+    any {
+      userEdits,
+      workerReadsDesired(w),
+      workerApplies(w),
+    }
   }
 
   invariant neverGoesBack = provider.applied == provider.newest

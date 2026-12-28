@@ -43,7 +43,12 @@
 <p>The sizes are constants, as in lesson 13, so every command names a configuration with <code>--main</code>. You write the rest of the protocol. Use the exact names and parameters below, because the checker calls them.</p>
 <p>With one resource record per resource, the state is now made of maps and sets of records. This is where the constructs of lesson 26 come in:</p>
 <pre><code class="language-quint">const Resources: Set[str]                          // resource names: Set(&quot;vm&quot;, &quot;disk&quot;) in p2r2
-var database: { dbEpoch: int, records: str -&gt; ResourceRecord, ... }   // one resource record per resource
+// one resource record per resource
+var database: {
+  dbEpoch: int,
+  records: str -&gt; ResourceRecord,
+  ...,
+}
 pure val Tokens = tuples(Resources, 1.to(MaxAttempt))
   .map(((r, a)) =&gt; { resource: r, attempt: a })     // every token
 service.ready.filter(t =&gt; t.resource == &quot;vm&quot;)       // the ready tokens for the vm
@@ -323,8 +328,10 @@ action serviceReserves(p, r) = {
   val n = record.attempt + 1
   val e = instances.get(p).localEpoch
   all {
-    instances.get(p).localEpoch &gt; 0, instances.get(p).localEpoch == database.dbEpoch,
-    record.phase == Idle, record.attempt &lt; MaxAttempt,
+    instances.get(p).localEpoch &gt; 0,
+    instances.get(p).localEpoch == database.dbEpoch,
+    record.phase == Idle,
+    record.attempt &lt; MaxAttempt,
     coordination&#39; = coordination,
     instances&#39; = instances,
     database&#39; = {
@@ -346,7 +353,8 @@ def isPending(t) = {
 }
 
 action serviceReadsSuccess(t) = all {
-  isPending(t), network.ok.contains(t),
+  isPending(t),
+  network.ok.contains(t),
   coordination&#39; = coordination,
   instances&#39; = instances,
   database&#39; = {

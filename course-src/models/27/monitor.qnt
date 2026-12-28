@@ -10,7 +10,11 @@ module monitor {
     lastGrantEpoch: int,
     highestGrantEpoch: int,
   }
-  var prevNetwork: { inFlight: Set[P::Token], ok: Set[P::Token], failed: Set[P::Token] }
+  var prevNetwork: {
+    inFlight: Set[P::Token],
+    ok: Set[P::Token],
+    failed: Set[P::Token],
+  }
 
 //S
   // Before the first step, prevDatabase and prevNetwork hold the initial values of the protocol.

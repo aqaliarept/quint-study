@@ -5,10 +5,18 @@ module poweroff {
   pure val ServiceInstances = Set(1, 2)
 
   // Each service instance has its own entry in instances.
-  var coordination: { leaseOwner: int, lastOwner: int }   // the lease: owner (0 = nobody), last owner (0 = nobody yet)
+  // the lease: owner (0 = nobody), last owner (0 = nobody yet)
+  var coordination: {
+    leaseOwner: int,
+    lastOwner: int,
+  }
   var kubernetes: { objects: Set[int] }                   // pod objects in the Kubernetes API
   var hypervisor: { confirmedOff: Set[int] }              // machines whose power-off the hypervisor confirmed
-  var instances: int -> { running: bool, acting: bool }   // reality: does the container run, does it act as leader
+  // reality: does the container run, does it act as leader
+  var instances: int -> {
+    running: bool,
+    acting: bool,
+  }
 
   action init = all {
     coordination' = {
@@ -102,7 +110,9 @@ module poweroff {
 
   // The power-off: the hypervisor confirmed that the machine of the last owner is off.
   action serviceBecomesLeaderAfterPowerOff(p) = all {
-    coordination.leaseOwner == 0, coordination.lastOwner != 0, p != coordination.lastOwner,
+    coordination.leaseOwner == 0,
+    coordination.lastOwner != 0,
+    p != coordination.lastOwner,
     hypervisor.confirmedOff.contains(coordination.lastOwner),
     becomeLeader(p),
   }
@@ -117,8 +127,11 @@ module poweroff {
   action step = {
     nondet p = ServiceInstances.oneOf()
     any {
-      instanceAcquiresLeaseFirst(p), leaseExpires,
-      kubeletStopsPod(p), containerRestarts(p), operatorForceDeletes(p),
+      instanceAcquiresLeaseFirst(p),
+      leaseExpires,
+      kubeletStopsPod(p),
+      containerRestarts(p),
+      operatorForceDeletes(p),
       hypervisorPowersOff(p),
       serviceBecomesLeaderAfterPowerOff(p),
       stutter,
@@ -151,9 +164,13 @@ module poweroff {
   action earlyConfirmStep = {
     nondet p = ServiceInstances.oneOf()
     any {
-      instanceAcquiresLeaseFirst(p), leaseExpires,
-      kubeletStopsPod(p), containerRestarts(p), operatorForceDeletes(p),
-      hypervisorConfirmsEarly(p), machineStops(p),
+      instanceAcquiresLeaseFirst(p),
+      leaseExpires,
+      kubeletStopsPod(p),
+      containerRestarts(p),
+      operatorForceDeletes(p),
+      hypervisorConfirmsEarly(p),
+      machineStops(p),
       serviceBecomesLeaderAfterPowerOff(p),
       stutter,
     }

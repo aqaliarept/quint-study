@@ -150,8 +150,12 @@ action reopen = s&#39; = opened
 def hasVoted(v) = s.ballot.get(v) != 0
 
 action castVote(v, o) = all {
-  s.open, not(hasVoted(v)),
-  s&#39; = { ...s, ballot: s.ballot.set(v, o) },
+  s.open,
+  not(hasVoted(v)),
+  s&#39; = {
+    ...s,
+    ballot: s.ballot.set(v, o),
+  },
 }
 </code></pre>
 <p><strong>Idea.</strong> The lambda <code>_ =&gt; 0</code> gives every key of <code>Voters</code> the value 0. The call <code>get</code> reads the voter&#39;s current value, and 0 means &quot;not voted&quot;. The call <code>set</code> returns the map with one changed entry, and the spread <code>...s</code> keeps <code>open</code>. The guard <code>not(hasVoted(v))</code> makes each voter vote at most once. TLC reports <code>[ok]</code> for <code>validBallots</code>.</p>
@@ -192,8 +196,12 @@ action castVote(v, o) = all {
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action close = all {
-  s.open, Voters.forall(v =&gt; hasVoted(v)),
-  s&#39; = { ...s, open: false },
+  s.open,
+  Voters.forall(v =&gt; hasVoted(v)),
+  s&#39; = {
+    ...s,
+    open: false,
+  },
 }
 
 observation unanimous = Options.exists(o =&gt; Voters.forall(v =&gt; s.ballot.get(v) == o))

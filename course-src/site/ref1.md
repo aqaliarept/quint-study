@@ -40,10 +40,24 @@ quint -r f.qnt::moduleName                     # REPL
 ## Actions
 
 ```quint
-all { g1, g2, database' = ..., network' = ... }   // all must succeed; every variable is assigned
-any { a, b }                                      // one of them happens
+// all must succeed; every variable is assigned
+all {
+  g1,
+  g2,
+  database' = ...,
+  network' = ...,
+}
+// one of them happens
+any {
+  a,
+  b,
+}
 nondet t = S.oneOf()                              // scheduler picks; S must not be empty
-database' = { ...database, n: database.n + 1 }    // change one field, keep the rest
+// change one field, keep the rest
+database' = {
+  ...database,
+  n: database.n + 1,
+}
 network' = network                                // leave a variable unchanged
 ```
 

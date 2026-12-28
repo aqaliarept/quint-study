@@ -24,5 +24,8 @@ module repair {
     uses' = uses,
   }
 
-  action step = any { acquire, release }
+  action step = any {
+    acquire,
+    release,
+  }
 }

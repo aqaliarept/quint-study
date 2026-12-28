@@ -29,7 +29,11 @@ module tickets {
   // name joins holders). For every other reply: change nothing but last.
   action buy(name) = {
     val r = book(s.sold, s.holders, name)
-    s' = { ...s, last: r } // TODO: a Ticket must also record the sale
+    // TODO: a Ticket must also record the sale
+    s' = {
+      ...s,
+      last: r,
+    }
   }
 
   action step = {

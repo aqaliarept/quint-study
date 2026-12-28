@@ -17,7 +17,10 @@
 <pre><code class="language-quint">var onShelf: Set[int]
 var lent: Set[int]
 
-action init = all { onShelf&#39; = Set(1, 2, 3), lent&#39; = Set() }
+action init = all {
+  onShelf&#39; = Set(1, 2, 3),
+  lent&#39; = Set(),
+}
 
 action lendBook1 = all {
   onShelf.contains(1),
@@ -78,7 +81,12 @@ action lendBook1 = all {
 <p>Two sets are equal, <code>S == T</code>, when they have the same elements, in any order. So <code>S.intersect(T) == Set()</code> means that <code>S</code> and <code>T</code> have no element in common.</p>
 <h2>Records</h2>
 <p>As a model grows, a list of separate variables becomes hard to read. A <dfn id="term-record">record</dfn> groups several values under named <dfn id="term-field">fields</dfn>: each field has a name and holds one value. This Quint record is a data type, and it is a different thing from the resource record of lesson 2. For the library, we can group the two sets, a counter of all loans made since the start, and a flag for the opening hours into one type:</p>
-<pre><code class="language-quint">type State = { open: bool, onShelf: Set[int], lent: Set[int], loans: int }
+<pre><code class="language-quint">type State = {
+  open: bool,
+  onShelf: Set[int],
+  lent: Set[int],
+  loans: int,
+}
 var s: State
 </code></pre>
 <p>A record type lists named fields with their types. Here the whole state is one variable <code>s</code> of this type.</p>
@@ -93,7 +101,8 @@ var s: State
 <p>The <dfn id="term-spread">spread</dfn> <code>...s</code> copies every field of <code>s</code>. A field written next to it replaces the copied value. The other fields keep their values, so the action needs no line like <code>onShelf&#39; = onShelf</code> for them. The spread may also come after the fields.</p>
 <aside class="example"><p class="example-title">Example: <code>lendBook1</code> on the record</p><p>Here is <code>lendBook1</code> again, written for the record. The spread copies <code>open</code>, the only field that lending does not change:</p>
 <pre><code class="language-quint">action lendBook1 = all {
-  s.open, s.onShelf.contains(1),
+  s.open,
+  s.onShelf.contains(1),
   s&#39; = { ...s,
          onShelf: s.onShelf.exclude(Set(1)),
          lent: s.lent.union(Set(1)),
@@ -108,7 +117,8 @@ var s: State
 <p>You might have noticed that <code>lendBook1</code> handles book 1 only. With three books, you would need three nearly identical actions, and with a hundred books a hundred of them. The answer is a <dfn id="term-parameter">parameter</dfn>, a value that the caller passes in to the action.</p>
 <aside class="example"><p class="example-title">Example: Lending any book</p><p>The actions <code>lend(b)</code> and <code>giveBack(b)</code> work for any book <code>b</code>:</p>
 <pre><code class="language-quint">action lend(b) = all {
-  s.open, s.onShelf.contains(b),
+  s.open,
+  s.onShelf.contains(b),
   s&#39; = { ...s,
          onShelf: s.onShelf.exclude(Set(b)),
          lent: s.lent.union(Set(b)),
@@ -117,12 +127,19 @@ var s: State
 
 action giveBack(b) = all {
   s.lent.contains(b),
-  s&#39; = { ...s, lent: s.lent.exclude(Set(b)), onShelf: s.onShelf.union(Set(b)) },
+  s&#39; = {
+    ...s,
+    lent: s.lent.exclude(Set(b)),
+    onShelf: s.onShelf.union(Set(b)),
+  },
 }
 
 action step = {
   nondet b = Set(1, 2, 3).oneOf()
-  any { lend(b), giveBack(b) }
+  any {
+    lend(b),
+    giveBack(b),
+  }
 }
 </code></pre>
 <p>The action <code>giveBack(b)</code> removes the book from <code>lent</code> and leaves <code>loans</code> unchanged, because <code>loans</code> counts every loan made so far. The number of books that are lent out right now is <code>s.lent.size()</code>.</p>
@@ -140,7 +157,10 @@ action step = {
 <p>The choice <code>Books.oneOf()</code> picks from a fixed set. A step can also pick from a set in the state, for example a book that is lent out right now. This is often more natural, because it chooses only among the values that make sense. The trouble is that a set in the state may be empty, and <code>oneOf()</code> on an empty set has nothing to choose: the block that contains the <code>nondet</code> line is disabled. If that line stands at the top of <code>step</code>, every action in the <code>any</code> is disabled with it. So put the choice inside the branch that uses it, and state the condition as a guard:</p>
 <aside class="example"><p class="example-title">Example: Giving back a lent book</p><pre><code class="language-quint">action step = any {
   { nondet b = Books.oneOf() lend(b) },
-  all { s.lent != Set(), { nondet b = s.lent.oneOf() giveBack(b) } },
+  all {
+    s.lent != Set(),
+    { nondet b = s.lent.oneOf() giveBack(b) },
+  },
 }
 </code></pre>
 <p>The inner braces hold the <code>nondet</code> line and the action that uses <code>b</code>. The second branch runs only when some book is lent, and the first branch does not depend on it. Strictly, the guard <code>s.lent != Set()</code> adds nothing that the tools need: with an empty <code>s.lent</code>, the <code>nondet</code> line alone disables the branch, in <code>quint run</code> and in TLC alike. We write the guard anyway, because it states the condition as a guard, where a reader of the action looks for it.</p>
@@ -253,12 +273,18 @@ observation twoTaken = taken.size() == 2
 </ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
-<pre><code class="language-quint">type State = { open: bool, free: Set[int], taken: Set[int], parked: int }
+<pre><code class="language-quint">type State = {
+  open: bool,
+  free: Set[int],
+  taken: Set[int],
+  parked: int,
+}
 
 action init = s&#39; = { open: true, free: 1.to(3), taken: Set(), parked: 0 }
 
 action parkIn1 = all {
-  s.open, s.free.contains(1),
+  s.open,
+  s.free.contains(1),
   s&#39; = { ...s,
          free: s.free.exclude(Set(1)),
          taken: s.taken.union(Set(1)),
@@ -333,8 +359,14 @@ action parkIn1 = all {
 <pre><code class="language-quint">pure val Tickets = 1.to(3)
 
 action serve(t) = all {
-  s.queued.contains(t), s.total &lt; 5,
-  s&#39; = { ...s, queued: s.queued.exclude(Set(t)), served: s.served.union(Set(t)), total: s.total + 1 },
+  s.queued.contains(t),
+  s.total &lt; 5,
+  s&#39; = {
+    ...s,
+    queued: s.queued.exclude(Set(t)),
+    served: s.served.union(Set(t)),
+    total: s.total + 1,
+  },
 }
 
 action step = {
@@ -383,19 +415,32 @@ invariant everyTicketKept = s.queued.union(s.served) == Tickets
 
 <pre><code class="language-quint">action requeue(t) = all {
   s.served.contains(t),
-  s&#39; = { ...s, served: s.served.exclude(Set(t)), queued: s.queued.union(Set(t)) },
+  s&#39; = {
+    ...s,
+    served: s.served.exclude(Set(t)),
+    queued: s.queued.union(Set(t)),
+  },
 }
 
 action step = any {
-  all { s.queued != Set(), { nondet t = s.queued.oneOf() serve(t) } },
-  all { s.served != Set(), { nondet t = s.served.oneOf() requeue(t) } },
+  all {
+    s.queued != Set(),
+    { nondet t = s.queued.oneOf() serve(t) },
+  },
+  all {
+    s.served != Set(),
+    { nondet t = s.served.oneOf() requeue(t) },
+  },
 }
 </code></pre>
 <p><strong>Idea.</strong> Each branch chooses only among the tickets its action can use, and its guard disables the branch when that set is empty. At the start <code>s.served</code> is empty, so only the first branch can run. The update of <code>requeue</code> does not mention <code>total</code>, so the spread keeps it. TLC reports <code>[ok]</code> for both invariants.</p>
 <p><strong>Another correct answer.</strong> This <code>step</code> also works:</p>
 <pre><code class="language-quint">action step = {
   nondet t = Tickets.oneOf()
-  any { serve(t), requeue(t) }
+  any {
+    serve(t),
+    requeue(t),
+  }
 }
 </code></pre>
 <p>It works because the guards of <code>serve</code> and <code>requeue</code> reject a ticket that is in the wrong set. With the choice taken from <code>s.queued</code> and <code>s.served</code>, the action <code>step</code> itself names only the tickets each action can use, and the guards do not have to reject the others.</p>

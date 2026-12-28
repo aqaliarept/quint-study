@@ -16,7 +16,11 @@ module provisioning {
   pure val Tokens = tuples(Resources, 1.to(MaxAttempt))
     .map(((r, a)) => { resource: r, attempt: a })
 
-  var coordination: { leaseOwner: int, leaseEpoch: int }       // the coordination service (Kubernetes)
+  // the coordination service (Kubernetes)
+  var coordination: {
+    leaseOwner: int,
+    leaseEpoch: int,
+  }
   var instances: int -> { localEpoch: int }                    // one entry per service instance
   // The database (PostgreSQL). The fields lastGrantEpoch and highestGrantEpoch are history
   // for the invariant noStaleGrant only, as in lesson 17: the epoch of the service instance
@@ -28,7 +32,11 @@ module provisioning {
     highestGrantEpoch: int,
   }
   var service: { ready: Set[Token] }   // tokens not sent yet; any service instance can send them
-  var network: { inFlight: Set[Token], ok: Set[Token], failed: Set[Token] }
+  var network: {
+    inFlight: Set[Token],
+    ok: Set[Token],
+    failed: Set[Token],
+  }
   var provider: { created: str -> int }
 
   action init = all {
@@ -106,8 +114,10 @@ module provisioning {
     val n = record.attempt + 1
     val e = instances.get(p).localEpoch
     all {
-      instances.get(p).localEpoch > 0, instances.get(p).localEpoch == database.dbEpoch,
-      record.phase == Idle, record.attempt < MaxAttempt,
+      instances.get(p).localEpoch > 0,
+      instances.get(p).localEpoch == database.dbEpoch,
+      record.phase == Idle,
+      record.attempt < MaxAttempt,
       coordination' = coordination,
       instances' = instances,
       database' = {
@@ -170,7 +180,8 @@ module provisioning {
   }
 
   action serviceReadsSuccess(t) = all {
-    isPending(t), network.ok.contains(t),
+    isPending(t),
+    network.ok.contains(t),
     coordination' = coordination,
     instances' = instances,
     database' = {
@@ -186,7 +197,8 @@ module provisioning {
   }
 
   action serviceReadsRefusal(t) = all {
-    isPending(t), network.failed.contains(t),
+    isPending(t),
+    network.failed.contains(t),
     coordination' = coordination,
     instances' = instances,
     database' = {
@@ -243,10 +255,18 @@ module provisioning {
     nondet r = Resources.oneOf()
     nondet t = Tokens.oneOf()
     any {
-      instanceRequestsLease(p), leaseExpires, serviceActivates(p), serviceReserves(p, r),
-      serviceSends(t), providerCreates(t), providerRefuses(t),
-      serviceReadsSuccess(t), serviceReadsRefusal(t),
-      serviceCrashesBeforeSend(t), replyLost(t), timeoutFires(r),
+      instanceRequestsLease(p),
+      leaseExpires,
+      serviceActivates(p),
+      serviceReserves(p, r),
+      serviceSends(t),
+      providerCreates(t),
+      providerRefuses(t),
+      serviceReadsSuccess(t),
+      serviceReadsRefusal(t),
+      serviceCrashesBeforeSend(t),
+      replyLost(t),
+      timeoutFires(r),
       all {
         coordination' = coordination,
         instances' = instances,
@@ -274,7 +294,10 @@ module provisioning {
 
   action resetStep = {
     nondet r = Resources.oneOf()
-    any { step, operatorResets(r) }
+    any {
+      step,
+      operatorResets(r),
+    }
   }
 
   invariant noDuplicateResource = Resources.forall(r => provider.created.get(r) <= 1)

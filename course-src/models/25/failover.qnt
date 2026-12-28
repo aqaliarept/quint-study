@@ -4,7 +4,10 @@
 // 2. Add ONE guard to `databaseAcknowledges`. Run: ./check 25.1
 module failover {
   type Phase = Idle | Busy
-  type ResourceRecord = { phase: Phase, counter: int }
+  type ResourceRecord = {
+    phase: Phase,
+    counter: int,
+  }
 
   var database: {
     primary: ResourceRecord,    // the resource record on the primary database
@@ -104,7 +107,10 @@ module failover {
   }
 
   action step = any {
-    serviceReserves, databaseReplicates, databaseAcknowledges, databaseFailsOver,
+    serviceReserves,
+    databaseReplicates,
+    databaseAcknowledges,
+    databaseFailsOver,
     serviceSendsAndProviderCreates,
   }
 

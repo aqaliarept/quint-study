@@ -3,7 +3,11 @@
 module soup {
   var database: { counter: int }                       // last token issued
   var service: { ready: Set[int] }                     // issued, not sent yet
-  var network: { inFlight: Set[int], ok: Set[int] }    // sent, outcome unknown to us; success replies on their way back
+  // sent, outcome unknown to us; success replies on their way back
+  var network: {
+    inFlight: Set[int],
+    ok: Set[int],
+  }
   var provider: { created: int }                       // what really exists at the provider
 
   pure val Tokens = 1.to(3)
@@ -52,7 +56,11 @@ module soup {
 
   action step = {
     nondet t = Tokens.oneOf()
-    any { databaseIssuesToken, serviceSends(t), providerCreates(t) }
+    any {
+      databaseIssuesToken,
+      serviceSends(t),
+      providerCreates(t),
+    }
   }
 
   // A token is never in two places at once.

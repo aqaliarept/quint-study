@@ -60,7 +60,8 @@
 <pre><code class="language-quint">action repeatLast = {
   val n = s.log.length()
   all {
-    n &gt; 0, n &lt; 4,
+    n &gt; 0,
+    n &lt; 4,
     s&#39; = { log: s.log.append(s.log[n - 1]) },
   }
 }
@@ -148,7 +149,9 @@
 <pre><code class="language-quint">action reply(p) = {
   val n = s.log.length()
   all {
-    n &gt; 0, n &lt; 4, s.log[n - 1] != p,
+    n &gt; 0,
+    n &lt; 4,
+    s.log[n - 1] != p,
     s&#39; = { log: s.log.append(p) },
   }
 }

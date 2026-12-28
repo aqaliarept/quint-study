@@ -11,7 +11,10 @@ module courier {
   var van: Set[int]         // parcels in the van
   var delivered: Set[int]   // parcels given to their receiver
 
-  action init = all { van' = Set(), delivered' = Set() }
+  action init = all {
+    van' = Set(),
+    delivered' = Set(),
+  }
 
   // 11.1: the van takes parcel p while it holds fewer than VanSize parcels.
   action take(p: int): bool = all {
@@ -21,7 +24,9 @@ module courier {
     delivered' = delivered,
 //T
     false, // TODO guard
-    van' = van, delivered' = delivered, // TODO update
+    // TODO update
+    van' = van,
+    delivered' = delivered,
 //E
   }
 
@@ -33,10 +38,15 @@ module courier {
     delivered' = delivered.union(Set(p)),
 //T
     false, // TODO guard
-    van' = van, delivered' = delivered, // TODO update
+    // TODO update
+    van' = van,
+    delivered' = delivered,
 //E
   }
 
   // The courier keeps both variables, for a step in which another module acts.
-  action stutter = all { van' = van, delivered' = delivered }
+  action stutter = all {
+    van' = van,
+    delivered' = delivered,
+  }
 }

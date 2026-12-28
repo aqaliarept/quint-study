@@ -25,5 +25,8 @@ module restart {
     created' = created,
   }
 
-  action step = any { serviceCallsProvider, serviceRestarts }
+  action step = any {
+    serviceCallsProvider,
+    serviceRestarts,
+  }
 }

@@ -32,7 +32,8 @@ module toctou {
   }
 
   action proxyChecksAndForwards(e) = all {
-    e == coordination.leaseEpoch, provider.log.length() < 4,
+    e == coordination.leaseEpoch,
+    provider.log.length() < 4,
     coordination' = coordination,
     proxy' = proxy,
     provider' = { log: provider.log.append(e) },

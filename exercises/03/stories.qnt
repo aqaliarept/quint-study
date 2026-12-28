@@ -7,12 +7,43 @@ module stories {
   var waiting: bool
   var created: int
 
-  action init = all { phase' = Idle, waiting' = false, created' = 0 }
-  action serviceReserves = all { phase == Idle, phase' = Busy, waiting' = true, created' = created }
-  action providerCreates = all { phase == Busy, waiting, phase' = Created, waiting' = false, created' = created + 1 }
-  action providerCreatesReplyLost = all { phase == Busy, waiting, phase' = phase, waiting' = false, created' = created + 1 }
-  action timeoutFires = all { phase == Busy, phase' = Unknown, waiting' = false, created' = created }
-  action step = any { serviceReserves, providerCreates, providerCreatesReplyLost, timeoutFires }
+  action init = all {
+    phase' = Idle,
+    waiting' = false,
+    created' = 0,
+  }
+  action serviceReserves = all {
+    phase == Idle,
+    phase' = Busy,
+    waiting' = true,
+    created' = created,
+  }
+  action providerCreates = all {
+    phase == Busy,
+    waiting,
+    phase' = Created,
+    waiting' = false,
+    created' = created + 1,
+  }
+  action providerCreatesReplyLost = all {
+    phase == Busy,
+    waiting,
+    phase' = phase,
+    waiting' = false,
+    created' = created + 1,
+  }
+  action timeoutFires = all {
+    phase == Busy,
+    phase' = Unknown,
+    waiting' = false,
+    created' = created,
+  }
+  action step = any {
+    serviceReserves,
+    providerCreates,
+    providerCreatesReplyLost,
+    timeoutFires,
+  }
 
   invariant noDuplicateResource = created <= 1
 

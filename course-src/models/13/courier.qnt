@@ -11,7 +11,10 @@ module courier {
   var van: Set[int]
   var delivered: Set[int]
 
-  action init = all { van' = Set(), delivered' = Set() }
+  action init = all {
+    van' = Set(),
+    delivered' = Set(),
+  }
 
   action take(p: int): bool = all {
     van.size() < VanSize,
@@ -25,5 +28,8 @@ module courier {
     delivered' = delivered.union(Set(p)),
   }
 
-  action stutter = all { van' = van, delivered' = delivered }
+  action stutter = all {
+    van' = van,
+    delivered' = delivered,
+  }
 }

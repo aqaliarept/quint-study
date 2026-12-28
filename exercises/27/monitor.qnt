@@ -10,7 +10,11 @@ module monitor {
     lastGrantEpoch: int,
     highestGrantEpoch: int,
   }
-  var prevNetwork: { inFlight: Set[P::Token], ok: Set[P::Token], failed: Set[P::Token] }
+  var prevNetwork: {
+    inFlight: Set[P::Token],
+    ok: Set[P::Token],
+    failed: Set[P::Token],
+  }
 
   // TODO: init, step and resetStep, each of which also sets prevDatabase and prevNetwork;
   //       the invariants createdIsFinal and leavesUnknownOnlyOnFailure.

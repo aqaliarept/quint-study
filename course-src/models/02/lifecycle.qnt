@@ -37,7 +37,10 @@ module lifecycle {
 //E
   }
 
-  action step = any { serviceReserves, providerCreates }
+  action step = any {
+    serviceReserves,
+    providerCreates,
+  }
 
   // The resource is never created twice.
   invariant noDuplicateResource = created <= 1

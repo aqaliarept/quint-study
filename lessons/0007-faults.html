@@ -334,7 +334,9 @@ action timeoutFires = all {
 }
 
 action serviceReadsRefusal(t) = all {
-  t == database.counter, network.failed.contains(t), database.phase.in(Set(Busy, Unknown)),
+  t == database.counter,
+  network.failed.contains(t),
+  database.phase.in(Set(Busy, Unknown)),
   database&#39; = {
     ...database,
     phase: Idle,

@@ -43,7 +43,9 @@ module drain {
   action gatewayAdmits(e) = all {
     provider.log.length() < 4,
 //S
-    gateway.mode == Open, e == gateway.active, not(gateway.pending.contains(e)),
+    gateway.mode == Open,
+    e == gateway.active,
+    not(gateway.pending.contains(e)),
 //T
     false, // TODO guards
 //E
@@ -84,7 +86,8 @@ module drain {
   }
 
   action gatewayFreezes = all {
-    gateway.mode == Open, gateway.active < 3,
+    gateway.mode == Open,
+    gateway.active < 3,
     gateway' = {
       ...gateway,
       mode: Frozen,
@@ -97,7 +100,8 @@ module drain {
   //     only after the freeze, once its books confirm every admitted request.
   action gatewayActivates = all {
 //S
-    gateway.mode == Frozen, gateway.pending == Set(),
+    gateway.mode == Frozen,
+    gateway.pending == Set(),
     gateway' = {
       ...gateway,
       mode: Open,
@@ -128,12 +132,19 @@ module drain {
   action step = {
     nondet e = Epochs.oneOf()
     any {
-      gatewayAdmits(e), providerExecutes(e), gatewayConfirms(e), replyLost(e),
-      gatewayFreezes, gatewayActivates,
+      gatewayAdmits(e),
+      providerExecutes(e),
+      gatewayConfirms(e),
+      replyLost(e),
+      gatewayFreezes,
+      gatewayActivates,
       stutter,
     }
   }
-  action impatientStep = any { step, gatewayActivatesAfterTimeout }
+  action impatientStep = any {
+    step,
+    gatewayActivatesAfterTimeout,
+  }
 
   invariant noStaleEffect =
     provider.log.indices().forall(i => provider.log.indices().forall(j =>

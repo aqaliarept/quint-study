@@ -33,13 +33,15 @@ module toctou {
 
 //S
   action proxyChecks(e) = all {
-    e == coordination.leaseEpoch, provider.log.length() < 4,
+    e == coordination.leaseEpoch,
+    provider.log.length() < 4,
     coordination' = coordination,
     proxy' = { checked: proxy.checked.union(Set(e)) },
     provider' = provider,
   }
   action proxyForwards(e) = all {
-    proxy.checked.contains(e), provider.log.length() < 4,
+    proxy.checked.contains(e),
+    provider.log.length() < 4,
     coordination' = coordination,
     proxy' = { checked: proxy.checked.exclude(Set(e)) },
     provider' = { log: provider.log.append(e) },
@@ -56,7 +58,8 @@ module toctou {
   }
 //T
   action proxyChecksAndForwards(e) = all {
-    e == coordination.leaseEpoch, provider.log.length() < 4,
+    e == coordination.leaseEpoch,
+    provider.log.length() < 4,
     coordination' = coordination,
     proxy' = proxy,
     provider' = { log: provider.log.append(e) },

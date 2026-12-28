@@ -28,7 +28,9 @@ module spots {
     taken' = taken.union(Set(2)),
 //T
     false, // TODO guard
-    free' = free, taken' = taken, // TODO update
+    // TODO update
+    free' = free,
+    taken' = taken,
 //E
   }
 
@@ -38,7 +40,11 @@ module spots {
     free' = free.union(Set(1)),
   }
 
-  action step = any { parkIn1, parkIn2, leave1 }
+  action step = any {
+    parkIn1,
+    parkIn2,
+    leave1,
+  }
 
   // 5.1: no spot is free and taken at the same time (use intersect).
 //S

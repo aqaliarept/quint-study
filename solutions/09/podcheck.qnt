@@ -5,9 +5,17 @@ module podcheck {
   pure val ServiceInstances = Set(1, 2)
 
   // Each service instance has its own entry in instances.
-  var coordination: { leaseOwner: int, lastOwner: int }   // the lease: owner (0 = nobody), last owner (0 = nobody yet)
+  // the lease: owner (0 = nobody), last owner (0 = nobody yet)
+  var coordination: {
+    leaseOwner: int,
+    lastOwner: int,
+  }
   var kubernetes: { objects: Set[int] }                   // pod objects in the Kubernetes API
-  var instances: int -> { running: bool, acting: bool }   // reality: does the container run, does it act as leader
+  // reality: does the container run, does it act as leader
+  var instances: int -> {
+    running: bool,
+    acting: bool,
+  }
 
   action init = all {
     coordination' = {
@@ -87,7 +95,9 @@ module podcheck {
 
   // The pod lookup: the Kubernetes API returns 404 for the pod object of the last owner.
   action serviceBecomesLeaderAfterCheck(p) = all {
-    coordination.leaseOwner == 0, coordination.lastOwner != 0, p != coordination.lastOwner,
+    coordination.leaseOwner == 0,
+    coordination.lastOwner != 0,
+    p != coordination.lastOwner,
     not(kubernetes.objects.contains(coordination.lastOwner)),
     becomeLeader(p),
   }
@@ -101,8 +111,11 @@ module podcheck {
   action step = {
     nondet p = ServiceInstances.oneOf()
     any {
-      instanceAcquiresLeaseFirst(p), leaseExpires,
-      kubeletStopsPod(p), containerRestarts(p), operatorForceDeletes(p),
+      instanceAcquiresLeaseFirst(p),
+      leaseExpires,
+      kubeletStopsPod(p),
+      containerRestarts(p),
+      operatorForceDeletes(p),
       serviceBecomesLeaderAfterCheck(p),
       stutter,
     }

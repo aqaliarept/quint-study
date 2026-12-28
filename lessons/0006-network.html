@@ -363,7 +363,8 @@ action providerCreates(t) = all {
 }
 
 action serviceReadsSuccess(t) = all {
-  database.phase == Busy, network.ok.contains(t),
+  database.phase == Busy,
+  network.ok.contains(t),
   database&#39; = {
     ...database,
     phase: Created,
@@ -378,7 +379,13 @@ action serviceReadsSuccess(t) = all {
 
 action step = {
   nondet t = Tokens.oneOf()
-  any { serviceReserves, timeoutFiresAndResets, serviceSends(t), providerCreates(t), serviceReadsSuccess(t) }
+  any {
+    serviceReserves,
+    timeoutFiresAndResets,
+    serviceSends(t),
+    providerCreates(t),
+    serviceReadsSuccess(t),
+  }
 }
 </code></pre>
 <p><strong>Why the atomic model passes.</strong> The action <code>serviceCallsProvider</code> increments <code>provider.created</code> and sets <code>database.phase</code> to <code>Created</code> in the same step. No action leaves <code>Created</code>, so <code>provider.created</code> never exceeds 1. TLC reports <code>[ok]</code>.</p>

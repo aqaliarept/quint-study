@@ -99,7 +99,8 @@
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action serviceRetries = all {
-  database.phase == Unknown, database.attempt &lt; 3,
+  database.phase == Unknown,
+  database.attempt &lt; 3,
   database&#39; = {
     ...database,
     phase: Busy,

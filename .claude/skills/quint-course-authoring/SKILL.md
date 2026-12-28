@@ -186,7 +186,14 @@ record to teach records, and a one-variable model (22) needs no record.
 - One top-level `var` per part of the system, of record type (`var database: {...}`,
   `var network: {...}`, from lesson 9 `var instances: int -> {...}`). No single `var s: State`.
 - Every action assigns every var; unchanged parts as `network' = network`.
-- One assignment and one record field per line; guards may share a line.
+- In `all { }` and `any { }` every item (guard, assignment, action) on its own line; one field
+  per line in record literals and record types (`type T = {..}`, `var x: {..}`) with two or
+  more fields; one-field records stay on one line. This holds in every
+  file and lesson code block, language lessons included. Enforce it with the formatter:
+  `node course-src/tools/qfmt.mjs course-src/models course-src/site` (it formats `.qnt` files and
+  the `quint` blocks of lessons), then rebuild solutions and regenerate unmodified starters.
+  `node course-src/tools/qfmt.mjs --check course-src exercises solutions` must list nothing but
+  a learner's own file. A grader `patch` must match the formatted text (one line per assignment).
 - Actions are events, subject + verb: `serviceReserves`, `providerCreates(t)`, `leaseExpires`.
 - Reference model: `course-src/models/07/faults.qnt`.
 - Bold paragraph labels may start with inline code ("**`serviceActivates`.**"); sentences may not.

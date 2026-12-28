@@ -15,7 +15,9 @@ module fleet {
   // 13.3: start the depot and both vehicles.
   action init = all {
 //S
-    D::init, bike::init, truck::init,
+    D::init,
+    bike::init,
+    truck::init,
 //T
     D::init, // TODO
 //E
@@ -24,14 +26,18 @@ module fleet {
   // 13.3: the depot hands p to one vehicle. The other vehicle keeps its variables.
   action toBike(p: int): bool = all {
 //S
-    D::hand(p), bike::take(p), truck::stutter,
+    D::hand(p),
+    bike::take(p),
+    truck::stutter,
 //T
     false, // TODO
 //E
   }
   action toTruck(p: int): bool = all {
 //S
-    D::hand(p), truck::take(p), bike::stutter,
+    D::hand(p),
+    truck::take(p),
+    bike::stutter,
 //T
     false, // TODO
 //E
@@ -40,14 +46,18 @@ module fleet {
   // 13.3: one vehicle delivers p. The depot and the other vehicle keep their variables.
   action bikeDelivers(p: int): bool = all {
 //S
-    bike::deliver(p), truck::stutter, D::stutter,
+    bike::deliver(p),
+    truck::stutter,
+    D::stutter,
 //T
     false, // TODO
 //E
   }
   action truckDelivers(p: int): bool = all {
 //S
-    truck::deliver(p), bike::stutter, D::stutter,
+    truck::deliver(p),
+    bike::stutter,
+    D::stutter,
 //T
     false, // TODO
 //E
@@ -55,7 +65,12 @@ module fleet {
 
   action step = {
     nondet p = Parcels.oneOf()
-    any { toBike(p), toTruck(p), bikeDelivers(p), truckDelivers(p) }
+    any {
+      toBike(p),
+      toTruck(p),
+      bikeDelivers(p),
+      truckDelivers(p),
+    }
   }
 
   val atDepot = D::stock

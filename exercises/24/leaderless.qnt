@@ -9,11 +9,16 @@ module leaderless {
   type Phase = Idle | Busy | Unknown | Created
 
   var database: {                 // the resource record
-    phase: Phase, counter: int,
+    phase: Phase,
+    counter: int,
     worker: int,                  // the worker that made the latest reservation
   }
   var service: { ready: Set[int] }   // tokens not sent yet; any worker can send them
-  var network: { inFlight: Set[int], ok: Set[int], failed: Set[int] }
+  var network: {
+    inFlight: Set[int],
+    ok: Set[int],
+    failed: Set[int],
+  }
   var provider: { created: int }
 
   action init = all {
@@ -75,7 +80,9 @@ module leaderless {
     provider' = provider,
   }
   action serviceReadsSuccess(t) = all {
-    t == database.counter, network.ok.contains(t), database.phase.in(Set(Busy, Unknown)),
+    t == database.counter,
+    network.ok.contains(t),
+    database.phase.in(Set(Busy, Unknown)),
     database' = {
       ...database,
       phase: Created,
@@ -88,7 +95,9 @@ module leaderless {
     provider' = provider,
   }
   action serviceReadsRefusal(t) = all {
-    t == database.counter, network.failed.contains(t), database.phase.in(Set(Busy, Unknown)),
+    t == database.counter,
+    network.failed.contains(t),
+    database.phase.in(Set(Busy, Unknown)),
     database' = {
       ...database,
       phase: Idle,
@@ -134,8 +143,14 @@ module leaderless {
     nondet w = Workers.oneOf()
     nondet t = Tokens.oneOf()
     any {
-      workerReserves(w), serviceSends(t), providerCreates(t), providerRefuses(t),
-      serviceReadsSuccess(t), serviceReadsRefusal(t), serviceCrashesBeforeSend(t), replyLost(t),
+      workerReserves(w),
+      serviceSends(t),
+      providerCreates(t),
+      providerRefuses(t),
+      serviceReadsSuccess(t),
+      serviceReadsRefusal(t),
+      serviceCrashesBeforeSend(t),
+      replyLost(t),
       timeoutFires,
       all {
         database' = database,

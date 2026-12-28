@@ -3,9 +3,18 @@
 module faults {
   type Phase = Idle | Busy | Unknown | Created
 
-  var database: { phase: Phase, counter: int }          // the resource record
+  // the resource record
+  var database: {
+    phase: Phase,
+    counter: int,
+  }
   var service: { ready: Set[int] }                                   // the memory of the service
-  var network: { inFlight: Set[int], ok: Set[int], failed: Set[int] } // requests and replies
+  // requests and replies
+  var network: {
+    inFlight: Set[int],
+    ok: Set[int],
+    failed: Set[int],
+  }
   var provider: { created: int }                                     // the resources that exist
 
   pure val Tokens = 1.to(3)
@@ -25,7 +34,8 @@ module faults {
   }
 
   action serviceReserves = all {
-    database.phase == Idle, database.counter < 3,
+    database.phase == Idle,
+    database.counter < 3,
     database' = {
       phase: Busy,
       counter: database.counter + 1,
@@ -56,7 +66,9 @@ module faults {
     provider' = { created: provider.created + 1 },
   }
   action serviceReadsSuccess(t) = all {
-    t == database.counter, network.ok.contains(t), database.phase.in(Set(Busy, Unknown)),
+    t == database.counter,
+    network.ok.contains(t),
+    database.phase.in(Set(Busy, Unknown)),
     database' = {
       ...database,
       phase: Created,
@@ -123,7 +135,9 @@ module faults {
 
   // The service reads a refusal for request t.
   action serviceReadsRefusal(t) = all {
-    t == database.counter, network.failed.contains(t), database.phase.in(Set(Busy, Unknown)),
+    t == database.counter,
+    network.failed.contains(t),
+    database.phase.in(Set(Busy, Unknown)),
     database' = {
       ...database,
       phase: Idle,
@@ -136,9 +150,15 @@ module faults {
   action step = {
     nondet t = Tokens.oneOf()
     any {
-      serviceReserves, serviceSends(t), providerCreates(t), providerRefuses(t),
-      serviceReadsSuccess(t), serviceReadsRefusal(t),
-      serviceCrashesBeforeSend(t), replyLost(t), timeoutFires,
+      serviceReserves,
+      serviceSends(t),
+      providerCreates(t),
+      providerRefuses(t),
+      serviceReadsSuccess(t),
+      serviceReadsRefusal(t),
+      serviceCrashesBeforeSend(t),
+      replyLost(t),
+      timeoutFires,
     }
   }
 

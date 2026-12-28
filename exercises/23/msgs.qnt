@@ -48,7 +48,8 @@ module msgs {
   }
 
   action serviceReadsSuccess(k) = all {
-    database.phase == Busy, k == key,
+    database.phase == Busy,
+    k == key,
     database' = { phase: Created },
     network' = network,
     provider' = provider,

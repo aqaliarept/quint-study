@@ -32,7 +32,10 @@ module repair {
   }
 
 //S
-  action step = any { acquire, release }
+  action step = any {
+    acquire,
+    release,
+  }
 //T
   action step = acquire or release
 //E

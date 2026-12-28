@@ -17,22 +17,38 @@ module queue {
   // 5.3: write the action serve(t): ticket t must be queued, and total < 5.
   // t leaves queued, enters served, and total grows by one.
   action serve(t) = all {
-    s.queued.contains(t), s.total < 5,
-    s' = { ...s, queued: s.queued.exclude(Set(t)), served: s.served.union(Set(t)), total: s.total + 1 },
+    s.queued.contains(t),
+    s.total < 5,
+    s' = {
+      ...s,
+      queued: s.queued.exclude(Set(t)),
+      served: s.served.union(Set(t)),
+      total: s.total + 1,
+    },
   }
 
   // 5.4: a served ticket t goes back to queued. total does not change.
   action requeue(t) = all {
     s.served.contains(t),
-    s' = { ...s, served: s.served.exclude(Set(t)), queued: s.queued.union(Set(t)) },
+    s' = {
+      ...s,
+      served: s.served.exclude(Set(t)),
+      queued: s.queued.union(Set(t)),
+    },
   }
 
   // 5.3: choose a ticket from Tickets with nondet, and serve it.
   // 5.4: instead, pick the ticket for serve from s.queued and the ticket
   // for requeue from s.served, each inside its own branch.
   action step = any {
-    all { s.queued != Set(), { nondet t = s.queued.oneOf() serve(t) } },
-    all { s.served != Set(), { nondet t = s.served.oneOf() requeue(t) } },
+    all {
+      s.queued != Set(),
+      { nondet t = s.queued.oneOf() serve(t) },
+    },
+    all {
+      s.served != Set(),
+      { nondet t = s.served.oneOf() requeue(t) },
+    },
   }
 
   // 5.3: every ticket is in queued or in served.

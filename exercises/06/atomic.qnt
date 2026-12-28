@@ -8,9 +8,17 @@
 module atomic {
   type Phase = Idle | Busy | Created
 
-  var database: { phase: Phase, counter: int }         // the resource record
+  // the resource record
+  var database: {
+    phase: Phase,
+    counter: int,
+  }
   var service: { ready: Set[int] }                     // the memory of the service
-  var network: { inFlight: Set[int], ok: Set[int] }    // requests and replies
+  // requests and replies
+  var network: {
+    inFlight: Set[int],
+    ok: Set[int],
+  }
   var provider: { created: int }                       // the resources that exist
 
   pure val Tokens = 1.to(2)
@@ -29,7 +37,8 @@ module atomic {
   }
 
   action serviceReserves = all {
-    database.phase == Idle, database.counter < 2,
+    database.phase == Idle,
+    database.counter < 2,
     database' = {
       phase: Busy,
       counter: database.counter + 1,
@@ -52,7 +61,8 @@ module atomic {
   }
 
   action serviceCallsProvider(t) = all {
-    database.phase == Busy, service.ready.contains(t),
+    database.phase == Busy,
+    service.ready.contains(t),
     database' = {
       ...database,
       phase: Created,
@@ -64,7 +74,11 @@ module atomic {
 
   action step = {
     nondet t = Tokens.oneOf()
-    any { serviceReserves, timeoutFiresAndResets, serviceCallsProvider(t) }
+    any {
+      serviceReserves,
+      timeoutFiresAndResets,
+      serviceCallsProvider(t),
+    }
   }
 
   invariant noDuplicateResource = provider.created <= 1

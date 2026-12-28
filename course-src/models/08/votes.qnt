@@ -32,8 +32,12 @@ module votes {
   // 8.1: while the vote is open, a voter who has not voted yet chooses option o.
   action castVote(v, o) = all {
 //S
-    s.open, not(hasVoted(v)),
-    s' = { ...s, ballot: s.ballot.set(v, o) },
+    s.open,
+    not(hasVoted(v)),
+    s' = {
+      ...s,
+      ballot: s.ballot.set(v, o),
+    },
 //T
     false, // TODO guard
     s' = s, // TODO update
@@ -43,11 +47,15 @@ module votes {
   // 8.2: the vote closes only when every voter has voted.
   action close = all {
 //S
-    s.open, Voters.forall(v => hasVoted(v)),
+    s.open,
+    Voters.forall(v => hasVoted(v)),
 //T
     s.open, // TODO: and every voter has voted
 //E
-    s' = { ...s, open: false },
+    s' = {
+      ...s,
+      open: false,
+    },
   }
 
   // 8.3: a new vote: every ballot back to 0, and open again.

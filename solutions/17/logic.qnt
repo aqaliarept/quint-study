@@ -3,7 +3,11 @@
 // holds the state and calls answer. Run: ./check 17.3
 module logic {
   type Phase = Idle | Busy
-  type ResourceRecord = { epoch: int, counter: int, phase: Phase }
+  type ResourceRecord = {
+    epoch: int,
+    counter: int,
+    phase: Phase,
+  }
 
   // What the database answers to "may I send a request?"
   type Answer = StaleLeader | NotActivated | RecordBusy | Granted(int)

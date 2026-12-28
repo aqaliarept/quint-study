@@ -185,7 +185,8 @@
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action serviceFindsOwnRecord(p) = all {
-  memoryOf(p) == Unsure, database.record == p,
+  memoryOf(p) == Unsure,
+  database.record == p,
   database&#39; = database,
   instances&#39; = remember(p, MaySend),
   service&#39; = service,
@@ -194,7 +195,8 @@
 }
 
 action serviceFindsOtherRecord(p) = all {
-  memoryOf(p) == Unsure, database.record != p,
+  memoryOf(p) == Unsure,
+  database.record != p,
   database&#39; = database,
   instances&#39; = remember(p, Nothing),
   service&#39; = service,

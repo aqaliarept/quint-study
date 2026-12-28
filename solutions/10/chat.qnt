@@ -23,14 +23,19 @@ module chat {
   {
     val n = s.log.length()
     all {
-      n > 0, n < 4, s.log[n - 1] != p,
+      n > 0,
+      n < 4,
+      s.log[n - 1] != p,
       s' = { log: s.log.append(p) },
     }
   }
 
   action step = {
     nondet p = People.oneOf()
-    any { start(p), reply(p) }
+    any {
+      start(p),
+      reply(p),
+    }
   }
 
   // 10.1: no two neighbouring messages come from the same person.

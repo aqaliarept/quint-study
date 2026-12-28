@@ -5,7 +5,11 @@
 module evidence {
   type Phase = Idle | Busy | Unknown | Created
 
-  var database: { phase: Phase, counter: int }   // the resource record; counter: reservations so far (only for the bound)
+  // the resource record; counter: reservations so far (only for the bound)
+  var database: {
+    phase: Phase,
+    counter: int,
+  }
   var service: { ready: int }   // permissions held by (possibly paused) service instances
   var provider: {
     inFlight: int,           // requests the provider accepted but has not finished
@@ -33,7 +37,8 @@ module evidence {
   }
 
   action serviceReserves = all {
-    database.phase == Idle, database.counter < 3,
+    database.phase == Idle,
+    database.counter < 3,
     database' = {
       phase: Busy,
       counter: database.counter + 1,
@@ -103,7 +108,8 @@ module evidence {
   // (a) The provider's operation list is empty, so nothing is in progress.
   //     What must be established FIRST for this answer to stay true?
   action operatorSeesQuietProvider = all {
-    database.phase == Unknown, provider.inFlight == 0,
+    database.phase == Unknown,
+    provider.inFlight == 0,
 //S
     operator.instanceGone,
 //T
@@ -120,7 +126,8 @@ module evidence {
 
   // The resource exists: adopt it.
   action operatorAdopts = all {
-    database.phase == Unknown, provider.created == 1,
+    database.phase == Unknown,
+    provider.created == 1,
     database' = {
       ...database,
       phase: Created,
@@ -132,9 +139,11 @@ module evidence {
 
   // (b) The resource does not exist, and both pieces of evidence are in.
   action operatorResetsCarefully = all {
-    database.phase == Unknown, provider.created == 0,
+    database.phase == Unknown,
+    provider.created == 0,
 //S
-    operator.instanceGone, operator.apiQuiet,
+    operator.instanceGone,
+    operator.apiQuiet,
 //T
     false, // TODO: replace
 //E
@@ -149,7 +158,8 @@ module evidence {
 
   // "I looked, there is nothing there."
   action operatorResetsAfterLooking = all {
-    database.phase == Unknown, provider.created == 0,
+    database.phase == Unknown,
+    provider.created == 0,
     database' = {
       ...database,
       phase: Idle,
@@ -160,7 +170,12 @@ module evidence {
   }
 
   action common = any {
-    serviceReserves, serviceSends, providerCreates, requestLost, timeoutFires, operatorAdopts,
+    serviceReserves,
+    serviceSends,
+    providerCreates,
+    requestLost,
+    timeoutFires,
+    operatorAdopts,
     all {
       database' = database,
       service' = service,
@@ -168,8 +183,16 @@ module evidence {
       operator' = operator,
     },
   }
-  action step = any { common, operatorKillsInstance, operatorSeesQuietProvider, operatorResetsCarefully }
-  action lookStep = any { common, operatorResetsAfterLooking }
+  action step = any {
+    common,
+    operatorKillsInstance,
+    operatorSeesQuietProvider,
+    operatorResetsCarefully,
+  }
+  action lookStep = any {
+    common,
+    operatorResetsAfterLooking,
+  }
 
   invariant noDuplicateResource = provider.created <= 1
   observation recovered = database.phase == Created and database.counter > 1

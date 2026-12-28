@@ -72,7 +72,7 @@ const X = {
   '4.1': { file: '04/requestTest.qnt', checks: [
     ownTests('all three tests exist and pass', { names: ['happyPathTest', 'lateEffectTest', 'noRetryTest'] }),
     gw('a test fails if timeoutFires returns to Idle', "phase' = Unknown", "phase' = Idle"),
-    gw('a test fails if timeoutFires cancels the request', "phase' = Unknown, inFlight' = inFlight", "phase' = Unknown, inFlight' = false"),
+    gw('a test fails if timeoutFires cancels the request', "phase' = Unknown,\n    inFlight' = inFlight", "phase' = Unknown,\n    inFlight' = false"),
     gw('a test fails if serviceReadsSuccess forgets the phase', "phase' = Created", "phase' = phase"),
     gw('a test fails if providerCreates makes nothing', "created' = created + 1", "created' = created") ] },
   '5.1': { file: '05/spots.qnt', checks: [
@@ -308,9 +308,9 @@ const X = {
     tlc('the careful procedure is safe in every state', ['--invariant=noDuplicateResource']) ] },
   '22.1': { file: '22/liveness.qnt', checks: [
     tlc('settles holds', ['--no-invariant', '--temporal=settles']),
-    tlc('settles is not trivially true', ['--no-invariant', '--temporal=settles'], { expect: 'violation', patch: { 'liveness.qnt': ["phase == Busy, phase' = Unknown", "phase == Busy, phase' = Idle"] } }),
+    tlc('settles is not trivially true', ['--no-invariant', '--temporal=settles'], { expect: 'violation', patch: { 'liveness.qnt': ["phase == Busy,\n    phase' = Unknown", "phase == Busy,\n    phase' = Idle"] } }),
     tlc('hopeful is refuted', ['--no-invariant', '--temporal=hopeful'], { expect: 'violation' }),
-    tlc('hopeful would hold if serviceReadsSuccess were guaranteed', ['--no-invariant', '--temporal=hopeful'], { patch: { 'liveness.qnt': ['any { serviceReserves, timeoutFires }', 'any { serviceReserves, serviceReadsSuccess }'] } }),
+    tlc('hopeful would hold if serviceReadsSuccess were guaranteed', ['--no-invariant', '--temporal=hopeful'], { patch: { 'liveness.qnt': ['action progress = any {\n    serviceReserves,\n    timeoutFires,', 'action progress = any {\n    serviceReserves,\n    serviceReadsSuccess,'] } }),
     tlc('createdIsFinal holds', ['--no-invariant', '--temporal=createdIsFinal']),
     tlc('createdIsFinal notices a reset', ['--no-invariant', '--temporal=createdIsFinal'], { expect: 'violation', patch: { 'liveness.qnt': ["action stutter = phase' = phase", "action stutter = phase' = Idle"] } }),
     tlc('step 4: TLC run of hopefulWithTimer with timerStep', ['--no-invariant', '--temporal=hopefulWithTimer', '--step=timerStep'], { expect: 'violation' }) ] },

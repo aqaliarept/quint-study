@@ -58,14 +58,26 @@
   import depot as D from &quot;./depot&quot;
   import courier as C from &quot;./courier&quot;
 
-  action init = all { D::init, C::init }
+  action init = all {
+    D::init,
+    C::init,
+  }
 
-  action load(p: int): bool = all { D::hand(p), C::take(p) }
-  action drop(p: int): bool = all { C::deliver(p), D::stutter }
+  action load(p: int): bool = all {
+    D::hand(p),
+    C::take(p),
+  }
+  action drop(p: int): bool = all {
+    C::deliver(p),
+    D::stutter,
+  }
 
   action step = {
     nondet p = Parcels.oneOf()
-    any { load(p), drop(p) }
+    any {
+      load(p),
+      drop(p),
+    }
   }
 }
 </code></pre>
@@ -341,7 +353,7 @@ invariant everyParcelKept = atDepot.union(onVan).union(done) == Parcels
 <p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
 <nav><a href="0010-lists.html">← Lists</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0012-fencing.html">Fencing: the receiver rejects stale requests →</a></nav>
 </main>
-<script type="application/json" id="quiz-code">{"l11-system":"module system {\n  import types.* from \"./types\"\n  import depot as D from \"./depot\"\n  import courier as C from \"./courier\"\n\n  action init = all { D::init, C::init }\n\n  action load(p: int): bool = all { D::hand(p), C::take(p) }\n  action drop(p: int): bool = all { C::deliver(p), D::stutter }\n\n  action step = {\n    nondet p = Parcels.oneOf()\n    any { load(p), drop(p) }\n  }\n}"}</script>
+<script type="application/json" id="quiz-code">{"l11-system":"module system {\n  import types.* from \"./types\"\n  import depot as D from \"./depot\"\n  import courier as C from \"./courier\"\n\n  action init = all {\n    D::init,\n    C::init,\n  }\n\n  action load(p: int): bool = all {\n    D::hand(p),\n    C::take(p),\n  }\n  action drop(p: int): bool = all {\n    C::deliver(p),\n    D::stutter,\n  }\n\n  action step = {\n    nondet p = Parcels.oneOf()\n    any {\n      load(p),\n      drop(p),\n    }\n  }\n}"}</script>
 <script src="../assets/course.js"></script>
 </body>
 </html>

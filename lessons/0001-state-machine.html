@@ -28,16 +28,26 @@
   var phase: Phase                  // state: what is remembered
   var uses: int
 
-  action init = all { phase&#39; = Free, uses&#39; = 0 }
+  action init = all {
+    phase&#39; = Free,
+    uses&#39; = 0,
+  }
 
   action acquire = all {
     phase == Free,                  // guard: when is this step allowed?
     phase&#39; = Held,                  // update: the value in the NEXT state
     uses&#39; = uses + 1,
   }
-  action release = all { phase == Held, phase&#39; = Free, uses&#39; = uses }
+  action release = all {
+    phase == Held,
+    phase&#39; = Free,
+    uses&#39; = uses,
+  }
 
-  action step = any { acquire, release }
+  action step = any {
+    acquire,
+    release,
+  }
 }
 </code></pre>
 </aside>
@@ -261,7 +271,11 @@ action release = all {
   uses&#39; = uses,                // fix 3: was missing
 }
 
-action step = any { acquire, release }   // fix 2: was `acquire or release`
+// fix 2: was `acquire or release`
+action step = any {
+  acquire,
+  release,
+}
 </code></pre>
 <p>The command <code>quint typecheck</code> reports the errors in this order. Each fix exposes the next one.</p>
 <div class="scroll"><table>
@@ -345,7 +359,7 @@ action step = any { acquire, release }   // fix 2: was `acquire or release`
 <p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
 <nav><span></span><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0002-invariants.html">Invariants: does the service need a database? →</a></nav>
 </main>
-<script type="application/json" id="quiz-code">{"lock":"module lock {\n  type Phase = Free | Held          // the possible values\n  var phase: Phase                  // state: what is remembered\n  var uses: int\n\n  action init = all { phase' = Free, uses' = 0 }\n\n  action acquire = all {\n    phase == Free,                  // guard: when is this step allowed?\n    phase' = Held,                  // update: the value in the NEXT state\n    uses' = uses + 1,\n  }\n  action release = all { phase == Held, phase' = Free, uses' = uses }\n\n  action step = any { acquire, release }\n}"}</script>
+<script type="application/json" id="quiz-code">{"lock":"module lock {\n  type Phase = Free | Held          // the possible values\n  var phase: Phase                  // state: what is remembered\n  var uses: int\n\n  action init = all {\n    phase' = Free,\n    uses' = 0,\n  }\n\n  action acquire = all {\n    phase == Free,                  // guard: when is this step allowed?\n    phase' = Held,                  // update: the value in the NEXT state\n    uses' = uses + 1,\n  }\n  action release = all {\n    phase == Held,\n    phase' = Free,\n    uses' = uses,\n  }\n\n  action step = any {\n    acquire,\n    release,\n  }\n}"}</script>
 <script src="../assets/course.js"></script>
 </body>
 </html>

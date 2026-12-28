@@ -206,7 +206,8 @@
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
 <pre><code class="language-quint">action workerReserves(w) = all {
-  database.phase == Idle, database.counter &lt; 3,
+  database.phase == Idle,
+  database.counter &lt; 3,
   database&#39; = {
     phase: Busy,
     counter: database.counter + 1,

@@ -9,7 +9,11 @@ module bounded {
   pure val ServiceInstances = Set(1, 2)
   const MaxEpoch: int
 
-  var coordination: { leaseOwner: int, leaseEpoch: int }  // the lease (0 = nobody) and the newest epoch
+  // the lease (0 = nobody) and the newest epoch
+  var coordination: {
+    leaseOwner: int,
+    leaseEpoch: int,
+  }
   var instances: int -> { localEpoch: int }     // the epoch each service instance was given with its lease
 
   action init = all {
@@ -55,7 +59,11 @@ module bounded {
 
   action step = {
     nondet p = ServiceInstances.oneOf()
-    any { instanceRequestsLease(p), leaseExpires, stutter }
+    any {
+      instanceRequestsLease(p),
+      leaseExpires,
+      stutter,
+    }
   }
 
   invariant neverAhead = ServiceInstances.forall(p => instances.get(p).localEpoch <= coordination.leaseEpoch)

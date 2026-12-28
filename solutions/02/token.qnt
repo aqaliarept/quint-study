@@ -38,10 +38,17 @@ module token {
     tokenKnown' = false,
   }
 
-  action step = any { serviceCallsProvider, serviceRestarts, providerForgetsToken }
+  action step = any {
+    serviceCallsProvider,
+    serviceRestarts,
+    providerForgetsToken,
+  }
 
   // The same model with a provider that keeps the client token for good.
-  action tokenKeptStep = any { serviceCallsProvider, serviceRestarts }
+  action tokenKeptStep = any {
+    serviceCallsProvider,
+    serviceRestarts,
+  }
 
   // The resource is never created twice.
   invariant noDuplicateResource = created <= 1

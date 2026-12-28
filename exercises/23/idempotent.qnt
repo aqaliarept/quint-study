@@ -5,9 +5,18 @@
 // Run: ./check 23.1   then   ./check 23.2
 module idempotent {
   type Phase = Idle | Busy | Unknown | Created
-  type Key = { operation: str, epoch: int, attempt: int }
+  type Key = {
+    operation: str,
+    epoch: int,
+    attempt: int,
+  }
 
-  var database: { phase: Phase, epoch: int, attempt: int }   // the resource record and the leader epoch
+  // the resource record and the leader epoch
+  var database: {
+    phase: Phase,
+    epoch: int,
+    attempt: int,
+  }
   var network: { inFlight: Set[Key] }     // a key may be re-sent, so this is a set of keys
   var provider: { resources: Set[Key] }   // one resource per distinct key
 
@@ -81,7 +90,8 @@ module idempotent {
 
   // As in lesson 19, a late success is accepted in Unknown as well as in Busy.
   action serviceReadsSuccess = all {
-    database.phase.in(Set(Busy, Unknown)), provider.resources.contains(key),
+    database.phase.in(Set(Busy, Unknown)),
+    provider.resources.contains(key),
     database' = {
       ...database,
       phase: Created,
@@ -91,8 +101,15 @@ module idempotent {
   }
 
   action step = any {
-    leaderChanges, serviceSends, timeoutFires, serviceRetries, serviceReadsSuccess,
-    all { network.inFlight != Set(), { nondet k = network.inFlight.oneOf() providerCreates(k) } },
+    leaderChanges,
+    serviceSends,
+    timeoutFires,
+    serviceRetries,
+    serviceReadsSuccess,
+    all {
+      network.inFlight != Set(),
+      { nondet k = network.inFlight.oneOf() providerCreates(k) },
+    },
     all {
       database' = database,
       network' = network,
