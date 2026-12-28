@@ -6,7 +6,7 @@ module queue {
 //S
   pure val Tickets = 1.to(3)
 //T
-  pure val Tickets: Set[int] = Set() // TODO
+//~  pure val Tickets: Set[int] = Set() // TODO
 //E
 
   type State = {
@@ -32,7 +32,7 @@ module queue {
     },
   }
 //T
-  // TODO: action serve(t) = ...
+//~  // TODO: action serve(t) = ...
 //E
 
   // 5.4: a served ticket t goes back to queued. total does not change.
@@ -45,8 +45,8 @@ module queue {
       queued: s.queued.union(Set(t)),
     },
 //T
-    false, // TODO guard
-    s' = s, // TODO update
+//~    false, // TODO guard
+//~    s' = s, // TODO update
 //E
   }
 
@@ -65,7 +65,7 @@ module queue {
     },
   }
 //T
-  action step = s' = s // TODO
+//~  action step = s' = s // TODO
 //E
 
   // 5.3: every ticket is in queued or in served.
@@ -73,7 +73,7 @@ module queue {
 //S
     s.queued.union(s.served) == Tickets
 //T
-    true // TODO
+//~    true // TODO
 //E
 
   invariant noTicketTwice = s.queued.intersect(s.served) == Set()

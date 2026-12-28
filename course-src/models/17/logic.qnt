@@ -24,6 +24,6 @@ module logic {
     else if (record.phase != Idle) RecordBusy
     else Granted(record.counter + 1)
 //T
-    RecordBusy // TODO: if (...) ... else if (...) ... else ...
+//~    RecordBusy // TODO: if (...) ... else if (...) ... else ...
 //E
 }

@@ -9,7 +9,7 @@ module requestTest {
     init.then(serviceReserves).then(providerCreates).then(serviceReadsSuccess)
       .expect(phase == Created and created == 1)
 //T
-  run happyPathTest = init // TODO
+//~  run happyPathTest = init // TODO
 //E
 
   // The timeout fires first, then the provider creates the resource.
@@ -19,13 +19,13 @@ module requestTest {
     init.then(serviceReserves).then(timeoutFires).then(providerCreates)
       .expect(phase == Unknown and created == 1)
 //T
-  run lateEffectTest = init // TODO
+//~  run lateEffectTest = init // TODO
 //E
 
   // After a timeout, a second serviceReserves must be impossible. End with .fail()
 //S
   run noRetryTest = init.then(serviceReserves).then(timeoutFires).then(serviceReserves.fail())
 //T
-  run noRetryTest = init // TODO
+//~  run noRetryTest = init // TODO
 //E
 }

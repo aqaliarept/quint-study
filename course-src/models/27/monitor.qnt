@@ -52,19 +52,19 @@ module monitor {
     (prevDatabase.records.get(r).phase == P::Unknown and P::database.records.get(r).phase == P::Idle) implies
       prevNetwork.failed.contains({ resource: r, attempt: prevDatabase.records.get(r).attempt }))
 //T
-  // TODO: init, step and resetStep, each of which also sets prevDatabase and prevNetwork;
-  //       the invariants createdIsFinal and leavesUnknownOnlyOnFailure.
-  //       In init the variables of the protocol have no value yet, so P::database
-  //       cannot be read there: quint stops with QNT502 "Variable database not set".
-  action init = all {
-    P::init,
-    prevDatabase' = P::database,
-    prevNetwork' = P::network,
-  }
-  action step = all {
-    prevDatabase' = prevDatabase,
-    prevNetwork' = prevNetwork,
-    P::step,
-  }
+//~  // TODO: init, step and resetStep, each of which also sets prevDatabase and prevNetwork;
+//~  //       the invariants createdIsFinal and leavesUnknownOnlyOnFailure.
+//~  //       In init the variables of the protocol have no value yet, so P::database
+//~  //       cannot be read there: quint stops with QNT502 "Variable database not set".
+//~  action init = all {
+//~    P::init,
+//~    prevDatabase' = P::database,
+//~    prevNetwork' = P::network,
+//~  }
+//~  action step = all {
+//~    prevDatabase' = prevDatabase,
+//~    prevNetwork' = prevNetwork,
+//~    P::step,
+//~  }
 //E
 }

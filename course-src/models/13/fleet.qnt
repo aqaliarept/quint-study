@@ -9,7 +9,7 @@ module fleet {
   import courier(VanSize = 1) as bike from "./courier"
   import courier(VanSize = 3) as truck from "./courier"
 //T
-  // TODO: the two imports
+//~  // TODO: the two imports
 //E
 
   // 13.3: start the depot and both vehicles.
@@ -19,7 +19,7 @@ module fleet {
     bike::init,
     truck::init,
 //T
-    D::init, // TODO
+//~    D::init, // TODO
 //E
   }
 
@@ -30,7 +30,7 @@ module fleet {
     bike::take(p),
     truck::stutter,
 //T
-    false, // TODO
+//~    false, // TODO
 //E
   }
   action toTruck(p: int): bool = all {
@@ -39,7 +39,7 @@ module fleet {
     truck::take(p),
     bike::stutter,
 //T
-    false, // TODO
+//~    false, // TODO
 //E
   }
 
@@ -50,7 +50,7 @@ module fleet {
     truck::stutter,
     D::stutter,
 //T
-    false, // TODO
+//~    false, // TODO
 //E
   }
   action truckDelivers(p: int): bool = all {
@@ -59,7 +59,7 @@ module fleet {
     bike::stutter,
     D::stutter,
 //T
-    false, // TODO
+//~    false, // TODO
 //E
   }
 
@@ -80,9 +80,9 @@ module fleet {
   val onTruck = truck::van
   val done = bike::delivered.union(truck::delivered)
 //T
-  val onBike: Set[int] = Set() // TODO
-  val onTruck: Set[int] = Set() // TODO
-  val done: Set[int] = Set() // TODO
+//~  val onBike: Set[int] = Set() // TODO
+//~  val onTruck: Set[int] = Set() // TODO
+//~  val done: Set[int] = Set() // TODO
 //E
 
   invariant everyParcelKept = atDepot.union(onBike).union(onTruck).union(done) == Parcels

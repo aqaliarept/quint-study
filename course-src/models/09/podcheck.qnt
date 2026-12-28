@@ -101,7 +101,7 @@ module podcheck {
 //S
     not(kubernetes.objects.contains(coordination.lastOwner)),
 //T
-    false, // TODO
+//~    false, // TODO
 //E
     becomeLeader(p),
   }

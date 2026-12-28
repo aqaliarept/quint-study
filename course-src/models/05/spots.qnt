@@ -9,7 +9,7 @@ module spots {
 //S
     free' = 1.to(3),
 //T
-    free' = Set(), // TODO
+//~    free' = Set(), // TODO
 //E
     taken' = Set(),
   }
@@ -27,10 +27,10 @@ module spots {
     free' = free.exclude(Set(2)),
     taken' = taken.union(Set(2)),
 //T
-    false, // TODO guard
-    // TODO update
-    free' = free,
-    taken' = taken,
+//~    false, // TODO guard
+//~    // TODO update
+//~    free' = free,
+//~    taken' = taken,
 //E
   }
 
@@ -50,20 +50,20 @@ module spots {
 //S
   invariant noSpotTwice = free.intersect(taken) == Set()
 //T
-  invariant noSpotTwice = true // TODO
+//~  invariant noSpotTwice = true // TODO
 //E
 
   // 5.1: spot 3 stays free (use in).
 //S
   invariant spot3Free = 3.in(free)
 //T
-  invariant spot3Free = true // TODO
+//~  invariant spot3Free = true // TODO
 //E
 
   // 5.1: two spots are taken (use size).
 //S
   observation twoTaken = taken.size() == 2
 //T
-  observation twoTaken = false // TODO
+//~  observation twoTaken = false // TODO
 //E
 }

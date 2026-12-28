@@ -25,7 +25,7 @@ module idempotent {
 //S
     { operation: operation, epoch: 0, attempt: 0 }
 //T
-    { operation: operation, epoch: epoch, attempt: attempt }
+//~    { operation: operation, epoch: epoch, attempt: attempt }
 //E
 
   val key = keyFor("create-cluster-123", database.epoch, database.attempt)
@@ -97,10 +97,10 @@ module idempotent {
     network' = { inFlight: network.inFlight.union(Set(keyFor("create-cluster-123", database.epoch, database.attempt + 1))) },
     provider' = provider,
 //T
-    false, // TODO
-    database' = database,
-    network' = network,
-    provider' = provider,
+//~    false, // TODO
+//~    database' = database,
+//~    network' = network,
+//~    provider' = provider,
 //E
   }
 

@@ -22,10 +22,10 @@ module storage {
       log: storage.log.append(e),
     },
 //T
-    storage' = {
-      highest: storage.highest,
-      log: storage.log.append(e),
-    },
+//~    storage' = {
+//~      highest: storage.highest,
+//~      log: storage.log.append(e),
+//~    },
 //E
   }
 

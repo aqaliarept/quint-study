@@ -42,12 +42,12 @@ module soup {
     },
     provider' = provider,
 //T
-    false, // TODO guard
-    // TODO update
-    database' = database,
-    service' = service,
-    network' = network,
-    provider' = provider,
+//~    false, // TODO guard
+//~    // TODO update
+//~    database' = database,
+//~    service' = service,
+//~    network' = network,
+//~    provider' = provider,
 //E
   }
 
@@ -63,12 +63,12 @@ module soup {
     },
     provider' = { created: provider.created + 1 },
 //T
-    false, // TODO guard
-    // TODO update
-    database' = database,
-    service' = service,
-    network' = network,
-    provider' = provider,
+//~    false, // TODO guard
+//~    // TODO update
+//~    database' = database,
+//~    service' = service,
+//~    network' = network,
+//~    provider' = provider,
 //E
   }
 
@@ -89,6 +89,6 @@ module soup {
     network.inFlight.intersect(network.ok) == Set(),
   }
 //T
-  invariant singleUse = true // TODO: use intersect
+//~  invariant singleUse = true // TODO: use intersect
 //E
 }

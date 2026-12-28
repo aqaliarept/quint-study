@@ -315,25 +315,25 @@ module provisioning {
   observation isolatedFailure =
     database.records.get("vm").phase == Unknown and database.records.get("disk").phase == Created
 //T
-  // TODO: init, the actions, step, operatorResets(r),
-  //       resetStep, three invariants and two observations.
-  // Start with init and instanceRequestsLease, typecheck, then grow one action at a time.
-  action init = all {
-    coordination' = coordination,
-    instances' = instances,
-    database' = database,
-    service' = service,
-    network' = network,
-    provider' = provider,
-  }
-  action step = all {
-    coordination' = coordination,
-    instances' = instances,
-    database' = database,
-    service' = service,
-    network' = network,
-    provider' = provider,
-  }
+//~  // TODO: init, the actions, step, operatorResets(r),
+//~  //       resetStep, three invariants and two observations.
+//~  // Start with init and instanceRequestsLease, typecheck, then grow one action at a time.
+//~  action init = all {
+//~    coordination' = coordination,
+//~    instances' = instances,
+//~    database' = database,
+//~    service' = service,
+//~    network' = network,
+//~    provider' = provider,
+//~  }
+//~  action step = all {
+//~    coordination' = coordination,
+//~    instances' = instances,
+//~    database' = database,
+//~    service' = service,
+//~    network' = network,
+//~    provider' = provider,
+//~  }
 //E
 }
 
@@ -347,6 +347,6 @@ module p2r1 {
 //S
   import provisioning(ServiceInstances = Set(1, 2), Resources = Set("vm"), MaxEpoch = 2, MaxAttempt = 2).*
 //T
-  // TODO
+//~  // TODO
 //E
 }

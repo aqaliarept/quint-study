@@ -16,7 +16,7 @@ module repair {
 //S
     phase == Free,
 //T
-    phase = Free,
+//~    phase = Free,
 //E
     phase' = Held,
     uses' = uses + 1,
@@ -37,6 +37,6 @@ module repair {
     release,
   }
 //T
-  action step = acquire or release
+//~  action step = acquire or release
 //E
 }

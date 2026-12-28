@@ -9,7 +9,7 @@ module system {
 //S
   import courier(VanSize = VanSize) as C from "./courier"
 //T
-  import courier as C from "./courier" // TODO: set the constant
+//~  import courier as C from "./courier" // TODO: set the constant
 //E
 
   action init = all {

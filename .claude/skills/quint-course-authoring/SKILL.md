@@ -31,7 +31,10 @@ are in English. Read `references/style-guide.md` before you write or rewrite pro
 | `README.md` | the only top-level doc (Getting started, Mission, Resources) | yes |
 
 Marker format in a model source: lines between `//S` and `//T` are the solution, lines between
-`//T` and `//E` are the starter placeholder (`false, // TODO`), everything else is shared.
+`//T` and `//E` are the starter placeholder, each line commented out with `//~` at column 0
+(`//~    false, // TODO`), everything else is shared. The `//~` keeps a source valid Quint (it is
+the solution model: it typechecks and the editor shows no conflicting definitions); the build
+strips it. All readers use `course-src/tools/markers.mjs`.
 
 ## Safety rules (never break)
 

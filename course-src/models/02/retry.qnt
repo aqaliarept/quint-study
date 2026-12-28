@@ -44,7 +44,7 @@ module retry {
 //S
     phase' = Unknown,
 //T
-    phase' = Idle,
+//~    phase' = Idle,
 //E
     waiting' = false,
     created' = created,

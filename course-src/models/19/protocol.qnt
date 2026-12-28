@@ -102,13 +102,13 @@ module protocol {
     network' = network,
     provider' = provider,
 //T
-    false, // TODO
-    coordination' = coordination,
-    database' = database,
-    instances' = instances,
-    service' = service,
-    network' = network,
-    provider' = provider,
+//~    false, // TODO
+//~    coordination' = coordination,
+//~    database' = database,
+//~    instances' = instances,
+//~    service' = service,
+//~    network' = network,
+//~    provider' = provider,
 //E
   }
 
@@ -127,13 +127,13 @@ module protocol {
     },
     provider' = provider,
 //T
-    false, // TODO
-    coordination' = coordination,
-    database' = database,
-    instances' = instances,
-    service' = service,
-    network' = network,
-    provider' = provider,
+//~    false, // TODO
+//~    coordination' = coordination,
+//~    database' = database,
+//~    instances' = instances,
+//~    service' = service,
+//~    network' = network,
+//~    provider' = provider,
 //E
   }
 
@@ -183,13 +183,13 @@ module protocol {
     },
     provider' = provider,
 //T
-    false, // TODO
-    coordination' = coordination,
-    database' = database,
-    instances' = instances,
-    service' = service,
-    network' = network,
-    provider' = provider,
+//~    false, // TODO
+//~    coordination' = coordination,
+//~    database' = database,
+//~    instances' = instances,
+//~    service' = service,
+//~    network' = network,
+//~    provider' = provider,
 //E
   }
   // A service instance reads a refusal for request t.
@@ -211,13 +211,13 @@ module protocol {
     },
     provider' = provider,
 //T
-    false, // TODO
-    coordination' = coordination,
-    database' = database,
-    instances' = instances,
-    service' = service,
-    network' = network,
-    provider' = provider,
+//~    false, // TODO
+//~    coordination' = coordination,
+//~    database' = database,
+//~    instances' = instances,
+//~    service' = service,
+//~    network' = network,
+//~    provider' = provider,
 //E
   }
 
@@ -257,13 +257,13 @@ module protocol {
     network' = network,
     provider' = provider,
 //T
-    false, // TODO
-    coordination' = coordination,
-    database' = database,
-    instances' = instances,
-    service' = service,
-    network' = network,
-    provider' = provider,
+//~    false, // TODO
+//~    coordination' = coordination,
+//~    database' = database,
+//~    instances' = instances,
+//~    service' = service,
+//~    network' = network,
+//~    provider' = provider,
 //E
   }
 
@@ -301,7 +301,7 @@ module protocol {
 //S
   invariant effectBudget = provider.created + service.ready.size() + network.inFlight.size() <= 1
 //T
-  invariant effectBudget = true // TODO
+//~  invariant effectBudget = true // TODO
 //E
 
   // 19.2 (b): the resource record is Unknown with a request that an older leader reserved:
@@ -312,7 +312,7 @@ module protocol {
     database.grantEpoch < database.epoch,
   }
 //T
-  observation blockedAfterFailover = false // TODO
+//~  observation blockedAfterFailover = false // TODO
 //E
 
   // 19.2 (c): an operator releases a resource record that is in Unknown,
@@ -330,13 +330,13 @@ module protocol {
     network' = network,
     provider' = provider,
 //T
-    false, // TODO
-    coordination' = coordination,
-    database' = database,
-    instances' = instances,
-    service' = service,
-    network' = network,
-    provider' = provider,
+//~    false, // TODO
+//~    coordination' = coordination,
+//~    database' = database,
+//~    instances' = instances,
+//~    service' = service,
+//~    network' = network,
+//~    provider' = provider,
 //E
   }
   action resetStep = any {

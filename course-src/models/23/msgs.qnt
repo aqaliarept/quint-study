@@ -46,11 +46,11 @@ module msgs {
       created: if (provider.keys.contains(k)) provider.created else provider.created + 1,
     },
 //T
-    provider' = {
-      ...provider,
-      deliveries: provider.deliveries + 1,
-      created: provider.created + 1,     // TODO
-    },
+//~    provider' = {
+//~      ...provider,
+//~      deliveries: provider.deliveries + 1,
+//~      created: provider.created + 1,     // TODO
+//~    },
 //E
     network' = { msgs: network.msgs.union(Set(CreateOk(k))) },
   }

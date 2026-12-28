@@ -74,6 +74,6 @@ module mutants {
     phase != Created implies created == 0,
   }
 //T
-  invariant honest = created >= 0 // TODO
+//~  invariant honest = created >= 0 // TODO
 //E
 }

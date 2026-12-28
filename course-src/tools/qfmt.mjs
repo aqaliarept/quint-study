@@ -91,9 +91,23 @@ function scan(code, stack) {
   }
 }
 
+// A model source holds the solution between //S and //T, and the starter between //T and //E with
+// each line commented out by //~ (course-src/tools/markers.mjs). The starter lines are formatted as
+// code too, in the bracket context that the solution lines start in.
 export function formatText(text) {
-  const stack = []
+  const main = [], mode = { m: 'B', atS: [], starter: [] }
   return text.split('\n').map(line => {
+    if (line === '//S') { mode.m = 'S'; mode.atS = [...main]; return line }
+    if (line === '//T') { mode.m = 'T'; mode.starter = [...mode.atS]; return line }
+    if (line === '//E') { mode.m = 'B'; return line }
+    if (mode.m === 'T' && line.startsWith('//~'))
+      return formatLine(line.slice(3), mode.starter).split('\n').map(l => '//~' + l).join('\n')
+    return formatLine(line, main)
+  }).join('\n')
+}
+
+function formatLine(line, stack) {
+  {
     const [code, comment] = splitComment(line)
     const ctx = stack[stack.length - 1]
     scan(code, stack)
@@ -117,7 +131,7 @@ export function formatText(text) {
     if (out.length === 1 && out[0] === code) return line
     if (comment) { if (out.length > 1 || out[0] !== ind + body.replace(/,$/, '') + (comma ? ',' : '')) out.unshift(ind + comment); else out[0] += ' ' + comment }
     return out.join('\n')
-  }).join('\n')
+  }
 }
 
 // Markdown: only the code of ```quint and ```qnt blocks.

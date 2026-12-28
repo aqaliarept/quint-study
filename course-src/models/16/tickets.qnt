@@ -9,7 +9,7 @@ module tickets {
 //S
   type Reply = Waiting | SoldOut | Ticket(int) | Rejected(str)
 //T
-  type Reply = Waiting | SoldOut | Ticket(int) // TODO: add Rejected(str)
+//~  type Reply = Waiting | SoldOut | Ticket(int) // TODO: add Rejected(str)
 //E
 
   type State = {
@@ -32,7 +32,7 @@ module tickets {
     else if (sold >= Capacity) SoldOut
     else Ticket(sold + 1)
 //T
-  pure def book(sold, holders, name) = Waiting // TODO: types, then the rules
+//~  pure def book(sold, holders, name) = Waiting // TODO: types, then the rules
 //E
 
   action init = s' = { sold: 0, holders: Set(), last: Waiting }
@@ -47,11 +47,11 @@ module tickets {
       | _ => s' = { ...s, last: r }
     }
 //T
-    // TODO: a Ticket must also record the sale
-    s' = {
-      ...s,
-      last: r,
-    }
+//~    // TODO: a Ticket must also record the sale
+//~    s' = {
+//~      ...s,
+//~      last: r,
+//~    }
 //E
   }
 
@@ -69,13 +69,13 @@ module tickets {
     | _ => 0
   }
 //T
-  val lastSeat = 0 // TODO
+//~  val lastSeat = 0 // TODO
 //E
 
   // 16.3: the last request came from a name that already holds a ticket.
 //S
   observation sameNameTwice = s.last == Rejected("has a ticket")
 //T
-  observation sameNameTwice = false // TODO
+//~  observation sameNameTwice = false // TODO
 //E
 }

@@ -27,7 +27,7 @@ module provision {
 //S
     attempts == 1,
 //T
-    attempts == 0,
+//~    attempts == 0,
 //E
     phase' = Created,
     attempts' = attempts,
@@ -44,6 +44,6 @@ module provision {
 //S
   observation provisioned = phase == Created
 //T
-  observation provisioned = false // TODO
+//~  observation provisioned = false // TODO
 //E
 }

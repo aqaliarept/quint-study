@@ -16,7 +16,7 @@ module votes {
 //S
     ballot: Voters.mapBy(_ => 0),
 //T
-    ballot: Map(), // TODO: Map() is an empty map; replace it
+//~    ballot: Map(), // TODO: Map() is an empty map; replace it
 //E
     open: true,
   }
@@ -26,7 +26,7 @@ module votes {
 //S
     s.ballot.get(v) != 0
 //T
-    false // TODO
+//~    false // TODO
 //E
 
   // 8.1: while the vote is open, a voter who has not voted yet chooses option o.
@@ -39,8 +39,8 @@ module votes {
       ballot: s.ballot.set(v, o),
     },
 //T
-    false, // TODO guard
-    s' = s, // TODO update
+//~    false, // TODO guard
+//~    s' = s, // TODO update
 //E
   }
 
@@ -50,7 +50,7 @@ module votes {
     s.open,
     Voters.forall(v => hasVoted(v)),
 //T
-    s.open, // TODO: and every voter has voted
+//~    s.open, // TODO: and every voter has voted
 //E
     s' = {
       ...s,
@@ -63,7 +63,7 @@ module votes {
 //S
     { ballot: Voters.mapBy(_ => 0), open: true }
 //T
-    s // TODO
+//~    s // TODO
 //E
 
   // 8.3: a closed vote can be reopened as a fresh vote.
@@ -72,8 +72,8 @@ module votes {
     not(s.open),
     s' = fresh,
 //T
-    false, // TODO guard
-    s' = s, // TODO: use fresh
+//~    false, // TODO guard
+//~    s' = s, // TODO: use fresh
 //E
   }
 
@@ -91,6 +91,6 @@ module votes {
 //S
   observation unanimous = Options.exists(o => Voters.forall(v => s.ballot.get(v) == o))
 //T
-  observation unanimous = false // TODO
+//~  observation unanimous = false // TODO
 //E
 }

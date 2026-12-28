@@ -51,20 +51,20 @@ module stories {
 //S
   observation orphan = phase == Unknown and created == 1
 //T
-  observation orphan = false // TODO
+//~  observation orphan = false // TODO
 //E
 
   // "A service instance gave up, and nothing was ever created."
 //S
   observation gaveUpEmpty = phase == Unknown and created == 0
 //T
-  observation gaveUpEmpty = false // TODO
+//~  observation gaveUpEmpty = false // TODO
 //E
 
   // "The resource exists, while the resource record is still Busy: no service instance has read the reply or given up."
 //S
   observation createdWhileBusy = phase == Busy and created == 1
 //T
-  observation createdWhileBusy = false // TODO
+//~  observation createdWhileBusy = false // TODO
 //E
 }

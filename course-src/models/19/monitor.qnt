@@ -41,9 +41,9 @@ module monitor {
     prevNetwork' = P::network,
     P::step,
 //T
-    prevDatabase' = prevDatabase, // TODO
-    prevNetwork' = prevNetwork,
-    P::step,
+//~    prevDatabase' = prevDatabase, // TODO
+//~    prevNetwork' = prevNetwork,
+//~    P::step,
 //E
   }
   action resetStep = all {
@@ -62,6 +62,6 @@ module monitor {
     (prevDatabase.phase == P::Unknown and P::database.phase == P::Idle)
       implies prevNetwork.failed.contains(prevDatabase.counter)
 //T
-  invariant leavesUnknownOnlyOnFailure = true // TODO
+//~  invariant leavesUnknownOnlyOnFailure = true // TODO
 //E
 }

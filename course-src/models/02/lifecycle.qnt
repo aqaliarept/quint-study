@@ -18,9 +18,9 @@ module lifecycle {
     phase' = Busy,
     created' = created,
 //T
-    false,              // TODO: replace with the guard
-    phase' = phase,     // TODO: next phase
-    created' = created,
+//~    false,              // TODO: replace with the guard
+//~    phase' = phase,     // TODO: next phase
+//~    created' = created,
 //E
   }
 
@@ -31,9 +31,9 @@ module lifecycle {
     phase' = Created,
     created' = created + 1,
 //T
-    false,              // TODO
-    phase' = phase,     // TODO
-    created' = created, // TODO
+//~    false,              // TODO
+//~    phase' = phase,     // TODO
+//~    created' = created, // TODO
 //E
   }
 

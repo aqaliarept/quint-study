@@ -52,14 +52,14 @@ module liveness {
 //S
   temporal settles = progress.weakFair(phase) implies eventually(phase == Created or phase == Unknown)
 //T
-  temporal settles = eventually(phase == Idle) // TODO
+//~  temporal settles = eventually(phase == Idle) // TODO
 //E
 
   // (b) The promise the business wants: same assumption, eventually Created.
 //S
   temporal hopeful = progress.weakFair(phase) implies eventually(phase == Created)
 //T
-  temporal hopeful = eventually(phase == Idle) // TODO
+//~  temporal hopeful = eventually(phase == Idle) // TODO
 //E
 
   // (c) Safety as a temporal formula: once Created, always Created.
@@ -67,7 +67,7 @@ module liveness {
 //S
   temporal createdIsFinal = always(phase == Created implies always(phase == Created))
 //T
-  temporal createdIsFinal = eventually(phase == Idle) // TODO
+//~  temporal createdIsFinal = eventually(phase == Idle) // TODO
 //E
 
   // Given, for step 4: the goal of (b), with weak fairness of the timer as well.

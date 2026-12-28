@@ -109,26 +109,26 @@ module atomic {
     }
   }
 //T
-  action serviceCallsProvider(t) = all {
-    database.phase == Busy,
-    service.ready.contains(t),
-    database' = {
-      ...database,
-      phase: Created,
-    },
-    service' = { ready: Set() },
-    network' = network,
-    provider' = { created: provider.created + 1 },
-  }
-
-  action step = {
-    nondet t = Tokens.oneOf()
-    any {
-      serviceReserves,
-      timeoutFiresAndResets,
-      serviceCallsProvider(t),
-    }
-  }
+//~  action serviceCallsProvider(t) = all {
+//~    database.phase == Busy,
+//~    service.ready.contains(t),
+//~    database' = {
+//~      ...database,
+//~      phase: Created,
+//~    },
+//~    service' = { ready: Set() },
+//~    network' = network,
+//~    provider' = { created: provider.created + 1 },
+//~  }
+//~
+//~  action step = {
+//~    nondet t = Tokens.oneOf()
+//~    any {
+//~      serviceReserves,
+//~      timeoutFiresAndResets,
+//~      serviceCallsProvider(t),
+//~    }
+//~  }
 //E
 
   invariant noDuplicateResource = provider.created <= 1

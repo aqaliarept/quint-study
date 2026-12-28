@@ -8,6 +8,7 @@
 import fs from 'node:fs'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { formatText, formatMarkdown } from './qfmt.mjs'
+import { split } from './markers.mjs'
 
 const staged = (process.env.STAGED ?? '').split(/\s+/).filter(f => f && fs.existsSync(f))
 const errors = [], learner = new Set()
@@ -17,14 +18,7 @@ const ignored = staged.length ? spawnSync('git', ['check-ignore', '--no-index', 
 for (const f of ignored.split('\n').filter(Boolean))
   errors.push(`${f} is git-ignored (a local or secret file); unstage it: git reset -q ${f}`)
 
-// the same rule as .claude/skills/quint-course-authoring/scripts/starter.mjs
-const starter = model => {
-  let m = 'B'; const b = []
-  for (const l of fs.readFileSync(model, 'utf8').trimEnd().split('\n')) {
-    if (l === '//S') m = 'S'; else if (l === '//T') m = 'T'; else if (l === '//E') m = 'B'; else if (m !== 'S') b.push(l)
-  }
-  return b.join('\n') + '\n'
-}
+const starter = model => split(fs.readFileSync(model, 'utf8')).starter
 for (const f of staged.filter(f => /^exercises\/.+\.qnt$/.test(f))) {
   const model = f.replace(/^exercises\//, 'course-src/models/')
   if (fs.existsSync(model) && fs.readFileSync(f, 'utf8') !== starter(model))

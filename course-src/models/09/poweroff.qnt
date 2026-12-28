@@ -116,7 +116,7 @@ module poweroff {
 //S
     hypervisor.confirmedOff.contains(coordination.lastOwner),
 //T
-    false, // TODO
+//~    false, // TODO
 //E
     becomeLeader(p),
   }

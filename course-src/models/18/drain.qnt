@@ -47,7 +47,7 @@ module drain {
     e == gateway.active,
     not(gateway.pending.contains(e)),
 //T
-    false, // TODO guards
+//~    false, // TODO guards
 //E
     gateway' = {
       ...gateway,
@@ -110,10 +110,10 @@ module drain {
     provider' = provider,
     network' = network,
 //T
-    false, // TODO
-    gateway' = gateway,
-    provider' = provider,
-    network' = network,
+//~    false, // TODO
+//~    gateway' = gateway,
+//~    provider' = provider,
+//~    network' = network,
 //E
   }
 
@@ -158,6 +158,6 @@ module drain {
     provider.atApi == Set(), network.replies == Set(),
   }
 //T
-  observation stuck = false // TODO
+//~  observation stuck = false // TODO
 //E
 }

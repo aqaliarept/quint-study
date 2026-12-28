@@ -113,7 +113,7 @@ module evidence {
 //S
     operator.instanceGone,
 //T
-    // TODO: one more guard
+//~    // TODO: one more guard
 //E
     database' = database,
     service' = service,
@@ -145,7 +145,7 @@ module evidence {
     operator.instanceGone,
     operator.apiQuiet,
 //T
-    false, // TODO: replace
+//~    false, // TODO: replace
 //E
     database' = {
       ...database,

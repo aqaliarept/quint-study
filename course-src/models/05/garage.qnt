@@ -11,7 +11,7 @@ module garage {
     parked: int,
   }
 //T
-  type State = { open: bool } // TODO: add free, taken and parked
+//~  type State = { open: bool } // TODO: add free, taken and parked
 //E
   var s: State
 
@@ -25,7 +25,7 @@ module garage {
       parked: 0,
     }
 //T
-    s' = { open: true } // TODO
+//~    s' = { open: true } // TODO
 //E
 
   // 5.2: while open, a car parks in spot 1: the spot moves from free to taken
@@ -41,8 +41,8 @@ module garage {
       parked: s.parked + 1,
     },
 //T
-    false, // TODO guard
-    s' = s, // TODO update
+//~    false, // TODO guard
+//~    s' = s, // TODO update
 //E
   }
 

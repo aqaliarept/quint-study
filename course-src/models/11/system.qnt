@@ -6,14 +6,14 @@ module system {
 //S
   export types.*
 //T
-  // TODO: export types
+//~  // TODO: export types
 //E
   import depot as D from "./depot"
   // 11.2: import the module courier under the name C.
 //S
   import courier as C from "./courier"
 //T
-  // TODO: import courier as C
+//~  // TODO: import courier as C
 //E
 
   // 11.2: start the depot and the courier.
@@ -22,7 +22,7 @@ module system {
     D::init,
     C::init,
 //T
-    D::init, // TODO: and the courier
+//~    D::init, // TODO: and the courier
 //E
   }
 
@@ -32,7 +32,7 @@ module system {
     D::hand(p),
     C::take(p),
 //T
-    D::hand(p), // TODO: the van takes p
+//~    D::hand(p), // TODO: the van takes p
 //E
   }
 
@@ -42,7 +42,7 @@ module system {
     C::deliver(p),
     D::stutter,
 //T
-    D::stutter, // TODO: the courier delivers p
+//~    D::stutter, // TODO: the courier delivers p
 //E
   }
 
@@ -61,15 +61,15 @@ module system {
   val onVan = C::van
   val done = C::delivered
 //T
-  val onVan: Set[int] = Set() // TODO
-  val done: Set[int] = Set() // TODO
+//~  val onVan: Set[int] = Set() // TODO
+//~  val done: Set[int] = Set() // TODO
 //E
 
   // 11.2: every parcel is at the depot, in the van, or delivered.
 //S
   invariant everyParcelKept = atDepot.union(onVan).union(done) == Parcels
 //T
-  invariant everyParcelKept = true // TODO
+//~  invariant everyParcelKept = true // TODO
 //E
   invariant vanFits = onVan.size() <= VanSize
 }
@@ -90,6 +90,6 @@ module systemTest {
     init.then(load(1)).then(drop(1))
       .expect(onVan == Set() and done == Set(1) and atDepot.union(onVan).union(done) == Parcels)
 //T
-  // TODO: import system, then write loadTest and dropTest
+//~  // TODO: import system, then write loadTest and dropTest
 //E
 }

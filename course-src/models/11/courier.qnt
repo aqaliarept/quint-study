@@ -5,7 +5,7 @@ module courier {
 //S
   import types.VanSize from "./types"
 //T
-  // TODO: import VanSize
+//~  // TODO: import VanSize
 //E
 
   var van: Set[int]         // parcels in the van
@@ -23,10 +23,10 @@ module courier {
     van' = van.union(Set(p)),
     delivered' = delivered,
 //T
-    false, // TODO guard
-    // TODO update
-    van' = van,
-    delivered' = delivered,
+//~    false, // TODO guard
+//~    // TODO update
+//~    van' = van,
+//~    delivered' = delivered,
 //E
   }
 
@@ -37,10 +37,10 @@ module courier {
     van' = van.exclude(Set(p)),
     delivered' = delivered.union(Set(p)),
 //T
-    false, // TODO guard
-    // TODO update
-    van' = van,
-    delivered' = delivered,
+//~    false, // TODO guard
+//~    // TODO update
+//~    van' = van,
+//~    delivered' = delivered,
 //E
   }
 

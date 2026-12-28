@@ -34,6 +34,6 @@ module direct {
 //S
   invariant noDuplicateResource = created <= 1
 //T
-  invariant noDuplicateResource = true   // TODO
+//~  invariant noDuplicateResource = true   // TODO
 //E
 }

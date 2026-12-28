@@ -88,12 +88,12 @@ module commit {
     network' = network,
     provider' = provider,
 //T
-    false, // TODO
-    database' = database,
-    instances' = instances,
-    service' = service,
-    network' = network,
-    provider' = provider,
+//~    false, // TODO
+//~    database' = database,
+//~    instances' = instances,
+//~    service' = service,
+//~    network' = network,
+//~    provider' = provider,
 //E
   }
   // (b) Service instance p does not know whether its commit happened. It reads the resource record,
@@ -108,12 +108,12 @@ module commit {
     network' = network,
     provider' = provider,
 //T
-    false, // TODO
-    database' = database,
-    instances' = instances,
-    service' = service,
-    network' = network,
-    provider' = provider,
+//~    false, // TODO
+//~    database' = database,
+//~    instances' = instances,
+//~    service' = service,
+//~    network' = network,
+//~    provider' = provider,
 //E
   }
 

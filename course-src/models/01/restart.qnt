@@ -24,9 +24,9 @@ module restart {
     memory' = Idle,
     created' = created,
 //T
-    false,              // TODO
-    memory' = memory,   // TODO
-    created' = created,
+//~    false,              // TODO
+//~    memory' = memory,   // TODO
+//~    created' = created,
 //E
   }
 

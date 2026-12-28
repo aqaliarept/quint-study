@@ -31,11 +31,11 @@ module chat {
     }
   }
 //T
-    // TODO: name the log length with val, then guard and update
-    all {
-      false,
-      s' = s,
-    }
+//~    // TODO: name the log length with val, then guard and update
+//~    all {
+//~      false,
+//~      s' = s,
+//~    }
 //E
 
   action step = {
@@ -51,7 +51,7 @@ module chat {
   invariant turnsAlternate =
     s.log.indices().forall(i => i + 1 < s.log.length() implies s.log[i] != s.log[i + 1])
 //T
-  invariant turnsAlternate = true // TODO
+//~  invariant turnsAlternate = true // TODO
 //E
 
   observation longChat = s.log.length() == 4

@@ -15,7 +15,7 @@ module inventory {
 //S
     tuples(Items, Set(1, 2)).map(((i, q)) => { item: i, qty: q })
 //T
-    Set() // TODO: tuples(...).map(...)
+//~    Set() // TODO: tuples(...).map(...)
 //E
 
   type State = {
@@ -45,8 +45,8 @@ module inventory {
       pending: s.pending.exclude(Set(o)),
     },
 //T
-    false, // TODO guard
-    s' = s, // TODO update
+//~    false, // TODO guard
+//~    s' = s, // TODO update
 //E
   }
 
@@ -66,13 +66,13 @@ module inventory {
 //S
     s.pending.filter(o => o.item == i)
 //T
-    s.pending // TODO: only the orders for i
+//~    s.pending // TODO: only the orders for i
 //E
 
   // 26.2: two apple orders wait, and no apples are left.
 //S
   observation appleBacklog = waitingFor("apple").size() == 2 and s.stock.get("apple") == 0
 //T
-  observation appleBacklog = false // TODO
+//~  observation appleBacklog = false // TODO
 //E
 }

@@ -19,9 +19,9 @@ module direct {
     memory' = Created,
     created' = created + 1,
 //T
-    false,              // TODO: replace with the guard
-    memory' = memory,   // TODO
-    created' = created, // TODO
+//~    false,              // TODO: replace with the guard
+//~    memory' = memory,   // TODO
+//~    created' = created, // TODO
 //E
   }
 

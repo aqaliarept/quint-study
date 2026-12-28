@@ -31,9 +31,9 @@ module lease {
       instances' = instances.set(p, { believesLeader: false }),
     },
 //T
-    false, // TODO: the three cases. Syntax for a map update: m.set(key, value)
-    coordination' = coordination,
-    instances' = instances,
+//~    false, // TODO: the three cases. Syntax for a map update: m.set(key, value)
+//~    coordination' = coordination,
+//~    instances' = instances,
 //E
   }
 
@@ -44,9 +44,9 @@ module lease {
     coordination' = { leaseOwner: 0 },
     instances' = instances,
 //T
-    false, // TODO
-    coordination' = coordination,
-    instances' = instances,
+//~    false, // TODO
+//~    coordination' = coordination,
+//~    instances' = instances,
 //E
   }
 
@@ -65,7 +65,7 @@ module lease {
     coordination.leaseOwner != p,
   })
 //T
-  observation zombieExists = false // TODO: ServiceInstances.exists(p => ...)
+//~  observation zombieExists = false // TODO: ServiceInstances.exists(p => ...)
 //E
 
   // The service instance that holds the lease knows it.
@@ -73,6 +73,6 @@ module lease {
   invariant ownerKnows = coordination.leaseOwner != 0
     implies instances.get(coordination.leaseOwner).believesLeader
 //T
-  invariant ownerKnows = true // TODO
+//~  invariant ownerKnows = true // TODO
 //E
 }

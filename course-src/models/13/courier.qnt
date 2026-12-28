@@ -5,7 +5,7 @@ module courier {
 //S
   const VanSize: int
 //T
-  pure val VanSize = 2 // TODO: make this a constant
+//~  pure val VanSize = 2 // TODO: make this a constant
 //E
 
   var van: Set[int]

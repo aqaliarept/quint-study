@@ -133,10 +133,10 @@ module gate {
       },
     },
 //T
-    false, // TODO
-    coordination' = coordination,
-    instances' = instances,
-    database' = database,
+//~    false, // TODO
+//~    coordination' = coordination,
+//~    instances' = instances,
+//~    database' = database,
 //E
   }
 
@@ -215,14 +215,14 @@ module gate {
 //S
   observation grantInGap = database.lastGrantEpoch < database.grantLeaseEpoch
 //T
-  observation grantInGap = false // TODO
+//~  observation grantInGap = false // TODO
 //E
 
   // 17.4 (c): the database never holds an epoch that the coordination service did not issue.
 //S
   invariant onlyIssuedEpochs = database.record.epoch <= coordination.leaseEpoch
 //T
-  invariant onlyIssuedEpochs = true // TODO
+//~  invariant onlyIssuedEpochs = true // TODO
 //E
 
   // A variant (17.4 step 6): after StaleLeader, a service instance gives itself the next epoch.

@@ -57,22 +57,22 @@ module toctou {
     }
   }
 //T
-  action proxyChecksAndForwards(e) = all {
-    e == coordination.leaseEpoch,
-    provider.log.length() < 4,
-    coordination' = coordination,
-    proxy' = proxy,
-    provider' = { log: provider.log.append(e) },
-  }
-
-  action step = {
-    nondet e = Epochs.oneOf()
-    any {
-      leaderChanges,
-      proxyChecksAndForwards(e),
-      stutter,
-    }
-  }
+//~  action proxyChecksAndForwards(e) = all {
+//~    e == coordination.leaseEpoch,
+//~    provider.log.length() < 4,
+//~    coordination' = coordination,
+//~    proxy' = proxy,
+//~    provider' = { log: provider.log.append(e) },
+//~  }
+//~
+//~  action step = {
+//~    nondet e = Epochs.oneOf()
+//~    any {
+//~      leaderChanges,
+//~      proxyChecksAndForwards(e),
+//~      stutter,
+//~    }
+//~  }
 //E
 
   // No effect of an old epoch lands after an effect of a newer one.
