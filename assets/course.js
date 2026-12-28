@@ -33,7 +33,7 @@ for (const t of document.querySelectorAll('.trace')) {
     where.textContent = `State ${i} of ${steps.length - 1}`; act.textContent = steps[i].a; note.textContent = steps[i].n ?? ''
     t.classList.toggle('bad', !!steps[i].bad); back.disabled = i === 0; next.disabled = i === steps.length - 1
     const bad = steps[i].bad, isBad = v => Array.isArray(bad) ? bad.includes(v) : !!bad && now[v] !== old[v] // bad: true marks every change, a list marks only those fields
-    body.replaceChildren(...vars.map(v => { const c = now[v] !== old[v], r = el('tr'); r.append(el('td', '', v), el('td', [c ? 'chg' : '', isBad(v) ? 'err' : ''].join(' ').trim(), c ? `${old[v]} → ${now[v]}` : now[v])); return r }))
+    body.replaceChildren(...vars.map(v => { const c = now[v] !== old[v], r = el('tr', c ? 'changed' : ''); r.append(el('td', '', v), el('td', [c ? 'chg' : '', isBad(v) ? 'err' : ''].join(' ').trim(), c ? `${old[v]} → ${now[v]}` : now[v])); return r }))
   }
   back.onclick = () => { i--; draw() }; next.onclick = () => { i++; draw() }; draw()
 }

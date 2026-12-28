@@ -4,6 +4,7 @@
 // note in a column on the left, for example the model's state after the step.
 // cls: "bad" (red), "new" (accent). Styles come from the .fsm classes in course.css.
 let n = 0
+const glyph = c => /\bbad\b/.test(c || '') ? '✗ ' : /\brisk\b/.test(c || '') ? '⚠ ' : ''
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 export function seq(spec) {
   const id = 'seq' + n++, w = spec.w ?? 640, hasSide = spec.steps.some(s => s.side)
@@ -22,7 +23,7 @@ export function seq(spec) {
     const y = top + i * gap, x1 = X[s.from], x2 = X[s.to], dir = Math.sign(x2 - x1)
     const mk = `url(#${id}-${s.cls === 'bad' ? 'b' : s.cls === 'new' ? 'n' : 'a'})`
     out += `<path class="e ${s.cls || ''}" d="M${x1 + dir * 3},${y} L${x2 - dir * 4},${y}" marker-end="${mk}"/>`
-    out += `<text class="lbl ${s.cls || ''}" x="${(x1 + x2) / 2}" y="${y - 8}" text-anchor="middle">${esc(s.text)}</text>`
+    out += `<text class="lbl ${s.cls || ''}" x="${(x1 + x2) / 2}" y="${y - 8}" text-anchor="middle">${glyph(s.cls)}${esc(s.text)}</text>`
     if (s.side) out += `<text class="lbl side" x="10" y="${y + 5}">${esc(s.side)}</text>`
   })
   const mark = k => `<marker id="${id}-${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="m${k}" d="M0,0 L10,5 L0,10 z"/></marker>`

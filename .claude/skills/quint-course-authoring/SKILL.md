@@ -103,6 +103,12 @@ Blocks:
   Language lessons (4, 5, 8, 10, 11, 13, 14, 16, 26) teach constructs; the others use them.
   The one exception is lesson 22, where the temporal operators are the topic (liveness).
 
+
+Diagrams and traces never carry meaning by colour alone (readers with colour blindness). The
+renderers add the second cue: `new` is blue, thick and double-bordered, with `+` before map items;
+`bad` is red, dash-dot, with `✗` on labels and nodes; `risk` is dashed with `⚠`; `skip` is faint
+and dotted. Changed trace rows are bold with `▸` and show `old → new`. A caption names the cue,
+not the colour alone ("New (blue, double border, items marked +)", never "in red" or "green").
 ## Commands shown to the learner
 
 - Every exercise on a state machine includes an exhaustive check, not only `quint run`:

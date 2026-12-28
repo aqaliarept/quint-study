@@ -6,6 +6,7 @@
 // cls: part "new" | "skip" (dashed, grey); link "new" | "bad" | "skip".
 // off: shifts a link sideways, so that two links between the same parts do not overlap.
 let n = 0
+const glyph = c => /\bbad\b/.test(c || '') ? '✗ ' : /\brisk\b/.test(c || '') ? '⚠ ' : ''
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 export function map(spec) {
   const id = 'map' + n++, P = {}
@@ -30,7 +31,7 @@ export function map(spec) {
       const side = Math.abs(dx) < Math.abs(dy), right = -dy * (l.off || 0) >= 0
       const lines = l.text.split('\n'), X = ((sx + tx) / 2 + (side ? (right ? 7 : -7) : 0) + (l.lx || 0)).toFixed(1)
       const Y = (sy + ty) / 2 + (side ? 4 : -7) + (l.ly || 0) - (lines.length - 1) * (side ? 7.5 : 15)
-      labels += `<text class="lbl ${l.cls || ''}" x="${X}" y="${Y.toFixed(1)}" text-anchor="${side ? (right ? 'start' : 'end') : 'middle'}">` + lines.map((s, i) => `<tspan x="${X}" dy="${i ? 15 : 0}">${esc(s)}</tspan>`).join('') + '</text>'
+      labels += `<text class="lbl ${l.cls || ''}" x="${X}" y="${Y.toFixed(1)}" text-anchor="${side ? (right ? 'start' : 'end') : 'middle'}">` + lines.map((s, i) => `<tspan x="${X}" dy="${i ? 15 : 0}">${i ? '' : glyph(l.cls)}${esc(s)}</tspan>`).join('') + '</text>'
     }
   }
   for (const p of spec.parts) {
@@ -39,9 +40,9 @@ export function map(spec) {
     if (p.role) { y += 17; body += `<text class="sub" x="${p.x}" y="${y}" text-anchor="middle">${esc(p.role)}</text>` }
     if (p.items.length) {
       y += 8; body += `<path class="sep" d="M${x0 + 8},${y} L${x0 + p.w - 8},${y}"/>`
-      for (const i of p.items) { y += 19; body += `<text class="item ${i.cls}" x="${x0 + 14}" y="${y - 4}">${esc(i.t)}</text>` }
+      for (const i of p.items) { y += 19; body += `<text class="item ${i.cls}" x="${x0 + 14}" y="${y - 4}">${i.cls === 'new' ? '+ ' : ''}${esc(i.t)}</text>` }
     }
-    parts += `<g class="n part ${p.cls || ''}"><rect x="${x0}" y="${y0}" width="${p.w}" height="${p.h}" rx="8"/>${body}</g>`
+    parts += `<g class="n part ${p.cls || ''}"><rect x="${x0}" y="${y0}" width="${p.w}" height="${p.h}" rx="8"/>${/\bnew\b/.test(p.cls || "") ? `<rect class="inner" x="${x0 + 3.5}" y="${y0 + 3.5}" width="${p.w - 7}" height="${p.h - 7}" rx="5"/>` : ""}${body}</g>`
   }
   const mark = k => `<marker id="${id}-${k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="m${k}" d="M0,0 L10,5 L0,10 z"/></marker>`
   return `<figure class="fsm map"><svg viewBox="0 0 ${spec.w} ${spec.h}" role="img" aria-label="${esc(spec.label)}"><defs>${mark('a')}${mark('b')}${mark('n')}</defs>${links}${parts}${labels}</svg>` +
