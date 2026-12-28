@@ -39,7 +39,7 @@ module atomic {
     provider' = provider,
   }
 
-  // The timeout cancels every request that was not sent yet, then unlocks the resource record.
+  // The timeout cancels every request that was not sent yet, then returns the resource record to `Idle`.
   action timeoutFiresAndResets = all {
     database.phase == Busy,
     database' = {

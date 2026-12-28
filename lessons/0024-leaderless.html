@@ -66,10 +66,10 @@
 <tr>
 <td><code>provider</code></td>
 <td>the provider</td>
-<td><code>applied</code>: the version it has applied; <code>newest</code>: the highest version it has ever received</td>
+<td><code>applied</code>: the version it has applied; <code>newest</code>: the highest version it has ever applied</td>
 </tr>
 </tbody></table></div>
-<p>The actions are <code>userEdits</code>, <code>workerReadsDesired(w)</code> and <code>workerApplies(w)</code>. The invariant <code>neverGoesBack</code> says, in plain English, that the version the provider has applied is always the newest version it has ever received.</p>
+<p>The actions are <code>userEdits</code>, <code>workerReadsDesired(w)</code> and <code>workerApplies(w)</code>. The invariant <code>neverGoesBack</code> says, in plain English, that the version the provider has applied is always the newest version it has ever applied.</p>
 <section class="exercise"><h3>Exercise 24.1: Two workers, one desired state</h3><ol>
 <li><p>Open <code>exercises/24/desired.qnt</code> and read <code>workerReadsDesired</code> and <code>workerApplies</code>. Predict whether <code>neverGoesBack</code> holds in the starter.</p>
 </li>

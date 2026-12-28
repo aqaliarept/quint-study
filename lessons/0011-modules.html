@@ -224,7 +224,7 @@ action deliver(p: int): bool = all {
 <li>The invariant <code>everyParcelKept</code>: every parcel is at the depot, in the van, or delivered.</li>
 </ul>
 </li>
-<li><p>Check both invariants in every reachable state:</p>
+<li><p>The file also gives the invariant <code>vanFits</code>: the van never holds more than <code>VanSize</code> parcels. Check both invariants in every reachable state:</p>
 <pre><code class="language-bash">quint verify exercises/11/system.qnt --backend=tlc --invariant=&#39;everyParcelKept and vanFits&#39;
 </code></pre>
 <p><strong>Expected:</strong> <code>[ok] No violation found</code>.</p>

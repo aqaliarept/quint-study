@@ -206,11 +206,6 @@ action timeoutFires = all {
 <section class="exercise"><h3>Exercise 19.2: A stronger invariant and the operator's reset</h3><ol>
 <li><p>In <code>exercises/19/protocol.qnt</code>, add <code>effectBudget</code>, <code>blockedAfterFailover</code> and <code>operatorResets</code>.</p>
 </li>
-<li><p>Run the checks:</p>
-<pre><code class="language-bash">./check 19.2
-</code></pre>
-<p><strong>Expected:</strong> <code>All checks pass.</code></p>
-</li>
 <li><p>Check that a newer leader can really be blocked behind an old request:</p>
 <pre><code class="language-bash">quint verify exercises/19/protocol.qnt --backend=tlc --observation=blockedAfterFailover
 </code></pre>
@@ -229,6 +224,11 @@ action timeoutFires = all {
 <p><strong>Expected:</strong> either <code>[ok] No violation found</code>, or <code>[violation] Found an issue</code> with a counterexample.</p>
 </li>
 <li><p>If TLC prints a counterexample, read it from the last state backwards: which actions lead there, and how many service instances acted as leader on the way? Then compare it with the analysis after this exercise.</p>
+</li>
+<li><p>Run the checks:</p>
+<pre><code class="language-bash">./check 19.2
+</code></pre>
+<p><strong>Expected:</strong> <code>All checks pass.</code></p>
 </li>
 </ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>

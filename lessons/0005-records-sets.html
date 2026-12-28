@@ -363,7 +363,7 @@ invariant everyTicketKept = s.queued.union(s.served) == Tickets
 </li>
 <li><p>Change <code>step</code> so that <code>serve</code> takes its ticket from <code>s.queued</code> and <code>requeue</code> takes its ticket from <code>s.served</code>, each in its own branch.</p>
 </li>
-<li><p>Check both invariants in every reachable state:</p>
+<li><p>The file gives <code>noTicketTwice</code>: no ticket is in <code>queued</code> and in <code>served</code> at once. Check both invariants in every reachable state:</p>
 <pre><code class="language-bash">quint verify exercises/05/queue.qnt --backend=tlc --invariant=&#39;everyTicketKept and noTicketTwice&#39;
 </code></pre>
 <p><strong>Expected:</strong> <code>[ok] No violation found</code>.</p>

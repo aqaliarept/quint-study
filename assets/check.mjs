@@ -206,12 +206,12 @@ const X = {
     tests('culprit really breaks the cluster of 10 nodes', 'run aTest = init.then(10.reps(i => upgrade(culprit[i]))).expect(not(clusterSurvives))', { imports: 'import needle(Nodes = 1.to(10)).* from "./needle"' }) ] },
   '14.2': { file: '14/bounded.qnt', checks: [
     tlc('TLC visits every state and finishes', ['--invariant=neverAhead'], { main: 'bounded3', timeout: 60000 }),
-    reach('all MaxEpoch generations are still possible', 'coordination.leaseEpoch == 3', { imports: 'import bounded(MaxEpoch = 3).* from "./bounded"' }) ] },
+    reach('all MaxEpoch epochs are still possible', 'coordination.leaseEpoch == 3', { imports: 'import bounded(MaxEpoch = 3).* from "./bounded"' }) ] },
   '14.3': { file: '14/bounded.qnt', checks: [
     tlc('bounded4 allows up to four epochs', ['--invariant=MaxEpoch == 4 and neverAhead'], { main: 'bounded4', timeout: 60000 }),
     reach('four epochs are reachable', 'coordination.leaseEpoch == 4', { imports: 'import bounded(MaxEpoch = 4).* from "./bounded"' }) ] },
   '15.1': { file: '15/dblock.qnt', checks: [
-    broken('the transaction lock fails when the session dies', 'noDuplicateResource', { step: 'lockStep' }),
+    broken('the row lock fails when the session ends', 'noDuplicateResource', { step: 'lockStep' }),
     tlc('TLC finds the second request of the row lock', ['--invariant=noDuplicateResource', '--step=lockStep'], { expect: 'violation' }) ] },
   '15.2': { file: '15/dblock.qnt', checks: [
     tests('serviceReserves commits Busy and releases the lock', 'run aTest = init.then(serviceBeginsReservation(1)).then(serviceReserves(1)).expect(database.phase == Busy and database.lockedBy == 0 and instances == Map(1 -> { maySend: true }, 2 -> { maySend: false }))'),
@@ -220,7 +220,7 @@ const X = {
     tests('Busy keeps the other service instance out', 'run aTest = init.then(serviceBeginsReservation(1)).then(serviceReserves(1)).then(serviceBeginsReservation(2).fail())'),
     tests('serviceCompletes needs the reply', 'run aTest = init.then(serviceBeginsReservation(1)).then(serviceReserves(1)).then(serviceCompletes(1).fail())'),
     reach('Created is reachable', 'database.phase == Created'),
-    tlc('the durable version is safe in every state', ['--invariant=noDuplicateResource']) ] },
+    tlc('the two short transactions are safe in every state', ['--invariant=noDuplicateResource']) ] },
   '16.1': { file: '16/tickets.qnt', checks: [
     tests('book rejects an empty name, even when sold out', 'run aTest = init.expect(book(0, Set(), "") == Rejected("no name") and book(3, Set("ana"), "") == Rejected("no name"))'),
     tests('book rejects a holder before it checks capacity', 'run aTest = init.expect(book(1, Set("ana"), "ana") == Rejected("has a ticket") and book(3, Set("ana", "bo", "cy"), "ana") == Rejected("has a ticket"))'),
@@ -251,12 +251,12 @@ const X = {
     tests('serviceActivates registers the epoch and keeps a running request', 'run aTest = init.then(instanceRequestsLease(1)).then(serviceActivates(1)).then(serviceReadsAfterActivation(1)).then(serviceRequestsToken(1)).then(leaseExpires).then(instanceRequestsLease(2)).then(serviceActivates(2)).expect(database.record == { epoch: 2, counter: 1, phase: Busy })'),
     tests('serviceActivates never goes backwards', 'run aTest = init.then(instanceRequestsLease(1)).then(leaseExpires).then(instanceRequestsLease(2)).then(serviceActivates(2)).then(serviceActivates(1).fail())'),
     tests('grantInGap is precise', 'run aTest = init.then(instanceRequestsLease(1)).then(serviceActivates(1)).then(serviceReadsAfterActivation(1)).then(leaseExpires).then(instanceRequestsLease(2)).expect(not(grantInGap)).then(serviceRequestsToken(1)).expect(grantInGap)\n run bTest = init.then(instanceRequestsLease(1)).then(serviceActivates(1)).then(serviceReadsAfterActivation(1)).then(serviceRequestsToken(1)).then(leaseExpires).then(instanceRequestsLease(2)).expect(not(grantInGap)).then(serviceActivates(2)).then(serviceReadsAfterActivation(2)).then(requestCompletes).then(serviceRequestsToken(2)).expect(not(grantInGap))'),
-    reach('step 4: random traces search for grantInGap', 'grantInGap'),
+    reach('step 4: random traces search for grantInGap', 'grantInGap', { afterPass: true }),
     tlc('onlyIssuedEpochs holds in every state', ['--invariant=onlyIssuedEpochs']),
     tlc('step 5: TLC run of noGrantOnStaleRead and noStaleGrant', ['--invariant=noGrantOnStaleRead and noStaleGrant'], { afterPass: true }),
-    broken('step 6: random traces of onlyIssuedEpochs with selfPromoteStep', 'onlyIssuedEpochs', { step: 'selfPromoteStep' }),
+    broken('step 6: random traces of onlyIssuedEpochs with selfPromoteStep', 'onlyIssuedEpochs', { step: 'selfPromoteStep', afterPass: true }),
     tlc('one holder per epoch with the coordination service alone', ['--invariant=epochHasOneHolder']),
-    tlc('step 6: TLC run of epochHasOneHolder with selfPromoteStep', ['--invariant=epochHasOneHolder', '--step=selfPromoteStep'], { expect: 'violation' }) ] },
+    tlc('step 6: TLC run of epochHasOneHolder with selfPromoteStep', ['--invariant=epochHasOneHolder', '--step=selfPromoteStep'], { expect: 'violation', afterPass: true }) ] },
   '17.5': { file: '17/gate.qnt', checks: [
     tests('serviceReads works before the activation, serviceReadsAfterActivation does not', 'run aTest = init.then(instanceRequestsLease(1)).then(serviceReads(1)).expect(instances.get(1).readEpoch == 1)\n run bTest = init.then(instanceRequestsLease(1)).then(serviceReadsAfterActivation(1).fail())'),
     tlc('TLC checks noGrantOnStaleRead with reads at any time', ['--invariant=noGrantOnStaleRead', '--step=readAnyTimeStep'], { expect: 'violation', afterPass: true }),
@@ -266,7 +266,7 @@ const X = {
     tests('gatewayActivates waits for the books to be empty', 'run aTest = init.then(gatewayAdmits(1)).then(gatewayFreezes).then(providerExecutes(1)).then(gatewayActivates.fail())\n run bTest = init.then(gatewayAdmits(1)).then(gatewayFreezes).then(providerExecutes(1)).then(gatewayConfirms(1)).then(gatewayActivates).expect(gateway.mode == Open and gateway.active == 2)'),
     tests('stuck is precise', 'run aTest = init.then(gatewayAdmits(1)).then(gatewayFreezes).then(providerExecutes(1)).expect(not(stuck)).then(replyLost(1)).expect(stuck)'),
     tlc('draining is safe in every state', ['--invariant=noStaleEffect'], { afterPass: true }),
-    tlc('step 5: TLC run of noStaleEffect with impatientStep', ['--invariant=noStaleEffect', '--step=impatientStep'], { expect: 'violation' }) ] },
+    tlc('step 5: TLC run of noStaleEffect with impatientStep', ['--invariant=noStaleEffect', '--step=impatientStep'], { expect: 'violation', afterPass: true }) ] },
   '19.1': { file: '19/protocol.qnt', checks: [
     tests('serviceReserves persists Busy and issues one token', 'run aTest = init.then(instanceRequestsLease(1)).then(serviceReserves(1)).expect(database.phase == Busy and database.counter == 1 and database.grantEpoch == 1 and service.ready == Set(1))'),
     tests('a service instance that was never leader cannot reserve', 'run aTest = init.then(serviceReserves(1).fail())'),
@@ -282,7 +282,7 @@ const X = {
     tests('blockedAfterFailover is precise', 'run aTest = init.then(instanceRequestsLease(1)).then(serviceReserves(1)).then(timeoutFires).expect(not(blockedAfterFailover)).then(leaseExpires).then(instanceRequestsLease(2)).expect(blockedAfterFailover)\n run bTest = init.then(instanceRequestsLease(1)).then(leaseExpires).then(instanceRequestsLease(2)).then(serviceReserves(2)).then(timeoutFires).expect(not(blockedAfterFailover))'),
     tests('operatorResets goes from Unknown to Idle', 'run aTest = init.then(instanceRequestsLease(1)).then(serviceReserves(1)).then(timeoutFires).then(operatorResets).expect(database.phase == Idle and service.ready == Set(1))\n run bTest = init.then(operatorResets.fail())'),
     tlc('TLC run of effectBudget with the normal step', ['--invariant=effectBudget']),
-    tlc('step 4: TLC run of noDuplicateResource with resetStep', ['--invariant=noDuplicateResource', '--step=resetStep'], { expect: 'violation' }) ] },
+    tlc('step 3: TLC run of noDuplicateResource with resetStep', ['--invariant=noDuplicateResource', '--step=resetStep'], { expect: 'violation' }) ] },
   '19.3': { file: '19/monitor.qnt', checks: [
     reach('prev follows the protocol', 'prevDatabase.epoch == 1'),
     tlc('both transition rules hold in every step', ['--invariant=epochNeverDecreases and leavesUnknownOnlyOnFailure']),
@@ -313,7 +313,7 @@ const X = {
     tlc('hopeful would hold if serviceReadsSuccess were guaranteed', ['--no-invariant', '--temporal=hopeful'], { patch: { 'liveness.qnt': ['any { serviceReserves, timeoutFires }', 'any { serviceReserves, serviceReadsSuccess }'] } }),
     tlc('createdIsFinal holds', ['--no-invariant', '--temporal=createdIsFinal']),
     tlc('createdIsFinal notices a reset', ['--no-invariant', '--temporal=createdIsFinal'], { expect: 'violation', patch: { 'liveness.qnt': ["action stutter = phase' = phase", "action stutter = phase' = Idle"] } }),
-    tlc('step 5: TLC run of hopefulWithTimer with timerStep', ['--no-invariant', '--temporal=hopefulWithTimer', '--step=timerStep'], { expect: 'violation' }) ] },
+    tlc('step 4: TLC run of hopefulWithTimer with timerStep', ['--no-invariant', '--temporal=hopefulWithTimer', '--step=timerStep'], { expect: 'violation' }) ] },
   '23.1': { file: '23/idempotent.qnt', checks: [
     tests('serviceRetries re-sends and counts', 'run aTest = init.then(serviceSends).then(timeoutFires).then(serviceRetries).expect(database.phase == Busy and database.attempt == 2 and network.inFlight.contains(key))\n run bTest = init.then(serviceSends).then(serviceRetries.fail())'),
     reach('automatic recovery after a timeout', 'database.phase == Created and database.attempt > 1'),

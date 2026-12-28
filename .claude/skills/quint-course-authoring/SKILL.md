@@ -144,6 +144,9 @@ Before the reader runs the check:
    a result that a later step asks the reader to predict. Either the `./check` step comes after
    that prediction, or the name says what is checked, not the outcome ("step 4: TLC run with
    `resetStep`", not "with `resetStep`, TLC finds the duplicate").
+   The same holds for the failure text a check prints ("TLC found no violation, but there should
+   be one"): a TLC or reach check whose result a later step asks the reader to predict gets
+   `afterPass: true`, or the `./check` step comes after that prediction.
 3. Step questions don't presuppose the answer: "If TLC prints a counterexample, read it from the
    last state backwards: which actions lead to the violation, and which guard let them happen?"
    Ask the reader to predict first ("Predict whether X holds"), then compare.
@@ -204,7 +207,7 @@ one sentence where it changes.
 | epoch of the running request | `grantEpoch` (lesson 19) | a real resource record stores it with the token |
 | request number | `counter` in the database; the **token** is the counter value granted for one request | an epoch is a fencing token (lesson 12); say "token" alone only for the counter value |
 | reply lost | `replyLost` | |
-| no-op step | `stutter` (lessons 11 on) | |
+| no-op step | `stutter` (lessons 9 on; an unnamed `s' = s` branch in 5 and 8) | |
 
 **Identifiers** (the table lives in lesson 23; lessons 20, 24 and 27 point to it):
 
