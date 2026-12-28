@@ -37,7 +37,7 @@
 <tr>
 <td>Kubernetes <code>resourceVersion</code> of the Lease</td>
 <td>risky</td>
-<td><a href="https://kubernetes.io/docs/reference/using-api/api-concepts/#resource-versions">the API documentation</a> says that &quot;Resource version strings are orderable as monotonically increasing integers within the same resource type for all types served by kube-apiserver&quot;, but this is a conformance requirement only from Kubernetes 1.35, so on an older cluster the order is not guaranteed. It also grows with every write to the object, renewals included, so one leadership has many values, and a request that the current leader sent before a renewal is rejected as stale if it arrives after one sent later, and it can go backwards when etcd is restored from a backup, the condition of the last row</td>
+<td><a href="https://kubernetes.io/docs/reference/using-api/api-concepts/#resource-versions">the API documentation</a> says that &quot;Resource version strings are orderable as monotonically increasing integers within the same resource type for all types served by kube-apiserver&quot;, but this is a conformance requirement only from Kubernetes 1.35, so on an older cluster the order is not guaranteed. It also grows with every write to the object, renewals included, so one leadership has many values: a request that the current leader sent before a renewal is rejected as stale if it arrives after a request sent after that renewal. And <code>resourceVersion</code> can go backwards when etcd is restored from a backup (the condition of the last row)</td>
 </tr>
 <tr>
 <td>Lease&#39;s <code>leaseTransitions</code></td>
@@ -162,7 +162,7 @@
 <li>Service instance 1 writes with epoch 2.</li>
 <li>Service instance 2 writes with epoch 1.</li>
 </ol>
-<p>The log is <code>[2, 1]</code>, and <code>noStaleWrite</code> fails. The storage accepted a write from a leader that had been replaced: it had no rule that rejects a lower epoch.</p>
+<p>TLC prints the log as <code>&lt;&lt;2, 1&gt;&gt;</code>, and <code>noStaleWrite</code> fails. The storage accepted a write from a leader that had been replaced: it had no rule that rejects a lower epoch.</p>
 <p><strong>The fix.</strong> The storage remembers the highest epoch it has accepted and rejects any request with a lower one. The comparison and the update of <code>storage.highest</code> happen in the same action, so no other write can come between them. After the fix TLC reports <code>[ok]</code>.</p>
 <p><strong>Why <code>&gt;=</code>.</strong> With <code>e &gt; storage.highest</code>, the current leader could write only once per epoch. The checker tests that a leader can write twice.</p>
 <p><strong>Why not <code>e == coordination.leaseEpoch</code>?</strong> It is tempting to compare with the newest epoch directly, but the variable <code>coordination</code> belongs to the module <code>lease</code>, and the module <code>storage</code> cannot read it: the check does not even typecheck. A real storage would need a separate call to the coordination service for that check. Exercise 12.2 tests a design in which the check is such a separate call.</p>
@@ -286,7 +286,7 @@ action step = {
 <li>The proxy forwards the request from epoch 2 (<code>proxyForwards(2)</code>).</li>
 <li>The proxy forwards the request from epoch 1 (<code>proxyForwards(1)</code>).</li>
 </ol>
-<p>The request from epoch 1 passed its check while epoch 1 was current and reaches the provider after a request from epoch 2. The log is <code>[2, 1]</code>. Other runs print a similar sequence with a second <code>leaderChanges</code>, for example with the log <code>[3, 1]</code>.</p>
+<p>The request from epoch 1 passed its check while epoch 1 was current and reaches the provider after a request from epoch 2. TLC prints the log as <code>&lt;&lt;2, 1&gt;&gt;</code>. Other runs print a similar sequence with a second <code>leaderChanges</code>, for example with the log <code>&lt;&lt;3, 1&gt;&gt;</code>.</p>
 <p><strong>What happens between the check and the call.</strong> Leadership changes. The check was true when it ran and is false when the call runs. This is a <dfn id="term-time-of-check-to-time-of-use">time of check to time of use</dfn> (TOCTOU) race. In the atomic model of step 1 nothing can happen between them, so the race is hidden, as the atomic network call was in lesson 6.</p>
 <p><strong>The condition of fencing.</strong> The receiver accepts an operation only if its epoch is not older than the newest epoch that the receiver has accepted, and the comparison and the effect happen <strong>in one atomic step</strong>. The storage of exercise 12.1 meets this condition. The split proxy does not: its comparison and the effect happen in two different systems, at two different moments.</p>
 <p><strong>A second check.</strong> Checking again just before the call does not help: the second <code>proxyChecks</code> is also a separate step, so <code>leaderChanges</code> can still run between it and <code>proxyForwards</code>. The race is removed only if the receiver checks the epoch in the same step as the effect, as in 12.1, or if no new epoch can start while a checked request is still pending.</p>

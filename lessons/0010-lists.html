@@ -42,7 +42,7 @@
 <td>the set of positions, from 0 to length - 1</td>
 </tr>
 </tbody></table></div>
-<p>To write a list directly, you use <code>List(1, 2, 1)</code>. Two lists are equal, <code>==</code>, when they have the same elements in the same order.</p>
+<p>To write a list directly, you use <code>List(1, 2, 1)</code>. In its output, <code>quint run</code> prints this list as <code>[1, 2, 1]</code> and TLC prints it as <code>&lt;&lt;1, 2, 1&gt;&gt;</code>. TLC uses the same notation for a map whose keys are 1, 2, and so on: the map <code>Map(1 -&gt; 5, 2 -&gt; 6)</code> appears in a TLC trace as <code>&lt;&lt;5, 6&gt;&gt;</code>. Two lists are equal, <code>==</code>, when they have the same elements in the same order.</p>
 <p>Like <code>union</code> for sets, the operation <code>append</code> returns a new list and does not change <code>s.log</code> itself. The new list takes effect through <code>s&#39;</code>.</p>
 <h2>A name inside an action</h2>
 <p>Suppose an action appends the current length of the log, as long as the log is short. The length appears twice, so we give it a name. A <code>val</code> inside an action names a value for the rest of that action:</p>
@@ -184,7 +184,7 @@ invariant turnsAlternate =
 <h2>Read next</h2>
 <p><a href="https://quint.sh/docs/lang">Quint language manual</a></p>
 <p>Stuck, or curious why something works the way it does? Ask your teacher: describe the problem in Claude Code, and paste the counterexample if you have one.</p>
-<nav><a href="0009-leases.html">← Leases and stale leaders</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0011-modules.html">Modules and imports →</a></nav>
+<nav><a href="0009-leases.html">← Leases and zombie leaders</a><a href="../reference/quint-cheatsheet.html">Cheat sheet</a><a href="../reference/glossary.html">Glossary</a><a href="../reference/protocol-patterns.html">Protocol patterns</a><a href="0011-modules.html">Modules and imports →</a></nav>
 </main>
 <script src="../assets/course.js"></script>
 </body>

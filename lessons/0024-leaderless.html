@@ -181,7 +181,7 @@
 <li>the database issues at most 3 tokens, so that the model has finitely many states.</li>
 </ul>
 <p>The property is <code>effectBudget</code>: the resources created, the tokens in <code>ready</code> and the requests in flight add up to at most 1. In plain English, at any moment there is at most one effect on the provider, either done or still possible.</p>
-<section class="exercise"><h3>Exercise 24.2: Two equal workers</h3><p>The observation <code>bothWorked</code> is a state in which the resource record is <code>Created</code>, worker 2 made the latest reservation, and more than one token was issued. It shows that the second worker can finish the work after an earlier attempt.</p>
+<section class="exercise"><h3>Exercise 24.2: Two equal workers</h3><p>The observation <code>worker2FinishesRetry</code> is a state in which the resource record is <code>Created</code>, worker 2 made the latest reservation, and more than one token was issued. It shows that the second worker can finish the work after an earlier attempt, which either worker may have made.</p>
 <ol>
 <li><p>Open <code>exercises/24/leaderless.qnt</code> and write <code>workerReserves</code>.</p>
 </li>
@@ -193,9 +193,9 @@
 <p><strong>Expected:</strong> either <code>[ok] No violation found</code>, or <code>[violation] Found an issue</code> with a counterexample. Compare the result with your prediction.</p>
 </li>
 <li><p>Check that the second worker can finish the work:</p>
-<pre><code class="language-bash">quint verify exercises/24/leaderless.qnt --backend=tlc --observation=bothWorked
+<pre><code class="language-bash">quint verify exercises/24/leaderless.qnt --backend=tlc --observation=worker2FinishesRetry
 </code></pre>
-<p><strong>Expected:</strong> <code>[observed]</code> and a trace that ends with the resource record in <code>Created</code> and <code>worker</code> equal to 2. TLC also prints <code>Error: Invariant q_noObservation0 is violated</code>; this line is how Quint checks an observation (lesson 3). If it prints <code>[not observed]</code>, <code>workerReserves</code> is still disabled for one of the workers.</p>
+<p><strong>Expected:</strong> <code>[observed]</code> and a trace that ends with the resource record in <code>Created</code> and <code>worker</code> equal to 2. TLC also prints <code>Error: Invariant q_noObservation0 is violated</code>; this line is how Quint checks an observation (lesson 3). If it prints <code>[not observed]</code>, <code>workerReserves</code> is still disabled for worker 2.</p>
 </li>
 <li><p>Run the checks:</p>
 <pre><code class="language-bash">./check 24.2

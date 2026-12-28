@@ -126,7 +126,7 @@
 <ul>
 <li>one resource, so one resource record, with the phases <code>Idle</code> and <code>Busy</code>;</li>
 <li>two service instances, modelled one by one, and the coordination service of lesson 12: a request for the free lease gets it with the next epoch, at most 3; a refused request sets <code>localEpoch</code> to 0. An expiry still changes only the coordination service;</li>
-<li>every request for a token is one transaction: the database checks and grants the token in one step. A refused request leaves the state unchanged;</li>
+<li>every request for a token is one transaction: the database checks and grants the token in one step, and the service instance learns the answer in the same step (lesson 20 drops this and loses the reply to a commit). A refused request leaves the state unchanged;</li>
 <li>the resource record grants a token only while it is <code>Idle</code>, so at most one request is in progress at a time;</li>
 <li>the model keeps the coordination service, the service instances and the database. A grant ends the part of the request that the model covers, and <code>requestCompletes</code> is a step of the database alone: it returns the resource record to <code>Idle</code>, whichever service instance, epoch or outcome the request had. One resource record serves up to three requests in the model, so it has to become <code>Idle</code> again; a real resource record would then hold the outcome, <code>Created</code>, or <code>Idle</code> with a counter that has moved, so whoever reads it later sees that a request ran;</li>
 <li>a service instance decides what to do from the state it read: the action <code>serviceReads(p)</code> stands for reading the resource record and everything else the decision needs, such as the user&#39;s order. Each request for a token stands for the decision made from the last read, and a service instance asks only after a read made with the epoch it holds now (<code>hasDecided</code>);</li>
@@ -225,7 +225,7 @@ quint verify exercises/17/gate.qnt --backend=tlc --invariant=noStaleGrant --step
 </ol>
 <p>For <code>noStaleGrant</code>, one trace that TLC prints (other runs can differ) has the same shape with the epochs the other way round: service instance 2 holds epoch 1, service instance 1 acquires epoch 2, both read and compare, service instance 1 gets token 1, its request completes, and service instance 2, the old leader, gets token 2 on the strength of its earlier comparison. That is the paused leader of &quot;Why <code>Busy</code> is not enough&quot;, and its read is stale too.</p>
 <p><strong>Why the comparison does not help.</strong> The comparison tells a service instance whether the counter moved between its read and its comparison. It says nothing about what happens after the comparison, and a real service instance compares before it asks, as the proxy of exercise 12.2 checked before it called: another grant can come in between, and the service instance asks anyway. The database could compare in the grant transaction itself, if the service instance sent the value it read with its request; that is a version check, the topic of lesson 24. It still says nothing about who may ask: in the second trace of exercise 17.1 the old leader read after the new leader&#39;s request, the counter did not move before it asked, and it got the newest token. That is the same gap as with the single counter.</p>
-<p>The comparison also sees only decisions that took a token. If the new leader of the story had decided something that needed no request to the provider, such as marking the order as cancelled in the database, no counter would have moved. The check has more gaps: a retry of a request that may have succeeded sees a counter that has moved, and a mismatch can also come from another thread of the same service instance.</p>
+<p>The comparison also sees only decisions that took a token. If the new leader of the story had decided something that needed no request to the provider, such as marking the order as cancelled in the database, no counter would have moved. And the comparison refuses in harmless cases: after a grant for its own earlier request, or for a request of another thread of the same service instance, the counter has moved, and the service instance cannot tell that from a grant to another leader.</p>
 <p><strong>What the check tests.</strong> A service instance asks only after a comparison found the counter equal to the value it read, and TLC finds a violation of <code>noGrantOnStaleRead</code> and of <code>noStaleGrant</code> with <code>lastSeenStep</code>.</p>
 </details></section>
 
@@ -266,7 +266,7 @@ quint verify exercises/17/gate.qnt --backend=tlc --invariant=noStaleGrant --step
 <tbody><tr>
 <td><code>StaleLeader</code></td>
 <td>your epoch is older</td>
-<td>stop leading; report possible split-brain</td>
+<td>stop leading; alert: request from an old epoch rejected</td>
 </tr>
 <tr>
 <td><code>NotActivated</code></td>

@@ -49,7 +49,7 @@
 </tbody></table></div>
 <p>Two constructs from earlier lessons appear:</p>
 <ul>
-<li><p>A module-level <code>val</code> (lesson 16) names the key of the current attempt. The action <code>serviceReadsSuccess</code> uses it:</p>
+<li><p>A module-level <code>val</code> (lesson 11) names the key of the current attempt. The action <code>serviceReadsSuccess</code> uses it:</p>
 <pre><code class="language-quint">val key = keyFor(&quot;create-cluster-123&quot;, database.epoch, database.attempt)
 </code></pre>
 </li>
@@ -228,7 +228,7 @@
 </tr>
 </tbody></table></div>
 <p>An epoch is also a fencing token in the sense of lesson 12. In this course, &quot;token&quot; on its own always means the counter value.</p>
-<p>Here is one create with the four identifiers and the name of the service instance. Service instance 2 holds the lease with epoch 3, registered in the resource record. It chooses the <code>request_id</code> <code>r-17</code> and reserves the resource record of <code>db-1</code>. The database checks epoch 3 against the resource record, writes <code>Busy</code>, <code>r-17</code>, the name <code>service-2</code> and <code>counter</code> 5, and returns token 5. If the commit reply is lost, <code>r-17</code> tells service instance 2 whether the reservation is its own. Service instance 2 sends the create to the provider with the key <code>create-db-1</code>. If the provider&#39;s reply arrives, the confirmation counts because its token 5 equals <code>counter</code>. If the provider&#39;s reply is lost, the timeout sets the resource record to <code>Unknown</code>, and a retry with <code>create-db-1</code> cannot create a second database. The retry takes a new token, 6, so from then on only a reply with token 6 counts, and a late reply with token 5 no longer matches <code>counter</code>.</p>
+<p>Here is one create with the four identifiers and the name of the service instance. Service instance 2 holds the lease with epoch 3, registered in the resource record. It chooses the <code>request_id</code> <code>r-17</code> and reserves the resource record of <code>db-1</code>. The database checks epoch 3 against the resource record, writes <code>Busy</code>, <code>r-17</code>, the name <code>service-2</code> and <code>counter</code> 5, and returns token 5. If the commit reply is lost, <code>r-17</code> tells service instance 2 whether the reservation is its own. Service instance 2 sends the create to the provider with the key <code>create-db-1</code>. If the provider&#39;s reply arrives, the confirmation counts because its token 5 equals <code>counter</code>. If the provider&#39;s reply is lost, the timeout sets the resource record to <code>Unknown</code>, and a retry with <code>create-db-1</code> cannot create a second database. The retry takes a new token, 6, so from then on only a reply with token 6 counts, and a late reply with token 5 no longer matches <code>counter</code>. In particular, a late refusal or error of attempt 5 cannot release the resource record while the retry is in flight.</p>
 <p><strong>A user who clicks again.</strong> Lesson 20 left one retry open: a user who sends the same request again after a timeout. The second click does not carry the <code>request_id</code> of the first, because a service instance chose that for one reservation. It carries the business operation, and the service finds the resource record of that operation, here <code>db-1</code>, and answers from its phase:</p>
 <div class="scroll"><table>
 <thead>
@@ -332,7 +332,7 @@ action step = any {
 <h2>What the key does not cover</h2>
 <p>An idempotency key is a strong guarantee, but only within the limits the provider sets. Before you rely on it, check these details of the provider&#39;s contract:</p>
 <ul>
-<li>Keys may be stored only for a limited time, or only within one region or zone. For EC2 instances, the <a href="https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/">Amazon Builders&#39; Library</a> describes the time as &quot;the lifetime of the resource, plus an interval&quot;, without giving the length of the interval. A request that arrives after that window creates a new resource. So store the time of the first send with the key, and retry only while the provider surely still remembers the key. After that, treat the provider as one that offers nothing: stay in <code>Unknown</code> and wait for evidence (lesson 21). And the service must also stop late requests itself: with the resource record, which shows that the work is done, and, for a request that is already on its way, with the gateway of lesson 18.</li>
+<li>Keys may be stored only for a limited time, or only within one region or zone. For EC2 instances, the <a href="https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/">Amazon Builders&#39; Library</a> describes the time as &quot;the lifetime of the resource, plus an interval&quot;, without giving the length of the interval. While the instance exists, a retry with the key creates nothing new; the risk is a retry that arrives after the instance was terminated, as in exercise 2.3. A request that arrives after that window creates a new resource. So store the time of the first send with the key, and retry only while the provider surely still remembers the key. After that, treat the provider as one that offers nothing: stay in <code>Unknown</code> and wait for evidence (lesson 21). And the service must also stop late requests itself: with the resource record, which shows that the work is done, and, for a request that is already on its way, with the gateway of lesson 18.</li>
 <li>EC2 rejects a repeated token with <a href="https://docs.aws.amazon.com/AWSEC2/latest/APIReference/Run_Instance_Idempotency.html">different parameters</a>. Store the parameters with the key instead of recomputing them.</li>
 <li>A key deduplicates <strong>one operation</strong>. It does not order two <em>different</em> operations that conflict, such as &quot;resize to 4&quot; and &quot;resize to 8&quot;.</li>
 </ul>
@@ -347,7 +347,7 @@ action step = any {
 </thead>
 <tbody><tr>
 <td>idempotency key</td>
-<td>retry with the same key while the provider surely still remembers it (store the time of the first send); after that, as for &quot;nothing&quot;</td>
+<td>retry with the same key while the provider surely still remembers it (store the time of the first send; if the key lives as long as the resource, as with EC2, the risk is a retry after the resource was deleted); after that, as for &quot;nothing&quot;</td>
 </tr>
 <tr>
 <td>a <dfn id="term-unique-resource-key">unique resource key</dfn>, such as a name that the provider allows only once: a second create fails with &quot;already exists&quot;</td>

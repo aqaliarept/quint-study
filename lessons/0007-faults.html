@@ -341,7 +341,7 @@ action serviceReadsRefusal(t) = all {
 }
 </code></pre>
 <p><strong>Idea.</strong> The action <code>providerRefuses</code> takes the request out of <code>inFlight</code>, so the provider can no longer execute it, and leaves <code>created</code> unchanged. The action <code>serviceReadsRefusal</code> returns the resource record to <code>Idle</code> only when the reply for the token in <code>counter</code> is a refusal. A new <code>serviceReserves</code> with a new token is then safe, because the refused request has no future effect. The refusal is accepted in <code>Unknown</code> as well, since a reply can arrive after the timeout. The refusal stays in <code>failed</code>, because the network can deliver it again. TLC reports <code>[ok]</code>, and the checker reaches <code>Created</code> on the second attempt (<code>counter == 2</code>).</p>
-<p><strong>Why <code>network.failed.contains(t)</code> is required.</strong> Replace the guard with the following, so that a timeout alone unlocks the resource record:</p>
+<p><strong>Why <code>network.failed.contains(t)</code> is required.</strong> Replace the guard with the following, so that a timeout alone returns the resource record to <code>Idle</code>:</p>
 <pre><code class="language-quint">t == database.counter, database.phase == Unknown,
 </code></pre>
 <p>TLC then reports a violation. One trace that it prints (other runs can differ):</p>
@@ -369,15 +369,15 @@ action serviceReadsRefusal(t) = all {
 <li>The service reserves token 3 and sends request 3.</li>
 <li>The provider creates a resource for requests 2 and 3 (<code>providerCreates(2)</code> and <code>providerCreates(3)</code>), so <code>created</code> is 2.</li>
 </ol>
-<p>The second delivery of refusal 1 unlocked the resource record for request 2, which the provider had not refused. The result is two resources.</p>
+<p>The second delivery of refusal 1 released the resource record for request 2, which the provider had not refused. The result is two resources.</p>
 <p><strong>About the phase check.</strong> After <code>serviceReadsRefusal(1)</code> the resource record is <code>Idle</code>, and <code>counter</code> is still 1. A second copy of refusal 1 then passes the token check, and the phase check is what rejects it. Without the phase check TLC still reports <code>[ok]</code>: the second copy would set <code>Idle</code> again and change nothing. The phase check states the rule of &quot;Leaving Busy and Unknown&quot; directly, and it protects states that this model does not reach.</p>
-<p>One test of the check <code>an old refusal unlocks nothing</code> starts from such a state: the resource record is <code>Created</code>, <code>counter</code> is 1, and refusal 1 is in <code>failed</code>. Only the phase check disables <code>serviceReadsRefusal(1)</code> there. The other test replays the run above and expects the second <code>serviceReadsRefusal(1)</code> to fail.</p>
+<p>One test of the check <code>an old refusal releases nothing</code> starts from such a state: the resource record is <code>Created</code>, <code>counter</code> is 1, and refusal 1 is in <code>failed</code>. Only the phase check disables <code>serviceReadsRefusal(1)</code> there. The other test replays the run above and expects the second <code>serviceReadsRefusal(1)</code> to fail.</p>
 </details></section>
 
 
 
 <h2>So what should you do?</h2>
-<p>Commit <code>Busy</code> to the resource record before you send the request, because the resource record is the one thing that survives a crash. Treat a timeout, a closed connection or a crash as &quot;outcome unknown&quot;: none of them cancels the request at the provider, so the resource record moves to <code>Unknown</code> and no new request is sent. Let the resource record leave <code>Busy</code> or <code>Unknown</code> for <code>Idle</code> or <code>Created</code> only on a final reply: a success leads to <code>Created</code>, and a definitive refusal leads to <code>Idle</code>. A <code>202 Accepted</code> is not final. Accept a reply only when its token equals <code>counter</code> and the phase is <code>Busy</code> or <code>Unknown</code>, so that a second copy of an old refusal unlocks nothing.</p>
+<p>Commit <code>Busy</code> to the resource record before you send the request, because the resource record is the one thing that survives a crash. Treat a timeout, a closed connection or a crash as &quot;outcome unknown&quot;: none of them cancels the request at the provider, so the resource record moves to <code>Unknown</code> and no new request is sent. Let the resource record leave <code>Busy</code> or <code>Unknown</code> for <code>Idle</code> or <code>Created</code> only on a final reply: a success leads to <code>Created</code>, and a definitive refusal leads to <code>Idle</code>. A <code>202 Accepted</code> is not final. Accept a reply only when its token equals <code>counter</code> and the phase is <code>Busy</code> or <code>Unknown</code>, so that a second copy of an old refusal releases nothing.</p>
 <div class="quiz"><p><strong>The reply is lost. What happens to <code>created</code>?</strong></p><button type="button">It drops back to zero</button><button type="button" data-ok>It keeps its old value</button><button type="button">It becomes unknown as well</button><p class="why" role="status">The variable <code>created</code> represents the outside world. Losing the reply message does not undo the effect.</p></div>
 
 

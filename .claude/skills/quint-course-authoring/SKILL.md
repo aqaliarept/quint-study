@@ -140,6 +140,10 @@ Before the reader runs the check:
      teach with a given violation (8.2, 13.2).
    Not an exception: a design under test (including a correct final one) and a
    baseline run of an unfinished starter: these stay neutral.
+2a. Grader check names are printed by `./check`, so they count as text: a check name must not state
+   a result that a later step asks the reader to predict. Either the `./check` step comes after
+   that prediction, or the name says what is checked, not the outcome ("step 4: TLC run with
+   `resetStep`", not "with `resetStep`, TLC finds the duplicate").
 3. Step questions don't presuppose the answer: "If TLC prints a counterexample, read it from the
    last state backwards: which actions lead to the violation, and which guard let them happen?"
    Ask the reader to predict first ("Predict whether X holds"), then compare.

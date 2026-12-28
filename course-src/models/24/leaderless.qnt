@@ -159,5 +159,5 @@ module leaderless {
   }
 
   invariant effectBudget = provider.created + service.ready.size() + network.inFlight.size() <= 1
-  observation bothWorked = database.worker == 2 and database.counter > 1 and database.phase == Created
+  observation worker2FinishesRetry = database.worker == 2 and database.counter > 1 and database.phase == Created
 }

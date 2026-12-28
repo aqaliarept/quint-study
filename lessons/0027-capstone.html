@@ -567,7 +567,7 @@ invariant leavesUnknownOnlyOnFailure = P::Resources.forall(r =&gt;
 <li><strong>A gateway that drains</strong> (lesson 18): put the gateway between the service instances and the provider, and check <code>noStaleEffect</code>.</li>
 <li><strong>Lost commit replies</strong> (lesson 20): split <code>serviceReserves</code> into committing and hearing about it.</li>
 <li><strong>Manual recovery</strong> (lesson 21): add the evidence steps for each resource.</li>
-<li><strong>Liveness</strong> (lesson 22): state that every resource record settles, and find the fairness assumptions under which it holds.</li>
+<li><strong>Liveness</strong> (lesson 22): restate <code>settles</code> for a model with refusals, then find out whether any fairness assumption makes it hold.</li>
 <li><strong>An idempotent provider</strong> (lesson 23): let <code>Unknown</code> retry with the same key, keep <code>noDuplicateResource</code> passing, and restate <code>effectBudget</code> per key.</li>
 <li><strong>Failover of the database</strong> (lesson 25): which of your invariants breaks first?</li>
 <li><strong>Your real provider</strong>: model the contract it actually offers.</li>

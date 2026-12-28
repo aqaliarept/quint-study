@@ -1,5 +1,5 @@
 // Exercises 21.1 and 21.2: releasing an Unknown resource record by hand.
-// An operator looks at the provider: no resource there. Is it safe to unlock?
+// An operator looks at the provider: no resource there. Is it safe to reset the resource record?
 // 21.1: `lookStep` is the reset after an empty console. Test it with TLC.
 // 21.2: complete the two guards of the reset after evidence. Run: ./check 21.1, then ./check 21.2
 module evidence {
