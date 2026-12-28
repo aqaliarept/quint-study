@@ -404,6 +404,33 @@ const quint = (argv, cwd, timeout = 180000) => {
   if (r.error?.code === 'ENOENT') { console.error('quint is not on your PATH'); process.exit(2) }
   return { code: r.status, timedOut, out: (r.stdout ?? '') + (r.stderr ?? '') }
 }
+// Failure explanations: say what the checker ran, in the reader's terms, then the essential output.
+const ind = (t, n = 6) => t.split('\n').map(l => ' '.repeat(n) + l).join('\n')
+// A quint run trace without the checker's module names and without the summary lines.
+const trace = out => out.split('\n')
+  .filter(l => /^\s*(\[State \d+\]|An example execution)/.test(l) || /^\s{2,}\S/.test(l) && !/❌|✅|observed in|Use --|Further debug|You may increase/.test(l))
+  .map(l => l.replace(/\bgrader::/g, '')).slice(0, 30).map(l => '      ' + l.trimEnd()).join('\n')
+const patched = c => Object.entries(c.patch ?? {}).map(([f, [a, b]]) => `The checker first changes, in ${f},\n${ind(a, 2)}\ninto\n${ind(b, 2)}\n`).join('')
+const stepText = c => {
+  if (!c.step || c.step === 'step') return 'random traces of your init and step'
+  const own = c.code && new RegExp(`action\\s+${c.step}\\b`).test(c.code)
+  if (own) return `random traces of a test step of the checker (it sets the variables directly, so the definition is tested in states your step may never reach):\n${ind(c.code, 2)}`
+  if (/[^\w]/.test(c.step)) return `random traces with this test step of the checker in place of your step (it may jump to states your actions never reach: the check is about what your definition says):\n${ind(c.step, 2)}`
+  return `random traces with --step=${c.step}${c.code ? `, using the checker's definitions\n${ind(c.code, 2)}` : ''}`
+}
+const why = (c, ...lines) => ind(patched(c) + lines.filter(Boolean).join('\n'))
+// Quint's own error, said in the reader's terms; the raw line follows for reference.
+const reason = out => {
+  const tr = [
+    [/QNT508|Cannot continue to "expect"/, 'The test ran, but in the state it reached the expectation after .expect(...) is false.'],
+    [/QNT513|highlighted expression evaluated to false/, 'An action in the test was not possible at that point, or an action marked .fail() was still possible.'],
+    [/typechecking failed|QNT000|QNT404/, 'The test does not typecheck against your file: a name, a parameter or a type differs from what the exercise asks for.'],
+    [/QNT500|Runtime error/, 'Running your model stopped with a runtime error: an expression has no value in some state (often a field or variable that init leaves unset).'],
+    [/parsing failed/, 'Your file does not parse.'] ]
+  const t = tr.find(([re]) => re.test(out))
+  const first = out.split('\n').find(l => /Error \[QNT\d+\]|error: \[QNT/.test(l))?.trim().replace(/^Error /, '')
+  return [t ? t[1] : 'Quint says:', first && ('Quint: ' + first)].filter(Boolean).join('\n')
+}
 const clean = s => s.split('\n').filter(l => l.trim() && !/Use --|Further debug|You may increase/.test(l)).slice(0, 12).map(l => '      ' + l).join('\n')
 
 const checked = new Map()   // typecheck each version of a file only once
@@ -424,13 +451,13 @@ function runCheck(ex, c) {
     const file = path.basename(ex.file), mod = c.main ?? ex.main ?? file.replace('.qnt', '')
     for (const [f, [from, to]] of Object.entries(c.patch ?? {})) {
       const p = path.join(dir, f), text = fs.readFileSync(p, 'utf8')
-      if (!text.includes(from)) return { ok: false, why: `The checker looks for this text in ${f} and it is gone:\n      ${from}` }
+      if (!text.includes(from)) return { ok: false, why: `      This check changes a line of ${f} to test your work, and it looks for this text,\n      which is no longer in the file (restore it as the starter had it):\n${ind(from, 8)}` }
       fs.writeFileSync(p, text.replace(from, to))
     }
     const version = ex.file + JSON.stringify(c.patch ?? '')
     if (!checked.has(version)) checked.set(version, quint(['typecheck', file], dir))
     const tc = checked.get(version)
-    if (tc.code !== 0) return { ok: false, why: clean(tc.out), fatal: true }
+    if (tc.code !== 0) return { ok: false, why: (c.patch ? why(c, 'With this change the file does not typecheck. Quint says:') + '\n' : '      Your file does not typecheck. Quint says:\n') + clean(tc.out), fatal: true }
 
     const step = c.step ?? 'step'
     const inline = /[^\w]/.test(step)
@@ -441,31 +468,34 @@ function runCheck(ex, c) {
     if (c.kind === 'test') {
       grader(c.code)
       const r = quint(['test', 'grader.qnt', '--main=grader', '--match=^[a-z]Test$'], dir)
-      return { ok: r.code === 0, why: clean(r.out) }
+      return { ok: r.code === 0, why: why(c, 'The checker runs this test against your file:', ind(c.code.trim().replace(/\n\s*/g, '\n'), 2), reason(r.out)) }
     }
     if (c.kind === 'own') {
       for (const n of c.names ?? [])
-        if (!new RegExp(`run\\s+${n}\\b`).test(fs.readFileSync(path.join(dir, file), 'utf8'))) return { ok: false, why: `      ${n} is missing` }
+        if (!new RegExp(`run\\s+${n}\\b`).test(fs.readFileSync(path.join(dir, file), 'utf8'))) return { ok: false, why: `      Your file has no test named ${n} (a line \`run ${n} = ...\`).` }
       const r = quint(['test', file, `--main=${mod}`], dir)
       const pass = r.code === 0
-      return c.expect === 'fail' ? { ok: !pass, why: '      All your tests still pass on the broken model.' } : { ok: pass, why: clean(r.out) }
+      return c.expect === 'fail' ? { ok: !pass, why: why(c, 'All your tests still pass on the model with this change, so none of them notices it.', `Run: quint test ${file} after making the same change by hand, then undo it.`) } : { ok: pass, why: '      quint test reports:\n' + clean(r.out) }
     }
     if (c.kind === 'run' || c.kind === 'reach') {
       grader(c.code)
       const prop = c.kind === 'run' ? [`--invariant=${c.expr}`] : ['--no-invariant', `--observation=${c.expr}`]
       const r = quint(['run', 'grader.qnt', '--main=grader', initFlag, stepFlag, `--max-steps=${c.steps ?? 25}`, ...prop], dir)
-      if (c.kind === 'reach') return { ok: r.code === 0, why: r.out.includes('[not observed]') ? `      No sampled trace reaches: ${c.expr}` : clean(r.out) }
+      const ran = /\[(ok|violation|warning|not observed|observed)\]/.test(r.out)
+      if (!ran) return { ok: false, why: why(c, `The checker could not run ${stepText(c)}`, reason(r.out)) + '\n' + trace(r.out) }
+      if (c.kind === 'reach') return { ok: r.code === 0, why: why(c, `The checker ran ${stepText(c)}`, `and no trace reached a state where this holds:`, ind(c.expr, 2), 'Is the action that leads there part of step, and enabled?') }
       const violated = r.out.includes('[violation]')
-      if (c.expect === 'violation') return { ok: violated, why: r.code === 0 ? '      No violation found, but there should be one.' : clean(r.out) }
-      return { ok: r.code === 0, why: violated ? `      Violated: ${c.expr}\n${clean(r.out)}` : clean(r.out) }
+      if (c.expect === 'violation') return { ok: violated, why: why(c, `The checker ran ${stepText(c)}`, 'and this stayed true in every state, but it should become false:', ind(c.expr, 2)) }
+      return { ok: !violated, why: why(c, `The checker ran ${stepText(c)}`, 'and this became false in the last state of the trace below:', ind(c.expr, 2)) + '\n' + trace(r.out) }
     }
     if (c.kind === 'tlc') {
       if (!needJava()) return { skip: true }
       const r = quint(['verify', file, `--main=${mod}`, '--backend=tlc', ...c.flags], dir, c.timeout ?? 180000)
-      if (r.timedOut) return { ok: false, why: '      TLC did not finish in time. Is the state space finite?' }
+      const cmd = `The checker runs: quint verify ${ex.file.replace(/.*\//, '')}${(c.main ?? ex.main) ? ` --main=${mod}` : ''} --backend=tlc ${c.flags.map(f => /[\s()]/.test(f) ? f.replace('=', "='") + "'" : f).join(' ')}`.trimEnd()
+      if (r.timedOut) return { ok: false, why: why(c, cmd, 'TLC did not finish in time. Is the state space finite?') }
       const violated = r.out.includes('[violation]')
-      if (c.expect === 'violation') return { ok: violated, why: '      TLC found no violation, but there should be one.' }
-      return { ok: r.code === 0, why: '      TLC reports:\n' + r.out.split('\n').filter(l => /rror|State \d|violat|eadlock|Stutter/.test(l)).slice(0, 14).map(l => '      ' + l).join('\n') }
+      if (c.expect === 'violation') return { ok: violated, why: why(c, cmd, 'TLC found no violation, but there should be one.') }
+      return { ok: r.code === 0, why: why(c, cmd, 'TLC reports:') + '\n' + r.out.split('\n').filter(l => /rror|State \d|violat|eadlock|Stutter/.test(l)).slice(0, 14).map(l => '      ' + l).join('\n') }
     }
   } catch (e) {
     if (e instanceof Slow) return { ok: false, why: '      Quint took longer than 3 minutes. This says nothing about your answer: try again when the machine is less busy.' }

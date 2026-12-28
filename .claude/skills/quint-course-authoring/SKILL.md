@@ -147,6 +147,12 @@ Before the reader runs the check:
    The same holds for the failure text a check prints ("TLC found no violation, but there should
    be one"): a TLC or reach check whose result a later step asks the reader to predict gets
    `afterPass: true`, or the `./check` step comes after that prediction.
+2b. No hidden check fails without saying what it ran. `runCheck` in `assets/check.mjs` explains
+   every failure in the reader's terms: the hidden test code, the checker's own step or helper
+   code, the line it patches, or the exact `quint verify` command, then a plain reason (from
+   `reason()`) and a trace without `grader::` names or summary lines. Never return raw Quint
+   output as the failure text. A new kind of check gets the same treatment, and `./check` on the
+   starters must show readable messages for every failing check.
 3. Step questions don't presuppose the answer: "If TLC prints a counterexample, read it from the
    last state backwards: which actions lead to the violation, and which guard let them happen?"
    Ask the reader to predict first ("Predict whether X holds"), then compare.
