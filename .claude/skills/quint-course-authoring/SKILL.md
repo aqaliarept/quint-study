@@ -198,6 +198,12 @@ record to teach records, and a one-variable model (22) needs no record.
   `node course-src/tools/qfmt.mjs --check course-src exercises solutions` must list nothing but
   a learner's own file. A grader `patch` must match the formatted text (one line per assignment).
 - Actions are events, subject + verb: `serviceReserves`, `providerCreates(t)`, `leaseExpires`.
+- A guard reads only what the part that acts can know. A provider action reads the provider's
+  state and the requests that reach it (the network), never our database or the service's
+  memory: no `attempts`, `phase` or `database` in a `provider...` guard. A service action reads
+  the resource record and its own memory. One declared exception: in lessons 2 and 3,
+  `providerCreates` covers the request, the creation and the reply in one step, so
+  `phase == Busy` stands for "a request was sent"; a model assumption says so.
 - Reference model: `course-src/models/07/faults.qnt`.
 - Bold paragraph labels may start with inline code ("**`serviceActivates`.**"); sentences may not.
 - Grader helpers in `assets/check.mjs`: `tests(name, runCode)`, `inv(...)`, `broken(name, inv,

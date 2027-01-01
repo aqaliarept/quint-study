@@ -17,6 +17,11 @@ module provision {
 
   action serviceReserves = all {
     phase == Idle,
+//S
+    attempts == 0,
+//T
+//~    attempts == 1,
+//E
     phase' = Busy,
     attempts' = attempts + 1,
     created' = created,
@@ -24,11 +29,6 @@ module provision {
 
   action providerCreates = all {
     phase == Busy,
-//S
-    attempts == 1,
-//T
-//~    attempts == 0,
-//E
     phase' = Created,
     attempts' = attempts,
     created' = created + 1,

@@ -254,7 +254,7 @@ recovered was observed
 <li><p>If you changed a guard, search again:</p>
 <pre><code class="language-bash">quint verify exercises/03/provision.qnt --backend=tlc --observation=provisioned
 </code></pre>
-<p><strong>Expected:</strong> <code>[observed] Observed provisioned, which stopped the run</code>, with the trace <code>init</code>, <code>serviceReserves</code>, <code>providerCreates</code>. If it still prints <code>[not observed]</code>, the guard of <code>providerCreates</code> is still false in every state with <code>phase == Busy</code>.</p>
+<p><strong>Expected:</strong> <code>[observed] Observed provisioned, which stopped the run</code>, with the trace <code>init</code>, <code>serviceReserves</code>, <code>providerCreates</code>. If it still prints <code>[not observed]</code>, the guard you changed is still false in every state in which the action could run.</p>
 </li>
 <li><p>Check the invariant in every reachable state of the changed model:</p>
 <pre><code class="language-bash">quint verify exercises/03/provision.qnt --backend=tlc --invariant=noDuplicateResource
@@ -269,22 +269,23 @@ recovered was observed
 </ol>
 <details><summary>Answer and explanation (open after your own attempt)</summary>
 
-<pre><code class="language-quint">action providerCreates = all {
-  phase == Busy,
-  attempts == 1,               // was: attempts == 0
-  phase&#39; = Created,
-  attempts&#39; = attempts,
-  created&#39; = created + 1,
+<pre><code class="language-quint">action serviceReserves = all {
+  phase == Idle,
+  attempts == 0,               // was: attempts == 1
+  phase&#39; = Busy,
+  attempts&#39; = attempts + 1,
+  created&#39; = created,
 }
 
 observation provisioned = phase == Created
 </code></pre>
-<p><strong>Idea.</strong> The action <code>serviceReserves</code> is the only action that enters <code>Busy</code>, and it sets <code>attempts</code> to 1 in the same step. No action leaves <code>Busy</code> except <code>providerCreates</code>, so in every state with <code>phase == Busy</code> the value of <code>attempts</code> is 1. The guards <code>phase == Busy</code> and <code>attempts == 0</code> are never true together, and <code>providerCreates</code> is never enabled. The guard reads as &quot;no request has been started yet&quot;, but <code>serviceReserves</code> has already counted the request that <code>providerCreates</code> is meant to complete: <code>attempts</code> counts the requests started, including the current one. The guard <code>attempts &gt;= 1</code> also works.</p>
+<p><strong>Idea.</strong> The model starts in <code>Idle</code> with <code>attempts</code> at 0. The only action that leaves <code>Idle</code> is <code>serviceReserves</code>, and its guard requires <code>attempts == 1</code>, a value that nothing in <code>Idle</code> can give it: only <code>serviceReserves</code> itself increases <code>attempts</code>. So <code>serviceReserves</code> is never enabled, no state with <code>Busy</code> is reachable, and <code>providerCreates</code>, whose guard is only <code>phase == Busy</code>, never runs either. The guard reads as &quot;the first attempt&quot;, but <code>attempts</code> counts the requests already started, and before the first one that count is 0. The guard <code>attempts &lt; 1</code> also works.</p>
+<p>The guard belongs in <code>serviceReserves</code> and not in <code>providerCreates</code>: <code>attempts</code> is a field of the resource record in our database, which the service reads, and the provider cannot see our database.</p>
 <p><strong>Before the fix.</strong> The command <code>quint run</code> prints:</p>
 <pre><code>[warning] No violation found, but no trace reached provisioned
 provisioned was observed in 0 trace(s) out of 10000 explored (0.00%)
 </code></pre>
-<p>Every trace has 2 states: <code>init</code> and <code>serviceReserves</code>. The command <code>quint verify --observation=provisioned</code> reports this after 2 distinct states, so <code>Created</code> is unreachable:</p>
+<p>Every trace has 1 state, <code>init</code>: no action is enabled in it. The command <code>quint verify --observation=provisioned</code> reports this after 1 distinct state, so <code>Created</code> is unreachable:</p>
 <pre><code>[not observed] No reachable state satisfies provisioned
 </code></pre>
 <p>The invariant <code>noDuplicateResource</code> holds because <code>created</code> stays 0.</p>
